@@ -5,7 +5,7 @@ import { MdCategory, MdBuild, MdTableChart } from "react-icons/md";
 import { GiGearStickPattern } from "react-icons/gi";
 import { AiOutlineFieldNumber } from "react-icons/ai";
 import { SiTata } from "react-icons/si";
-import BASE_URL from "../api";
+import BASE_URL from "../util";
 import Loader from "./Loader";
 
 interface MinPriceRow {

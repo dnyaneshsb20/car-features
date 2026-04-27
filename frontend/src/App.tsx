@@ -4,7 +4,7 @@ import MinimumPriceFeature from "./components/MinimumPriceFeature.tsx";
 import { SiTata } from "react-icons/si";
 import { FaRupeeSign, FaTags, FaSearch, FaCar, FaChartLine } from "react-icons/fa";
 import { GiGearHammer } from "react-icons/gi";
-import Tab3 from "./components/Tab3.tsx";
+import FeaturePriceBucket from "./components/FeaturePriceBucket.tsx";
 import MarketPositioning from "./components/MarketPositioning.tsx";
 
 function App() {
@@ -158,7 +158,7 @@ function App() {
         )}
         {mode === "price" && <PricePoint />}
         {mode === "feature" && <MinimumPriceFeature />}
-        {mode === "tab3" && <Tab3 />}
+        {mode === "tab3" && <FeaturePriceBucket />}
         {mode === "market" && <MarketPositioning />}
       </div>
     </div>

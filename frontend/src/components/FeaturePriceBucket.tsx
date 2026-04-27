@@ -3,7 +3,7 @@ import axios from "axios";
 import { FaSearch, FaCar, FaChartBar, FaChevronRight, FaCheckCircle, FaTimesCircle } from "react-icons/fa";
 import { MdCategory } from "react-icons/md";
 import { SiTata, SiRenault, SiNissan, SiToyota, SiKia, SiMahindra, SiSkoda, SiVolkswagen, SiJeep, SiHonda, SiHyundai, SiMg } from "react-icons/si";
-import BASE_URL from "../api";
+import BASE_URL from "../util";
 import Loader from "./Loader";
 
 const OEM_ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
@@ -44,7 +44,7 @@ interface FeaturesResponse {
   data: CarData[];
 }
 
-function Tab3() {
+function FeaturePriceBucket() {
   const [segments, setSegments] = useState<string[]>([]);
   const [selectedSegment, setSelectedSegment] = useState<string>("");
   const [featuresData, setFeaturesData] = useState<FeaturesResponse | null>(null);
@@ -60,7 +60,9 @@ function Tab3() {
     axios
       .get<{ segments: string[] }>(`${BASE_URL}/tab3/segments`)
       .then((res) => {
-        setSegments(res.data.segments);
+        // Sort segments alphabetically
+        const sortedSegments = [...res.data.segments].sort((a, b) => a.localeCompare(b));
+        setSegments(sortedSegments);
         setSegmentsLoading(false);
       })
       .catch((err) => {
@@ -364,4 +366,4 @@ function Tab3() {
   );
 }
 
-export default Tab3;
+export default FeaturePriceBucket;

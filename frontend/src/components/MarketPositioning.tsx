@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import axios from 'axios';
-import BASE_URL from '../api';
+import BASE_URL from '../util';
 import { SiTata } from "react-icons/si";
 import { FaCheck, FaMinus, FaTrophy, FaInfoCircle } from "react-icons/fa";
 

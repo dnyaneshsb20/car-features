@@ -4,7 +4,7 @@ import { FaSearch, FaCar, FaCheckCircle, FaTimesCircle, FaChartLine, FaFilter, F
 import { MdCategory, MdCurrencyRupee, MdCompareArrows } from "react-icons/md";
 import { SiTata, SiRenault, SiNissan, SiToyota, SiKia, SiMahindra, SiSkoda, SiVolkswagen, SiJeep, SiHonda, SiHyundai, SiMg, SiSuzuki } from "react-icons/si";
 import { BsGrid3X3GapFill } from "react-icons/bs";
-import BASE_URL from "../api";
+import BASE_URL from "../util";
 import Loader from "./Loader";
 
 const OEM_ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
