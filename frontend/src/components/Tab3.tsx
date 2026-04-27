@@ -1,0 +1,367 @@
+import React, { useEffect, useState, useMemo } from "react";
+import axios from "axios";
+import { FaSearch, FaCar, FaChartBar, FaChevronRight, FaCheckCircle, FaTimesCircle } from "react-icons/fa";
+import { MdCategory } from "react-icons/md";
+import { SiTata, SiRenault, SiNissan, SiToyota, SiKia, SiMahindra, SiSkoda, SiVolkswagen, SiJeep, SiHonda, SiHyundai, SiMg } from "react-icons/si";
+import BASE_URL from "../api";
+import Loader from "./Loader";
+
+const OEM_ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
+  tata: SiTata,
+  renault: SiRenault,
+  nissan: SiNissan,
+  toyota: SiToyota,
+  kia: SiKia,
+  mahindra: SiMahindra,
+  skoda: SiSkoda,
+  volkswagen: SiVolkswagen,
+  jeep: SiJeep,
+  honda: SiHonda,
+  hyundai: SiHyundai,
+  mg: SiMg,
+};
+
+function getOemIcon(companyName: string, carModel = ""): React.ComponentType<{ className?: string }> {
+  const name = (companyName || "").toLowerCase();
+  const model = (carModel || "").toLowerCase();
+  for (const key in OEM_ICONS) {
+    if (name.includes(key) || model.includes(key)) return OEM_ICONS[key];
+  }
+  if (model.includes("xuv") || model.includes("thar") || model.includes("scorpio") || model.includes("bolero")) {
+    return OEM_ICONS["mahindra"];
+  }
+  return FaCar;
+}
+
+interface CarData {
+  car_model: string;
+  company: string[];
+  features_by_price: Record<string, string[]>;
+}
+
+interface FeaturesResponse {
+  segment: string;
+  data: CarData[];
+}
+
+function Tab3() {
+  const [segments, setSegments] = useState<string[]>([]);
+  const [selectedSegment, setSelectedSegment] = useState<string>("");
+  const [featuresData, setFeaturesData] = useState<FeaturesResponse | null>(null);
+  const [loading, setLoading] = useState<boolean>(false);
+  const [segmentsLoading, setSegmentsLoading] = useState<boolean>(true);
+
+  const [expandedCar, setExpandedCar] = useState<number | null>(null);
+  const [activeTab, setActiveTab] = useState<string | null>(null);
+  const [featureSearch, setFeatureSearch] = useState<string>("");
+
+  useEffect(() => {
+    setSegmentsLoading(true);
+    axios
+      .get<{ segments: string[] }>(`${BASE_URL}/tab3/segments`)
+      .then((res) => {
+        setSegments(res.data.segments);
+        setSegmentsLoading(false);
+      })
+      .catch((err) => {
+        console.error(err);
+        setSegmentsLoading(false);
+      });
+  }, []);
+
+  const fetchFeatures = () => {
+    if (!selectedSegment) {
+      alert("Please select a segment");
+      return;
+    }
+
+    setLoading(true);
+    setFeaturesData(null);
+    setExpandedCar(null);
+    setActiveTab(null);
+    setFeatureSearch("");
+
+    axios
+      .get<FeaturesResponse>(`${BASE_URL}/tab3/features`, {
+        params: { segment: selectedSegment },
+      })
+      .then((res) => {
+        setFeaturesData(res.data);
+        setLoading(false);
+      })
+      .catch((err) => {
+        console.error(err);
+        setLoading(false);
+      });
+  };
+
+  const bucketColors: Record<string, { bg: string; border: string; text: string }> = {
+    "4-8 L": { bg: "#e0f2fe", border: "#0284c7", text: "#0369a1" },
+    "8-12 L": { bg: "#dbeafe", border: "#2563eb", text: "#1d4ed8" },
+    "12-16 L": { bg: "#e0e7ff", border: "#4f46e5", text: "#4338ca" },
+    "16-20 L": { bg: "#ede9fe", border: "#7c3aed", text: "#6d28d9" },
+    "20-24 L": { bg: "#fae8ff", border: "#c026d3", text: "#a21caf" },
+    "24-50 L": { bg: "#fce7f3", border: "#db2777", text: "#be185d" },
+  };
+
+  const getTotalFeatures = (car: CarData) => {
+    return Object.values(car.features_by_price).reduce(
+      (sum, features) => sum + features.length,
+      0
+    );
+  };
+
+  const maxBucketCount = useMemo(() => {
+    if (!featuresData) return 0;
+    let max = 0;
+    featuresData.data.forEach((car) => {
+      Object.values(car.features_by_price).forEach((features) => {
+        if (features.length > max) max = features.length;
+      });
+    });
+    return max;
+  }, [featuresData]);
+
+  const toggleCar = (carIndex: number) => {
+    if (expandedCar === carIndex) {
+      setExpandedCar(null);
+      setActiveTab(null);
+      setFeatureSearch("");
+    } else {
+      setExpandedCar(carIndex);
+      const car = featuresData!.data[carIndex];
+      const firstNonEmpty = Object.entries(car.features_by_price).find(
+        ([, features]) => features.length > 0
+      );
+      setActiveTab(firstNonEmpty ? firstNonEmpty[0] : Object.keys(car.features_by_price)[0]);
+      setFeatureSearch("");
+    }
+  };
+
+  const getFilteredFeatures = (features: string[]) => {
+    if (!featureSearch.trim()) return features;
+    return features.filter((f) =>
+      f.toLowerCase().includes(featureSearch.toLowerCase())
+    );
+  };
+
+  return (
+    <div className="max-w-[1400px] mx-auto animate-fadeIn">
+      <div className="flex items-center gap-3 mb-[30px] pb-[15px] border-b-3 border-blue-600">
+        <FaChartBar className="text-[32px] text-blue-600 animate-bounce" />
+        <h2 className="text-[28px] text-[#333] font-bold m-0">Car Feature Comparison</h2>
+      </div>
+
+      <div className="bg-gradient-to-br from-white to-[#f8f9fa] rounded-[20px] p-[25px] mb-[30px] flex gap-5 flex-wrap items-end shadow-[0_4px_15px_rgba(0,0,0,0.08)] transition-all duration-300 hover:-translate-y-[3px] hover:shadow-[0_8px_25px_rgba(0,0,0,0.12)]">
+        <div className="flex-1 min-w-[200px]">
+          <label className="flex items-center gap-2 text-[14px] font-semibold text-[#555] mb-2 uppercase tracking-[0.5px]">
+            <MdCategory className="text-[18px] text-blue-600" />
+            Select Segment
+          </label>
+          <select
+            className="w-full p-[12px_16px] text-[15px] border-2 border-[#e0e0e0] rounded-[12px] bg-white cursor-pointer transition-all duration-300 hover:border-blue-500 focus:outline-none focus:border-blue-500 focus:shadow-[0_0_0_3px_rgba(59,130,246,0.1)]"
+            value={selectedSegment}
+            onChange={(e) => setSelectedSegment(e.target.value)}
+            disabled={segmentsLoading || loading}
+          >
+            {segmentsLoading ? (
+              <option>Loading segments...</option>
+            ) : segments.length === 0 ? (
+              <option>No segments available</option>
+            ) : (
+              <>
+                <option value="">Choose segment</option>
+                {segments.map((seg, i) => (
+                  <option key={i} value={seg}>
+                    {seg}
+                  </option>
+                ))}
+              </>
+            )}
+          </select>
+        </div>
+
+        <button
+          className="bg-gradient-to-br from-blue-600 to-blue-700 text-white border-none p-[12px_28px] rounded-[12px] text-[15px] font-semibold cursor-pointer flex items-center gap-[10px] transition-all duration-300 min-w-[150px] justify-center hover:-translate-y-[2px] hover:shadow-[0_6px_20px_rgba(37,99,235,0.3)] disabled:opacity-60 disabled:cursor-not-allowed disabled:hover:translate-y-0 disabled:hover:shadow-none"
+          onClick={fetchFeatures}
+          disabled={loading}
+        >
+          <FaSearch className="text-[18px] transition-transform duration-300 hover:scale-110" />
+          Analyze Cars
+        </button>
+      </div>
+
+      {loading && <Loader message="Analyzing features across price ranges..." />}
+
+      {featuresData && !loading && (
+        <div className="flex flex-col gap-[30px]">
+          <div className="bg-gradient-to-br from-[#eff6ff] to-[#dbeafe] border-l-4 border-blue-600 rounded-[16px] p-[20px_24px] animate-slideDown">
+            <h3 className="flex items-center gap-2.5 text-[20px] font-bold text-[#1e3a8a] m-0 mb-1">
+              <FaCar /> Segment Overview — {featuresData.segment}
+            </h3>
+            <p className="text-[#6b7280] text-[14px] m-0 mb-4">
+              Click on any car below to explore its features by price bucket
+            </p>
+
+            <div className="flex flex-wrap gap-2.5">
+              {Object.entries(bucketColors).map(([bucket, colors]) => (
+                <span
+                  key={bucket}
+                  className="inline-flex items-center p-[6px_14px] rounded-[20px] text-[12px] font-semibold border-[1.5px] tracking-[0.3px] transition-all duration-200 hover:-translate-y-[2px] hover:shadow-[0_2px_8px_rgba(0,0,0,0.1)] cursor-default"
+                  style={{ background: colors.bg, color: colors.text, borderColor: colors.border }}
+                >
+                  {bucket}
+                </span>
+              ))}
+            </div>
+          </div>
+
+          <div className="flex flex-col gap-5">
+            {featuresData.data.map((car, i) => {
+              const isExpanded = expandedCar === i;
+              const totalFeatures = getTotalFeatures(car);
+
+              return (
+                <div
+                  key={i}
+                  className={`bg-white rounded-[20px] overflow-hidden shadow-[0_4px_15px_rgba(0,0,0,0.08)] transition-all duration-300 hover:-translate-y-[3px] hover:shadow-[0_12px_35px_rgba(0,0,0,0.12)] ${
+                    isExpanded ? "shadow-[0_8px_25px_rgba(37,99,235,0.15)] border border-blue-600" : ""
+                  }`}
+                >
+                  <div
+                    className="flex items-center justify-between p-[20px_24px] cursor-pointer select-none transition-all duration-300 gap-4 bg-gradient-to-br from-white to-[#f8fafc] hover:from-[#f0f9ff] hover:to-[#e0f2fe]"
+                    onClick={() => toggleCar(i)}
+                  >
+                    <div className="flex items-center gap-[14px] min-w-0">
+                      <span className={`flex items-center justify-center w-8 h-8 rounded-[10px] text-[14px] transition-all duration-300 ${
+                        isExpanded ? "bg-gradient-to-br from-blue-600 to-blue-700 text-white rotate-90" : "bg-[#eff6ff] text-blue-600"
+                      }`}>
+                        <FaChevronRight />
+                      </span>
+                      {React.createElement(getOemIcon(car.company[0] || "", car.car_model), { className: "text-[28px] text-blue-600 flex-shrink-0" })}
+                      <div className="flex flex-col gap-1 min-w-0">
+                        <h3 className="text-[18px] font-bold text-[#1f2937] m-0">{car.car_model}</h3>
+                        <span className="text-[13px] text-[#64748b] font-medium">{car.company.join(", ")}</span>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-5 flex-shrink-0">
+                      <div className="flex gap-2 items-end">
+                        {Object.entries(car.features_by_price).filter(([, features]) => features.length > 0).map(([bucket, features]) => {
+                          const count = features.length;
+                          const pct = maxBucketCount > 0 ? (count / maxBucketCount) * 100 : 0;
+                          const colors = bucketColors[bucket];
+                          return (
+                            <div key={bucket} className="flex flex-col items-center gap-1 w-[45px]" title={`${bucket}: ${count} features`}>
+                              <div className="w-full h-1.5 bg-[#f1f5f9] rounded-[4px] overflow-hidden">
+                                <div
+                                  className="h-full rounded-[4px] transition-[width] duration-600 ease-[cubic-bezier(0.4,0,0.2,1)]"
+                                  style={{
+                                    width: `${Math.max(pct, count > 0 ? 8 : 0)}%`,
+                                    background: colors.border,
+                                  }}
+                                />
+                              </div>
+                              <span className="text-[11px] font-bold leading-none" style={{ color: colors.text }}>
+                                {count}
+                              </span>
+                            </div>
+                          );
+                        })}
+                      </div>
+
+                      <div className="flex flex-col items-center justify-center bg-gradient-to-br from-blue-600 to-blue-700 text-white rounded-[12px] p-[8px_14px] min-w-[55px] transition-transform duration-300 hover:scale-105">
+                        <strong className="text-[20px] line-height-[1.1]">{totalFeatures}</strong>
+                        <small className="text-[10px] uppercase tracking-[0.5px] opacity-90">total</small>
+                      </div>
+                    </div>
+                  </div>
+
+                  {isExpanded && (
+                    <div className="border-t-2 border-[#e2e8f0] p-[20px_24px_24px] animate-slideDown">
+                      <div className="flex flex-wrap gap-2.5 mb-5">
+                        {Object.entries(car.features_by_price).filter(([, features]) => features.length > 0).map(([bucket, features]) => {
+                          const colors = bucketColors[bucket];
+                          const isActive = activeTab === bucket;
+                          return (
+                            <button
+                              key={bucket}
+                              className="flex items-center gap-2 p-[10px_18px] rounded-[12px] border-2 cursor-pointer text-[13px] font-semibold transition-all duration-300 ease-[cubic-bezier(0.4,0,0.2,1)] hover:-translate-y-[2px] hover:shadow-[0_4px_12px_rgba(0,0,0,0.15)]"
+                              onClick={() => { setActiveTab(bucket); setFeatureSearch(""); }}
+                              style={isActive ? {
+                                background: colors.border,
+                                color: "#fff",
+                                borderColor: colors.border,
+                              } : {
+                                background: colors.bg,
+                                color: colors.text,
+                                borderColor: colors.border,
+                              }}
+                            >
+                              <span className="font-bold">{bucket}</span>
+                              <span className="inline-flex items-center justify-center min-w-[24px] h-6 rounded-[12px] text-[11px] font-bold bg-[rgba(255,255,255,0.35)]">{features.length}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      {activeTab && car.features_by_price[activeTab]?.length > 5 && (
+                        <div className="flex items-center gap-2.5 bg-white border-2 border-[#e2e8f0] rounded-[12px] p-[10px_16px] mb-5 transition-all duration-300 focus-within:border-blue-600 focus-within:shadow-[0_0_0_3px_rgba(37,99,235,0.1)] focus-within:-translate-y-[1px]">
+                          <FaSearch className="text-[#94a3b8] text-[16px] flex-shrink-0" />
+                          <input
+                            type="text"
+                            placeholder="Search features..."
+                            value={featureSearch}
+                            onChange={(e) => setFeatureSearch(e.target.value)}
+                            className="border-none outline-none bg-transparent flex-1 text-[14px] text-[#1f2937] placeholder-[#94a3b8]"
+                          />
+                          {featureSearch && (
+                            <button className="bg-none border-none text-[#94a3b8] cursor-pointer text-[16px] p-1 flex transition-all duration-200 rounded-[6px] hover:text-[#ef4444] hover:scale-110" onClick={() => setFeatureSearch("")}>
+                              <FaTimesCircle />
+                            </button>
+                          )}
+                        </div>
+                      )}
+
+                      {activeTab && (
+                        <div className="min-height-[60px]">
+                          {car.features_by_price[activeTab]?.length > 0 ? (
+                            <>
+                              <div className="grid grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-2.5 animate-fadeInUp">
+                                {getFilteredFeatures(car.features_by_price[activeTab]).map((f, j) => (
+                                  <span
+                                    key={j}
+                                    className="inline-flex items-center gap-1.5 p-[8px_12px] bg-white border-2 rounded-[10px] text-[13px] font-medium text-[#1f2937] transition-all duration-300 ease-[cubic-bezier(0.4,0,0.2,1)] cursor-default hover:-translate-y-[2px] hover:scale-[1.02] hover:shadow-[0_4px_12px_rgba(0,0,0,0.1)] hover:border-blue-300 whitespace-nowrap overflow-hidden text-ellipsis"
+                                    style={{ borderColor: bucketColors[activeTab]?.border }}
+                                    title={f}
+                                  >
+                                    <FaCheckCircle className="text-[12px] flex-shrink-0" style={{ color: bucketColors[activeTab]?.border }} />
+                                    {f}
+                                  </span>
+                                ))}
+                              </div>
+                              {featureSearch && getFilteredFeatures(car.features_by_price[activeTab]).length === 0 && (
+                                <p className="text-[#94a3b8] text-[14px] text-center p-[30px] font-italic bg-[#f8fafc] rounded-[12px]">No features matching "{featureSearch}"</p>
+                              )}
+                            </>
+                          ) : (
+                            <div className="flex flex-col items-center justify-center p-[40px_20px] bg-gradient-to-br from-[#fef2f2] to-[#fee2e2] rounded-[16px] text-[#dc2626] animate-fadeIn">
+                              <FaTimesCircle className="text-[32px] mb-3 opacity-60" />
+                              <p className="m-0 text-[14px] font-semibold">No new features in this price range</p>
+                            </div>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export default Tab3;

@@ -1,0 +1,295 @@
+# car_service.py
+import pandas as pd
+import re
+import os
+features_file = "Variant_Features_ICE.xlsx" 
+file_path = "Car_Segments.xlsx"
+# ✅ ADD DEBUG HERE
+print("FEATURE FILE PATH:", features_file)
+print("SEGMENT FILE PATH:", file_path)
+SEGMENT_DF = pd.read_excel(file_path)
+ICE_SHEETS = pd.read_excel(features_file, sheet_name=None)
+MODEL_CACHE = {}
+PRICE_BUCKETS = [
+    { "label": "4 - 8 L", "min": 4, "max": 8 },
+    { "label": "8 - 12 L", "min": 8, "max": 12 },
+    { "label": "12 - 16 L", "min": 12, "max": 16 },
+    { "label": "16 - 20 L", "min": 16, "max": 20 },
+    { "label": "20 - 24 L", "min": 20, "max": 24 },
+    { "label": "24 - 28 L", "min": 24, "max": 28 },
+    { "label": "28 - 32 L", "min": 28, "max": 32 },
+    { "label": "32 - 36 L", "min": 32, "max": 36 }
+]
+def get_price_ranges_for_segment(segment):
+    cars = get_cars_by_segment(segment)
+
+    all_prices = []
+
+    for car in cars:
+        variants = get_variants(car)
+
+        for variant in variants:
+            price = get_price(car, variant)
+            if price is not None and 2 <= price <= 50:
+                print(f"{car} | {variant} → {price}")
+                print(f"Segment: {segment}")
+                all_prices.append(price)
+
+    if not all_prices:
+        return []
+
+    min_price = min(all_prices)
+    max_price = max(all_prices)
+
+    print(f"Segment: {segment}")
+    print(f"Min Price: {min_price}, Max Price: {max_price}")
+
+    # Filter buckets
+    valid_ranges = []
+
+    for bucket in PRICE_BUCKETS:
+        # condition: overlap exists
+        if not (bucket["max"] < min_price or bucket["min"] > max_price):
+            valid_ranges.append(bucket)
+
+    return valid_ranges
+
+# ---------------- HELPERS ---------------- #
+def get_oem(model):
+    model_clean = clean_text(model)
+
+    for sheet_name, df in ICE_SHEETS.items():
+        for col in df.columns:
+            if col.strip().lower() == "model name":
+                models = df[col].astype(str).apply(clean_text)
+                if model_clean in models.values:
+                    return sheet_name
+    return "Unknown"
+
+def clean_text(text):
+    return re.sub(r'[^a-z0-9]', '', str(text).lower())
+
+def extract_price(price):
+    if price is None:
+        return None
+
+    # ✅ SAFE check
+    try:
+        if pd.isna(price):
+            return None
+    except:
+        pass
+
+    price_str = str(price).replace(",", "")
+    match = re.search(r"(\d+\.?\d*)", price_str)
+
+    if match:
+        value = float(match.group(1))
+
+        if 2 <= value <= 50:
+            return value
+
+    return None
+
+def normalize_availability(val):
+    if pd.isna(val):
+        return None
+
+    val = str(val).strip().lower()
+    val = val.replace("✖", "x").replace("✔", "yes")
+
+    if val in ["no", "not available", "n", "0", "x"]:
+        return "not available"
+
+    if val in ["yes", "available", "y", "1"]:
+        return "available"
+
+    return None
+
+# ---------------- CORE LOGIC ---------------- #
+
+def get_model_df(model):
+    model_clean = clean_text(model)
+
+    if model_clean in MODEL_CACHE:
+        return MODEL_CACHE[model_clean]
+
+    for sheet_name, df in ICE_SHEETS.items():
+
+        df.columns = df.columns.astype(str).str.strip()
+
+        model_col = None
+        for col in df.columns:
+            if str(col).lower() == "model name":
+                model_col = col
+                break
+
+        if not model_col:
+            continue
+
+        header_indices = df.index[
+            df[model_col].astype(str).str.strip().str.lower() == "model name"
+        ].tolist()
+
+        blocks = []
+        
+        # First block (header is df.columns)
+        first_block_end = header_indices[0] if header_indices else len(df)
+        first_block = df.iloc[0:first_block_end].copy()
+        blocks.append(first_block)
+
+        # Subsequent blocks
+        for i in range(len(header_indices)):
+            start_idx = header_indices[i]
+            end_idx = header_indices[i+1] if i + 1 < len(header_indices) else len(df)
+            
+            block = df.iloc[start_idx:end_idx].copy()
+            if not block.empty:
+                block.columns = block.iloc[0].astype(str).str.strip()
+                block = block[1:] # drop the header row
+                blocks.append(block)
+
+        for block in blocks:
+            if "Model Name" not in block.columns:
+                continue
+
+            if block.empty:
+                continue
+            
+            model_names = block["Model Name"].dropna()
+            if model_names.empty:
+                continue
+                
+            model_name = str(model_names.iloc[0])
+
+            if clean_text(model_name) == model_clean:
+                # ✅ STORE OEM ALSO
+                MODEL_CACHE[model_clean] = (block, sheet_name)
+                return block, sheet_name
+
+    return pd.DataFrame(), None
+
+
+def get_price(model, variant_col):
+    df_model, _ = get_model_df(model)
+
+    if df_model.empty:
+        return None
+
+    price_row = df_model[
+        df_model["Feature"].fillna("").astype(str).str.lower().str.contains("price")
+    ]
+
+    if price_row.empty or variant_col not in df_model.columns:
+        return None
+
+    value = price_row.iloc[0][variant_col]
+
+    # ✅ CRITICAL FIX
+    if isinstance(value, pd.Series):
+        value = value.iloc[0]
+
+    return extract_price(value)
+
+
+def get_features(model, variant_col):
+    df_model, _= get_model_df(model)
+
+    if df_model.empty or variant_col not in df_model.columns:
+        return {}
+
+    available, not_available = [], []
+    if "Feature" not in df_model.columns:
+        return {"available": [], "not_available": []}
+
+    for f, val in zip(df_model["Feature"], df_model[variant_col]):
+
+        if pd.isna(f):
+            continue
+
+        status = normalize_availability(val)
+
+        if status == "available":
+            available.append(f)
+        elif status == "not available":
+            not_available.append(f)
+
+    return {
+        "available": available,
+        "not_available": not_available
+    }
+
+
+def get_variants(model):
+    df_model, _ = get_model_df(model)
+
+    if df_model.empty:
+        return []
+
+    variants = []
+
+    for col in df_model.columns[3:]:
+        if "unnamed" in str(col).lower():
+            continue
+        variants.append(col)
+
+    return variants
+
+
+# ---------------- SEGMENT ---------------- #
+
+def get_segments():
+    df = pd.read_excel(file_path)
+    return df["Segment"].dropna().unique().tolist()
+
+
+def get_cars_by_segment(segment):
+    df = SEGMENT_DF
+    df["Segment"] = df["Segment"].astype(str).str.strip().str.lower()
+    segment = segment.strip().lower()
+    print("Incoming segment:", segment)
+    print("Available segments:", df["Segment"].unique())
+
+    return df[df["Segment"] == segment]["Car Model"].dropna().tolist()
+
+
+# ---------------- MAIN FUNCTION ---------------- #
+
+def get_full_data(segment, min_price, max_price):
+
+    cars = get_cars_by_segment(segment)
+
+    result = []
+
+    for car in cars:
+        print("🚗 Processing car:", car)
+        df_model, oem = get_model_df(car)
+        if df_model.empty:
+            print("❌ Empty DataFrame for:", car)
+
+        variants = get_variants(car)
+
+        valid_variants = []
+
+        for variant in variants:
+
+            price = get_price(car, variant)
+
+            if price is not None and min_price <= price <= max_price:
+
+                features = get_features(car, variant)
+
+                valid_variants.append({
+                    "variant": variant,
+                    "price": price,
+                    "features": features
+                })
+
+        if valid_variants:
+            result.append({
+                "car": car,
+                "oem": oem,
+                "variants": valid_variants
+            })
+
+    return result
