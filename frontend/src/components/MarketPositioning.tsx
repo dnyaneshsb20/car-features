@@ -455,14 +455,14 @@ const MarketPositioning = () => {
             <div className="grid grid-cols-[repeat(auto-fit,minmax(120px,1fr))] gap-3">
               <div className="market-select-wrapper">
                 <label className="block text-[10px] font-bold text-[#6b7280] uppercase tracking-[0.5px] mb-1.5">Model</label>
-                <select className="w-full p-2.5 text-[13px] border-2 border-[#e2e8f0] rounded-[12px] bg-[#f8fafc] cursor-pointer transition-all duration-300 hover:border-blue-500 focus:outline-none focus:border-blue-600" value={tataModel} onChange={handleTataModelChange}>
+                <select className="w-full p-2.5 text-[13px] border-2 border-[#e2e8f0] rounded-[12px] bg-[#f8fafc] cursor-pointer transition-all duration-300 hover:border-blue-500 focus:outline-none focus:border-blue-600 disabled:opacity-60 disabled:cursor-not-allowed disabled:bg-[#f1f5f9] disabled:hover:border-[#e2e8f0]" value={tataModel} onChange={handleTataModelChange} disabled={tataModels.length === 0 || loading}>
                   <option value="">Select Tata model</option>
                   {tataModels.map(m => <option key={m} value={m}>{m}</option>)}
                 </select>
               </div>
               <div className="market-select-wrapper">
                 <label className="block text-[10px] font-bold text-[#6b7280] uppercase tracking-[0.5px] mb-1.5">Variant</label>
-                <select className="w-full p-2.5 text-[13px] border-2 border-[#e2e8f0] rounded-[12px] bg-[#f8fafc] cursor-pointer transition-all duration-300 hover:border-blue-500 focus:outline-none focus:border-blue-600 disabled:bg-[#f1f5f9] disabled:cursor-not-allowed" value={tataVariant} onChange={(e) => setTataVariant(e.target.value)} disabled={!tataModel}>
+                <select className="w-full p-2.5 text-[13px] border-2 border-[#e2e8f0] rounded-[12px] bg-[#f8fafc] cursor-pointer transition-all duration-300 hover:border-blue-500 focus:outline-none focus:border-blue-600 disabled:opacity-60 disabled:cursor-not-allowed disabled:bg-[#f1f5f9] disabled:hover:border-[#e2e8f0]" value={tataVariant} onChange={(e) => setTataVariant(e.target.value)} disabled={!tataModel || tataVariants.length === 0 || loading}>
                   <option value="">Select variant</option>
                   {tataVariants.map(v => <option key={v} value={v}>{v}</option>)}
                 </select>
@@ -478,7 +478,7 @@ const MarketPositioning = () => {
             <div className="grid grid-cols-[repeat(auto-fit,minmax(120px,1fr))] gap-3">
               <div className="market-select-wrapper">
                 <label className="block text-[10px] font-bold text-[#6b7280] uppercase tracking-[0.5px] mb-1.5">OEM</label>
-                <select className="w-full p-2.5 text-[13px] border-2 border-[#e2e8f0] rounded-[12px] bg-[#f8fafc] cursor-pointer transition-all duration-300 hover:border-blue-500 focus:outline-none focus:border-blue-600" value={r1Oem} onChange={async (e) => {
+                <select className="w-full p-2.5 text-[13px] border-2 border-[#e2e8f0] rounded-[12px] bg-[#f8fafc] cursor-pointer transition-all duration-300 hover:border-blue-500 focus:outline-none focus:border-blue-600 disabled:opacity-60 disabled:cursor-not-allowed disabled:bg-[#f1f5f9] disabled:hover:border-[#e2e8f0]" value={r1Oem} disabled={oems.length === 0 || loading} onChange={async (e) => {
                   setR1Oem(e.target.value); setR1Model(""); setR1Variant(""); setR1Variants([]);
                   if(e.target.value) setR1Models(await getModels(e.target.value)); else setR1Models([]);
                 }}>
@@ -488,7 +488,7 @@ const MarketPositioning = () => {
               </div>
               <div className="market-select-wrapper">
                 <label className="block text-[10px] font-bold text-[#6b7280] uppercase tracking-[0.5px] mb-1.5">Model</label>
-                <select className="w-full p-2.5 text-[13px] border-2 border-[#e2e8f0] rounded-[12px] bg-[#f8fafc] cursor-pointer transition-all duration-300 hover:border-blue-500 focus:outline-none focus:border-blue-600 disabled:bg-[#f1f5f9] disabled:cursor-not-allowed" value={r1Model} disabled={!r1Oem} onChange={async (e) => {
+                <select className="w-full p-2.5 text-[13px] border-2 border-[#e2e8f0] rounded-[12px] bg-[#f8fafc] cursor-pointer transition-all duration-300 hover:border-blue-500 focus:outline-none focus:border-blue-600 disabled:opacity-60 disabled:cursor-not-allowed disabled:bg-[#f1f5f9] disabled:hover:border-[#e2e8f0]" value={r1Model} disabled={!r1Oem || r1Models.length === 0 || loading} onChange={async (e) => {
                   setR1Model(e.target.value); setR1Variant("");
                   if(e.target.value) setR1Variants(await getVariants(r1Oem, e.target.value)); else setR1Variants([]);
                 }}>
@@ -498,7 +498,7 @@ const MarketPositioning = () => {
               </div>
               <div className="market-select-wrapper">
                 <label className="block text-[10px] font-bold text-[#6b7280] uppercase tracking-[0.5px] mb-1.5">Variant</label>
-                <select className="w-full p-2.5 text-[13px] border-2 border-[#e2e8f0] rounded-[12px] bg-[#f8fafc] cursor-pointer transition-all duration-300 hover:border-blue-500 focus:outline-none focus:border-blue-600 disabled:bg-[#f1f5f9] disabled:cursor-not-allowed" value={r1Variant} disabled={!r1Model} onChange={(e) => setR1Variant(e.target.value)}>
+                <select className="w-full p-2.5 text-[13px] border-2 border-[#e2e8f0] rounded-[12px] bg-[#f8fafc] cursor-pointer transition-all duration-300 hover:border-blue-500 focus:outline-none focus:border-blue-600 disabled:opacity-60 disabled:cursor-not-allowed disabled:bg-[#f1f5f9] disabled:hover:border-[#e2e8f0]" value={r1Variant} disabled={!r1Model || r1Variants.length === 0 || loading} onChange={(e) => setR1Variant(e.target.value)}>
                   <option value="">Select</option>
                   {r1Variants.map(v => <option key={v} value={v}>{v}</option>)}
                 </select>
@@ -512,7 +512,7 @@ const MarketPositioning = () => {
             <div className="grid grid-cols-[repeat(auto-fit,minmax(120px,1fr))] gap-3">
               <div className="market-select-wrapper">
                 <label className="block text-[10px] font-bold text-[#6b7280] uppercase tracking-[0.5px] mb-1.5">OEM</label>
-                <select className="w-full p-2.5 text-[13px] border-2 border-[#e2e8f0] rounded-[12px] bg-[#f8fafc] cursor-pointer transition-all duration-300 hover:border-blue-500 focus:outline-none focus:border-blue-600" value={r2Oem} onChange={async (e) => {
+                <select className="w-full p-2.5 text-[13px] border-2 border-[#e2e8f0] rounded-[12px] bg-[#f8fafc] cursor-pointer transition-all duration-300 hover:border-blue-500 focus:outline-none focus:border-blue-600 disabled:opacity-60 disabled:cursor-not-allowed disabled:bg-[#f1f5f9] disabled:hover:border-[#e2e8f0]" value={r2Oem} disabled={oems.length === 0 || loading} onChange={async (e) => {
                   setR2Oem(e.target.value); setR2Model(""); setR2Variant(""); setR2Variants([]);
                   if(e.target.value) setR2Models(await getModels(e.target.value)); else setR2Models([]);
                 }}>
@@ -522,7 +522,7 @@ const MarketPositioning = () => {
               </div>
               <div className="market-select-wrapper">
                 <label className="block text-[10px] font-bold text-[#6b7280] uppercase tracking-[0.5px] mb-1.5">Model</label>
-                <select className="w-full p-2.5 text-[13px] border-2 border-[#e2e8f0] rounded-[12px] bg-[#f8fafc] cursor-pointer transition-all duration-300 hover:border-blue-500 focus:outline-none focus:border-blue-600 disabled:bg-[#f1f5f9] disabled:cursor-not-allowed" value={r2Model} disabled={!r2Oem} onChange={async (e) => {
+                <select className="w-full p-2.5 text-[13px] border-2 border-[#e2e8f0] rounded-[12px] bg-[#f8fafc] cursor-pointer transition-all duration-300 hover:border-blue-500 focus:outline-none focus:border-blue-600 disabled:opacity-60 disabled:cursor-not-allowed disabled:bg-[#f1f5f9] disabled:hover:border-[#e2e8f0]" value={r2Model} disabled={!r2Oem || (r2Oem && r2Models.length === 0) || loading} onChange={async (e) => {
                   setR2Model(e.target.value); setR2Variant("");
                   if(e.target.value) setR2Variants(await getVariants(r2Oem, e.target.value)); else setR2Variants([]);
                 }}>
@@ -532,7 +532,7 @@ const MarketPositioning = () => {
               </div>
               <div className="market-select-wrapper">
                 <label className="block text-[10px] font-bold text-[#6b7280] uppercase tracking-[0.5px] mb-1.5">Variant</label>
-                <select className="w-full p-2.5 text-[13px] border-2 border-[#e2e8f0] rounded-[12px] bg-[#f8fafc] cursor-pointer transition-all duration-300 hover:border-blue-500 focus:outline-none focus:border-blue-600 disabled:bg-[#f1f5f9] disabled:cursor-not-allowed" value={r2Variant} disabled={!r2Model} onChange={(e) => setR2Variant(e.target.value)}>
+                <select className="w-full p-2.5 text-[13px] border-2 border-[#e2e8f0] rounded-[12px] bg-[#f8fafc] cursor-pointer transition-all duration-300 hover:border-blue-500 focus:outline-none focus:border-blue-600 disabled:opacity-60 disabled:cursor-not-allowed disabled:bg-[#f1f5f9] disabled:hover:border-[#e2e8f0]" value={r2Variant} disabled={!r2Model || (r2Model && r2Variants.length === 0) || loading} onChange={(e) => setR2Variant(e.target.value)}>
                   <option value="">Select</option>
                   {r2Variants.map(v => <option key={v} value={v}>{v}</option>)}
                 </select>
