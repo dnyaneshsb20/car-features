@@ -32,7 +32,9 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=[
         "http://localhost:3000",
-        "https://features-comparison-ui.vercel.app"
+        "http://localhost:5173",
+        "https://features-comparison-ui.vercel.app",
+        "https://car-features.vercel.app"
     ],
     allow_credentials=True,
     allow_methods=["*"],
