@@ -120,7 +120,7 @@ def menu4_logic(category, feature, vehicle_type="ICE"):
                     value = str(variant_val).strip()
                     value_lower = value.lower()
 
-                    if value_lower not in ["no", "not available", "n", "0", "false", "-", "nan", ""] and pd.notna(variant_val):
+                    if (value_lower in ["yes", "y", "standard", "s", "true", "available", "1"] or "✔" in value_lower or "✓" in value_lower) and pd.notna(variant_val):
 
                         price = "N/A"
 

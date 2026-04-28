@@ -72,14 +72,14 @@ function MinimumPriceFeature({ vehicleType = "ICE" }: { vehicleType?: string }) 
     axios.post<string[]>(`${BASE_URL}/menu4/features?vehicle_type=${vehicleType}`, {
       category: selectedCategory
     })
-    .then(res => {
-      setFeatures(res.data);
-      setFeaturesLoading(false);
-    })
-    .catch(err => {
-      console.error(err);
-      setFeaturesLoading(false);
-    });
+      .then(res => {
+        setFeatures(res.data);
+        setFeaturesLoading(false);
+      })
+      .catch(err => {
+        console.error(err);
+        setFeaturesLoading(false);
+      });
   }, [selectedCategory]);
 
   // Fetch results
@@ -99,17 +99,17 @@ function MinimumPriceFeature({ vehicleType = "ICE" }: { vehicleType?: string }) 
       category: selectedCategory,
       feature: selectedFeature
     })
-    .then(res => {
-      setMenu4Result(res.data);
-      setSelectedCategory("");
-      setSelectedFeature("");
-      setFeatures([]);
-      setLoading(false);
-    })
-    .catch(err => {
-      console.error(err);
-      setLoading(false);
-    });
+      .then(res => {
+        setMenu4Result(res.data);
+        setSelectedCategory("");
+        setSelectedFeature("");
+        setFeatures([]);
+        setLoading(false);
+      })
+      .catch(err => {
+        console.error(err);
+        setLoading(false);
+      });
   };
 
   return (
@@ -191,7 +191,7 @@ function MinimumPriceFeature({ vehicleType = "ICE" }: { vehicleType?: string }) 
         <div className="bg-gradient-to-br from-[#eff6ff] to-[#dbeafe] border-l-4 border-blue-600 p-[15px_20px] rounded-[12px] mb-[30px] flex items-center gap-[15px] animate-slideDown">
           <FaCar className="text-[28px] text-blue-600" />
           <h3 className="m-0 text-[18px] text-[#333] font-medium">
-            Exploring cars with <span className="text-blue-600 font-bold">{searchInfo.feature}</span> feature 
+            Exploring cars with <span className="text-blue-600 font-bold">{searchInfo.feature}</span> feature
             under <span className="text-blue-600 font-bold">{searchInfo.category}</span> category
           </h3>
         </div>
