@@ -86,6 +86,8 @@ FEAT_SHEET_TO_OEM: dict[str, str] = {
     "MG MOTOR":      "MG Motors",
     "HONDA":         "Honda",
     "MARUTI SUZUKI": "Maruti Suzuki",
+    "VINFAST":       "VinFast",
+    "BYD":           "BYD",
 }
 
 

@@ -2,13 +2,15 @@
 import pandas as pd
 import re
 import os
-features_file = "Variant_Features_ICE.xlsx" 
 file_path = "Car_Segments.xlsx"
-# ✅ ADD DEBUG HERE
-print("FEATURE FILE PATH:", features_file)
-print("SEGMENT FILE PATH:", file_path)
-SEGMENT_DF = pd.read_excel(file_path)
-ICE_SHEETS = pd.read_excel(features_file, sheet_name=None)
+ice_features_file = "Variant_Features_ICE.xlsx"
+ev_features_file = "Variant_Features_EV.xlsx"
+
+SEGMENT_ICE_DF = pd.read_excel(file_path, sheet_name="Segments")
+SEGMENT_EV_DF = pd.read_excel(file_path, sheet_name="Segments_EV")
+
+ICE_SHEETS = pd.read_excel(ice_features_file, sheet_name=None)
+EV_SHEETS = pd.read_excel(ev_features_file, sheet_name=None)
 MODEL_CACHE = {}
 PRICE_BUCKETS = [
     { "label": "4 - 8 L", "min": 4, "max": 8 },
@@ -20,18 +22,18 @@ PRICE_BUCKETS = [
     { "label": "28 - 32 L", "min": 28, "max": 32 },
     { "label": "32 - 36 L", "min": 32, "max": 36 }
 ]
-def get_price_ranges_for_segment(segment):
-    cars = get_cars_by_segment(segment)
+def get_price_ranges_for_segment(segment, vehicle_type="ICE"):
+    cars = get_cars_by_segment(segment, vehicle_type)
 
     all_prices = []
 
     for car in cars:
-        variants = get_variants(car)
+        variants = get_variants(car, vehicle_type)
 
         for variant in variants:
-            price = get_price(car, variant)
+            price = get_price(car, variant, vehicle_type)
             if price is not None and 2 <= price <= 50:
-                print(f"{car} | {variant} → {price}")
+                print(f"{car} | {variant} -> {price}")
                 print(f"Segment: {segment}")
                 all_prices.append(price)
 
@@ -55,10 +57,11 @@ def get_price_ranges_for_segment(segment):
     return valid_ranges
 
 # ---------------- HELPERS ---------------- #
-def get_oem(model):
+def get_oem(model, vehicle_type="ICE"):
     model_clean = clean_text(model)
+    sheets = ICE_SHEETS if vehicle_type == "ICE" else EV_SHEETS
 
-    for sheet_name, df in ICE_SHEETS.items():
+    for sheet_name, df in sheets.items():
         for col in df.columns:
             if col.strip().lower() == "model name":
                 models = df[col].astype(str).apply(clean_text)
@@ -108,13 +111,16 @@ def normalize_availability(val):
 
 # ---------------- CORE LOGIC ---------------- #
 
-def get_model_df(model):
+def get_model_df(model, vehicle_type="ICE"):
     model_clean = clean_text(model)
+    cache_key = (vehicle_type, model_clean)
 
-    if model_clean in MODEL_CACHE:
-        return MODEL_CACHE[model_clean]
+    if cache_key in MODEL_CACHE:
+        return MODEL_CACHE[cache_key]
 
-    for sheet_name, df in ICE_SHEETS.items():
+    sheets = ICE_SHEETS if vehicle_type == "ICE" else EV_SHEETS
+
+    for sheet_name, df in sheets.items():
 
         df.columns = df.columns.astype(str).str.strip()
 
@@ -164,14 +170,14 @@ def get_model_df(model):
 
             if clean_text(model_name) == model_clean:
                 # ✅ STORE OEM ALSO
-                MODEL_CACHE[model_clean] = (block, sheet_name)
+                MODEL_CACHE[cache_key] = (block, sheet_name)
                 return block, sheet_name
 
     return pd.DataFrame(), None
 
 
-def get_price(model, variant_col):
-    df_model, _ = get_model_df(model)
+def get_price(model, variant_col, vehicle_type="ICE"):
+    df_model, _ = get_model_df(model, vehicle_type)
 
     if df_model.empty:
         return None
@@ -192,8 +198,8 @@ def get_price(model, variant_col):
     return extract_price(value)
 
 
-def get_features(model, variant_col):
-    df_model, _= get_model_df(model)
+def get_features(model, variant_col, vehicle_type="ICE"):
+    df_model, _= get_model_df(model, vehicle_type)
 
     if df_model.empty or variant_col not in df_model.columns:
         return {}
@@ -220,8 +226,8 @@ def get_features(model, variant_col):
     }
 
 
-def get_variants(model):
-    df_model, _ = get_model_df(model)
+def get_variants(model, vehicle_type="ICE"):
+    df_model, _ = get_model_df(model, vehicle_type)
 
     if df_model.empty:
         return []
@@ -238,13 +244,14 @@ def get_variants(model):
 
 # ---------------- SEGMENT ---------------- #
 
-def get_segments():
-    df = pd.read_excel(file_path)
+def get_segments(vehicle_type="ICE"):
+    df = SEGMENT_ICE_DF if vehicle_type == "ICE" else SEGMENT_EV_DF
     return df["Segment"].dropna().unique().tolist()
 
 
-def get_cars_by_segment(segment):
-    df = SEGMENT_DF
+def get_cars_by_segment(segment, vehicle_type="ICE"):
+    df = SEGMENT_ICE_DF if vehicle_type == "ICE" else SEGMENT_EV_DF
+    df = df.copy()
     df["Segment"] = df["Segment"].astype(str).str.strip().str.lower()
     segment = segment.strip().lower()
     print("Incoming segment:", segment)
@@ -255,29 +262,29 @@ def get_cars_by_segment(segment):
 
 # ---------------- MAIN FUNCTION ---------------- #
 
-def get_full_data(segment, min_price, max_price):
+def get_full_data(segment, min_price, max_price, vehicle_type="ICE"):
 
-    cars = get_cars_by_segment(segment)
+    cars = get_cars_by_segment(segment, vehicle_type)
 
     result = []
 
     for car in cars:
-        print("🚗 Processing car:", car)
-        df_model, oem = get_model_df(car)
+        print("Processing car:", car)
+        df_model, oem = get_model_df(car, vehicle_type)
         if df_model.empty:
-            print("❌ Empty DataFrame for:", car)
+            print("Empty DataFrame for:", car)
 
-        variants = get_variants(car)
+        variants = get_variants(car, vehicle_type)
 
         valid_variants = []
 
         for variant in variants:
 
-            price = get_price(car, variant)
+            price = get_price(car, variant, vehicle_type)
 
             if price is not None and min_price <= price <= max_price:
 
-                features = get_features(car, variant)
+                features = get_features(car, variant, vehicle_type)
 
                 valid_variants.append({
                     "variant": variant,

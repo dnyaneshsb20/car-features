@@ -3,8 +3,8 @@ import pandas as pd
 import re
 from collections import defaultdict
 
-file_path = "Variant_Features_ICE.xlsx"
-xls = pd.ExcelFile(file_path)
+xls_ice = pd.ExcelFile("Variant_Features_ICE.xlsx")
+xls_ev = pd.ExcelFile("Variant_Features_EV.xlsx")
 
 
 def extract_price_num(price_str):
@@ -13,7 +13,8 @@ def extract_price_num(price_str):
 
 
 # 🔥 GET ALL CATEGORIES (for dropdown)
-def get_categories():
+def get_categories(vehicle_type="ICE"):
+    xls = xls_ice if vehicle_type == "ICE" else xls_ev
     unique_categories = set()
 
     for sheet_name in xls.sheet_names:
@@ -41,7 +42,8 @@ def get_categories():
 
 
 # 🔥 GET FEATURES BY CATEGORY
-def get_features(category):
+def get_features(category, vehicle_type="ICE"):
+    xls = xls_ice if vehicle_type == "ICE" else xls_ev
     features_set = set()
 
     for sheet_name in xls.sheet_names:
@@ -68,7 +70,8 @@ def get_features(category):
 
 
 # 🔥 MAIN LOGIC
-def menu4_logic(category, feature):
+def menu4_logic(category, feature, vehicle_type="ICE"):
+    xls = xls_ice if vehicle_type == "ICE" else xls_ev
 
     lowest_price_data = {}
 
@@ -110,14 +113,21 @@ def menu4_logic(category, feature):
 
                 for variant in variant_columns:
 
-                    value = str(row[variant]).strip()
+                    variant_val = row[variant]
+                    if isinstance(variant_val, pd.Series):
+                        variant_val = variant_val.dropna().iloc[0] if not variant_val.dropna().empty else variant_val.iloc[0]
+                    
+                    value = str(variant_val).strip()
+                    value_lower = value.lower()
 
-                    if value.lower() in ["✔", "✓", "yes", "available", "y", "1", "true"]:
+                    if value_lower not in ["no", "not available", "n", "0", "false", "-", "nan", ""] and pd.notna(variant_val):
 
                         price = "N/A"
 
                         if not price_row.empty and variant in price_row.columns:
                             price_val = price_row.iloc[0][variant]
+                            if isinstance(price_val, pd.Series):
+                                price_val = price_val.dropna().iloc[0] if not price_val.dropna().empty else price_val.iloc[0]
 
                             if pd.notna(price_val):
                                 price = str(price_val)

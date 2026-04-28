@@ -8,13 +8,19 @@ app = FastAPI()
 # LOAD DATA (do once at startup)
 # -----------------------------------------
 car_file = "Car_Segments.xlsx"
-features_file = "Variant_Features_ICE.xlsx"
+ice_features_file = "Variant_Features_ICE.xlsx"
+ev_features_file = "Variant_Features_EV.xlsx"
 
-car_df = pd.read_excel(car_file)
-car_df.columns = car_df.columns.str.strip()
-car_df.columns = ["Car Model", "Segment"]
+car_ice_df = pd.read_excel(car_file, sheet_name="Segments")
+car_ice_df.columns = car_ice_df.columns.str.strip()
+car_ice_df.columns = ["Car Model", "Segment"]
 
-xls = pd.ExcelFile(features_file)
+car_ev_df = pd.read_excel(car_file, sheet_name="Segments_EV")
+car_ev_df.columns = car_ev_df.columns.str.strip()
+car_ev_df.columns = ["Car Model", "Segment"]
+
+xls_ice = pd.ExcelFile(ice_features_file)
+xls_ev = pd.ExcelFile(ev_features_file)
 
 price_ranges = {
     "4-8 L": (4, 8),
@@ -37,8 +43,9 @@ def extract_price_num(price_str):
 # API 1: GET ALL SEGMENTS
 # -----------------------------------------
 @app.get("/segments")
-def get_segments():
-    segments = car_df["Segment"].dropna().unique().tolist()
+def get_segments(vehicle_type="ICE"):
+    df = car_ice_df if vehicle_type == "ICE" else car_ev_df
+    segments = df["Segment"].dropna().unique().tolist()
     return {"segments": segments}
 
 
@@ -46,8 +53,9 @@ def get_segments():
 # API 2: GET CARS BY SEGMENT
 # -----------------------------------------
 @app.get("/cars")
-def get_cars(segment: str = Query(...)):
-    filtered = car_df[car_df["Segment"] == segment]["Car Model"].tolist()
+def get_cars(segment: str = Query(...), vehicle_type: str = "ICE"):
+    df = car_ice_df if vehicle_type == "ICE" else car_ev_df
+    filtered = df[df["Segment"] == segment]["Car Model"].tolist()
     return {"segment": segment, "cars": filtered}
 
 
@@ -55,9 +63,11 @@ def get_cars(segment: str = Query(...)):
 # API 3: GET FEATURES (MAIN LOGIC)
 # -----------------------------------------
 @app.get("/features")
-def get_features(segment: str = Query(...)):
+def get_features(segment: str = Query(...), vehicle_type: str = "ICE"):
+    df = car_ice_df if vehicle_type == "ICE" else car_ev_df
+    xls = xls_ice if vehicle_type == "ICE" else xls_ev
 
-    filtered_cars = car_df[car_df["Segment"] == segment]["Car Model"]
+    filtered_cars = df[df["Segment"] == segment]["Car Model"]
 
     final_result = []
 

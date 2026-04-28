@@ -30,7 +30,7 @@ function extractPriceNum(priceStr: string | number): number {
   return match ? parseFloat(match[1]) : Infinity;
 }
 
-function MinimumPriceFeature() {
+function MinimumPriceFeature({ vehicleType = "ICE" }: { vehicleType?: string }) {
   const [categories, setCategories] = useState<string[]>([]);
   const [selectedCategory, setSelectedCategory] = useState<string>("");
   const [features, setFeatures] = useState<string[]>([]);
@@ -44,7 +44,13 @@ function MinimumPriceFeature() {
   // Fetch categories
   useEffect(() => {
     setCategoriesLoading(true);
-    axios.get<string[]>(`${BASE_URL}/menu4/categories`)
+    setSelectedCategory("");
+    setSelectedFeature("");
+    setFeatures([]);
+    setMenu4Result(null);
+    setSearchInfo(null);
+
+    axios.get<string[]>(`${BASE_URL}/menu4/categories`, { params: { vehicle_type: vehicleType } })
       .then(res => {
         setCategories(res.data);
         setCategoriesLoading(false);
@@ -53,7 +59,7 @@ function MinimumPriceFeature() {
         console.error(err);
         setCategoriesLoading(false);
       });
-  }, []);
+  }, [vehicleType]);
 
   // Fetch features
   useEffect(() => {
@@ -63,7 +69,7 @@ function MinimumPriceFeature() {
     }
 
     setFeaturesLoading(true);
-    axios.post<string[]>(`${BASE_URL}/menu4/features`, {
+    axios.post<string[]>(`${BASE_URL}/menu4/features?vehicle_type=${vehicleType}`, {
       category: selectedCategory
     })
     .then(res => {
@@ -89,7 +95,7 @@ function MinimumPriceFeature() {
       feature: selectedFeature
     });
 
-    axios.post<Menu4Result>(`${BASE_URL}/menu4`, {
+    axios.post<Menu4Result>(`${BASE_URL}/menu4?vehicle_type=${vehicleType}`, {
       category: selectedCategory,
       feature: selectedFeature
     })
@@ -109,7 +115,7 @@ function MinimumPriceFeature() {
   return (
     <div className="max-w-[1400px] mx-auto animate-fadeIn px-4">
       <div className="flex items-center gap-3 mb-[30px] pb-[15px] border-b-4 border-blue-600">
-        <FaTags className="text-[32px] text-blue-600 animate-bounce" />
+        <FaTags className="text-[32px] text-blue-600" />
         <h2 className="text-[28px] text-[#333] font-bold m-0">Search by Features</h2>
       </div>
 

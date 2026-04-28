@@ -2,7 +2,7 @@ import React, { useEffect, useState, useMemo } from "react";
 import axios from "axios";
 import { FaSearch, FaCar, FaChartBar, FaChevronRight, FaCheckCircle, FaTimesCircle } from "react-icons/fa";
 import { MdCategory } from "react-icons/md";
-import { SiTata, SiRenault, SiNissan, SiToyota, SiKia, SiMahindra, SiSkoda, SiVolkswagen, SiJeep, SiHonda, SiHyundai, SiMg } from "react-icons/si";
+import { SiTata, SiRenault, SiNissan, SiToyota, SiKia, SiMahindra, SiSkoda, SiVolkswagen, SiJeep, SiHonda, SiHyundai, SiMg, SiSuzuki, SiCitroen } from "react-icons/si";
 import BASE_URL from "../util";
 import Loader from "./Loader";
 
@@ -19,6 +19,9 @@ const OEM_ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
   honda: SiHonda,
   hyundai: SiHyundai,
   mg: SiMg,
+  suzuki: SiSuzuki,
+  maruti: SiSuzuki,
+  citroen: SiCitroen,
 };
 
 function getOemIcon(companyName: string, carModel = ""): React.ComponentType<{ className?: string }> {
@@ -44,7 +47,7 @@ interface FeaturesResponse {
   data: CarData[];
 }
 
-function FeaturePriceBucket() {
+function FeaturePriceBucket({ vehicleType = "ICE" }: { vehicleType?: string }) {
   const [segments, setSegments] = useState<string[]>([]);
   const [selectedSegment, setSelectedSegment] = useState<string>("");
   const [featuresData, setFeaturesData] = useState<FeaturesResponse | null>(null);
@@ -57,8 +60,11 @@ function FeaturePriceBucket() {
 
   useEffect(() => {
     setSegmentsLoading(true);
+    setSelectedSegment("");
+    setFeaturesData(null);
+
     axios
-      .get<{ segments: string[] }>(`${BASE_URL}/tab3/segments`)
+      .get<{ segments: string[] }>(`${BASE_URL}/tab3/segments`, { params: { vehicle_type: vehicleType } })
       .then((res) => {
         // Sort segments alphabetically
         const sortedSegments = [...res.data.segments].sort((a, b) => a.localeCompare(b));
@@ -69,7 +75,7 @@ function FeaturePriceBucket() {
         console.error(err);
         setSegmentsLoading(false);
       });
-  }, []);
+  }, [vehicleType]);
 
   const fetchFeatures = () => {
     if (!selectedSegment) {
@@ -85,7 +91,7 @@ function FeaturePriceBucket() {
 
     axios
       .get<FeaturesResponse>(`${BASE_URL}/tab3/features`, {
-        params: { segment: selectedSegment },
+        params: { segment: selectedSegment, vehicle_type: vehicleType },
       })
       .then((res) => {
         setFeaturesData(res.data);
@@ -150,7 +156,7 @@ function FeaturePriceBucket() {
   return (
     <div className="max-w-[1400px] mx-auto animate-fadeIn">
       <div className="flex items-center gap-3 mb-[30px] pb-[15px] border-b-3 border-blue-600">
-        <FaChartBar className="text-[32px] text-blue-600 animate-bounce" />
+        <FaChartBar className="text-[32px] text-blue-600" />
         <h2 className="text-[28px] text-[#333] font-bold m-0">Car Feature Comparison</h2>
       </div>
 

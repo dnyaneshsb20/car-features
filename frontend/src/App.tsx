@@ -4,11 +4,14 @@ import MinimumPriceFeature from "./components/MinimumPriceFeature.tsx";
 import { SiTata } from "react-icons/si";
 import { FaRupeeSign, FaTags, FaSearch, FaCar, FaChartLine } from "react-icons/fa";
 import { GiGearHammer } from "react-icons/gi";
+import { BsFillFuelPumpFill } from "react-icons/bs";
+import { FaChargingStation } from "react-icons/fa6";
 import FeaturePriceBucket from "./components/FeaturePriceBucket.tsx";
 import MarketPositioning from "./components/MarketPositioning.tsx";
 
 function App() {
   const [mode, setMode] = useState<string>("");
+  const [vehicleType, setVehicleType] = useState<string>("ICE");
 
   return (
     <div>
@@ -27,8 +30,35 @@ function App() {
       </div>
 
       {/* 🔥 BUTTON SECTION */}
-      <div className="flex flex-col sm:flex-row justify-center items-center gap-4 md:gap-5 py-5 md:py-6 px-4 bg-gradient-to-b from-gray-50 to-gray-100 shadow-inner">
-        {/* BUTTON 1 */}
+      <div className="flex flex-col items-center gap-4 py-5 md:py-6 px-4 bg-gradient-to-b from-gray-50 to-gray-100 shadow-inner">
+        {/* 🔋 VEHICLE TYPE TOGGLE */}
+        <div className="bg-gray-200 p-1.5 rounded-2xl flex items-center gap-2 shadow-inner mb-2">
+          <button
+            onClick={() => setVehicleType("ICE")}
+            className={`px-6 py-2.5 rounded-xl font-bold text-sm md:text-base transition-all duration-300 flex items-center gap-2 ${
+              vehicleType === "ICE"
+                ? "bg-gradient-to-r from-blue-600 to-blue-700 text-white shadow-lg shadow-blue-500/30"
+                : "text-gray-600 hover:bg-gray-300 hover:text-gray-800"
+            }`}
+          >
+            <BsFillFuelPumpFill className="text-base md:text-lg" />
+            ICE (Petrol/Diesel/CNG)
+          </button>
+          <button
+            onClick={() => setVehicleType("EV")}
+            className={`px-6 py-2.5 rounded-xl font-bold text-sm md:text-base transition-all duration-300 flex items-center gap-2 ${
+              vehicleType === "EV"
+                ? "bg-gradient-to-r from-green-600 to-green-700 text-white shadow-lg shadow-green-500/30"
+                : "text-gray-600 hover:bg-gray-300 hover:text-gray-800"
+            }`}
+          >
+            <FaChargingStation className="text-base md:text-lg" />
+            EV (Electric)
+          </button>
+        </div>
+
+        <div className="flex flex-col sm:flex-row justify-center items-center gap-4 md:gap-5 w-full">
+          {/* BUTTON 1 */}
         <button
           onClick={() => setMode("price")}
           className={`group relative px-5 md:px-6 py-2.5 md:py-3 rounded-xl font-semibold text-sm md:text-base transition-all duration-300 transform hover:scale-105 hover:shadow-xl overflow-hidden ${
@@ -139,6 +169,7 @@ function App() {
             <div className="absolute inset-0 bg-gradient-to-r from-blue-50 to-blue-100 transform scale-x-0 group-hover:scale-x-100 transition-transform duration-300 origin-left"></div>
           )}
         </button>
+        </div>
       </div>
 
       {/* 🔽 CONTENT */}
@@ -156,10 +187,10 @@ function App() {
             </div>
           </div>
         )}
-        {mode === "price" && <PricePoint />}
-        {mode === "feature" && <MinimumPriceFeature />}
-        {mode === "tab3" && <FeaturePriceBucket />}
-        {mode === "market" && <MarketPositioning />}
+        {mode === "price" && <PricePoint vehicleType={vehicleType} />}
+        {mode === "feature" && <MinimumPriceFeature vehicleType={vehicleType} />}
+        {mode === "tab3" && <FeaturePriceBucket vehicleType={vehicleType} />}
+        {mode === "market" && <MarketPositioning vehicleType={vehicleType} />}
       </div>
     </div>
   );

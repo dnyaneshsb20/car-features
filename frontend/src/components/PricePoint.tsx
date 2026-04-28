@@ -2,7 +2,7 @@ import React, { useEffect, useState } from "react";
 import axios from "axios";
 import { FaSearch, FaCar, FaCheckCircle, FaTimesCircle, FaChartLine, FaFilter, FaChevronDown, FaChevronUp, FaSlidersH } from "react-icons/fa";
 import { MdCategory, MdCurrencyRupee, MdCompareArrows } from "react-icons/md";
-import { SiTata, SiRenault, SiNissan, SiToyota, SiKia, SiMahindra, SiSkoda, SiVolkswagen, SiJeep, SiHonda, SiHyundai, SiMg, SiSuzuki } from "react-icons/si";
+import { SiTata, SiRenault, SiNissan, SiToyota, SiKia, SiMahindra, SiSkoda, SiVolkswagen, SiJeep, SiHonda, SiHyundai, SiMg, SiSuzuki, SiCitroen } from "react-icons/si";
 import { BsGrid3X3GapFill } from "react-icons/bs";
 import BASE_URL from "../util";
 import Loader from "./Loader";
@@ -21,7 +21,8 @@ const OEM_ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
   hyundai: SiHyundai,
   mg: SiMg,
   suzuki: SiSuzuki,
-  maruti: SiSuzuki
+  maruti: SiSuzuki,
+  citroen: SiCitroen,
 };
 
 function getOemIcon(oem: string): React.ComponentType<{ className?: string }> {
@@ -60,7 +61,7 @@ interface SearchInfo {
   range: string;
 }
 
-function PricePoint() {
+function PricePoint({ vehicleType = "ICE" }: { vehicleType?: string }) {
   const [segments, setSegments] = useState<string[]>([]);
   const [selectedSegment, setSelectedSegment] = useState<string>("");
   const [selectedRange, setSelectedRange] = useState<string>("");
@@ -78,8 +79,13 @@ function PricePoint() {
 
   useEffect(() => {
     setSegmentsLoading(true);
+    setSelectedSegment("");
+    setSelectedRange("");
+    setCars([]);
+    setSearchInfo(null);
+    setDynamicRanges([]);
 
-    axios.get<string[]>(`${BASE_URL}/segments`)
+    axios.get<string[]>(`${BASE_URL}/segments`, { params: { vehicle_type: vehicleType } })
       .then(res => {
         setSegments([...res.data].sort((a, b) => a.localeCompare(b)));
         setSegmentsLoading(false);
@@ -88,14 +94,14 @@ function PricePoint() {
         console.error(err);
         setSegmentsLoading(false);
       });
-  }, []);
+  }, [vehicleType]);
 
   useEffect(() => {
     if (!selectedSegment) return;
 
     setRangesLoading(true);
     axios.get<PriceRange[]>(`${BASE_URL}/price-ranges`, {
-      params: { segment: selectedSegment }
+      params: { segment: selectedSegment, vehicle_type: vehicleType }
     })
       .then(res => {
         setDynamicRanges(res.data);
@@ -136,7 +142,7 @@ function PricePoint() {
     setSelectedRange("");
     setDynamicRanges([]);
 
-    axios.post<Car[]>(`${BASE_URL}/cars`, {
+    axios.post<Car[]>(`${BASE_URL}/cars?vehicle_type=${vehicleType}`, {
       segment: selectedSegment,
       min_price: range.min,
       max_price: range.max ?? 1000
@@ -186,7 +192,7 @@ function PricePoint() {
   return (
     <div className="max-w-[1400px] mx-auto animate-fadeIn">
       <div className="flex items-center gap-3 mb-[30px] pb-[15px] border-b-3 border-blue-600">
-        <FaChartLine className="text-[32px] text-blue-600 animate-bounce" />
+        <FaChartLine className="text-[32px] text-blue-600" />
         <h2 className="text-[28px] text-[#333] font-bold m-0">Search by Segment & Price</h2>
       </div>
 
@@ -323,7 +329,7 @@ function PricePoint() {
                         <FaFilter className="text-[18px]" />
                         <h4 className="m-0 text-[16px] font-semibold">Select Features to Display</h4>
                       </div>
-                      <div className="max-height-[400px] overflow-y-auto">
+                      <div className="max-h-[400px] overflow-y-auto">
                         <div className="flex gap-3 p-4 border-b border-[#e2e8f0] bg-[#f8fafc]">
                           <button
                             className="flex-1 p-2 border-none rounded-[8px] text-[13px] font-semibold cursor-pointer transition-all duration-200 bg-blue-600 text-white hover:bg-blue-700 hover:-translate-y-[1px]"

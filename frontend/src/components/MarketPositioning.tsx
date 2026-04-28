@@ -65,7 +65,7 @@ interface PriceRangeData {
   }
 }
 
-const MarketPositioning = () => {
+const MarketPositioning = ({ vehicleType = "ICE" }: { vehicleType?: string }) => {
   const [oems, setOems] = useState<string[]>([]);
   const [tataModels, setTataModels] = useState<string[]>([]);
   const [mlInfo, setMlInfo] = useState<MlInfo | null>(null);
@@ -100,15 +100,25 @@ const MarketPositioning = () => {
   const [priceData, setPriceData] = useState<(PriceRangeData | undefined)[]>([]);
 
   useEffect(() => {
+    setTataModel("");
+    setTataVariant("");
+    setTataVariants([]);
+    setR1Oem("");
+    setR1Model("");
+    setR1Variant("");
+    setR2Oem("");
+    setR2Model("");
+    setR2Variant("");
+    setResult(null);
     fetchInitialData();
-  }, []);
+  }, [vehicleType]);
 
   const fetchInitialData = async () => {
     try {
       const [oemRes, tataRes, mlRes] = await Promise.all([
-        axios.get<string[]>(`${BASE_URL}/market/oems`),
-        axios.get<string[]>(`${BASE_URL}/market/models?oem=TATA`),
-        axios.get<MlInfo>(`${BASE_URL}/market/ml_info`).catch(() => ({ data: { enabled: false } }))
+        axios.get<string[]>(`${BASE_URL}/market/oems`, { params: { vehicle_type: vehicleType } }),
+        axios.get<string[]>(`${BASE_URL}/market/models`, { params: { oem: 'TATA', vehicle_type: vehicleType } }),
+        axios.get<MlInfo>(`${BASE_URL}/market/ml_info`, { params: { vehicle_type: vehicleType } }).catch(() => ({ data: { enabled: false } }))
       ]);
       setOems(oemRes.data.filter(o => o !== 'TATA'));
       setTataModels(tataRes.data);
@@ -120,12 +130,12 @@ const MarketPositioning = () => {
 
   const getModels = async (oem: string) => {
     if (!oem) return [];
-    const res = await axios.get<string[]>(`${BASE_URL}/market/models?oem=${encodeURIComponent(oem)}`);
+    const res = await axios.get<string[]>(`${BASE_URL}/market/models?oem=${encodeURIComponent(oem)}&vehicle_type=${vehicleType}`);
     return res.data;
   };
   const getVariants = async (oem: string, model: string) => {
     if (!oem || !model) return [];
-    const res = await axios.get<string[]>(`${BASE_URL}/market/variants?oem=${encodeURIComponent(oem)}&model=${encodeURIComponent(model)}`);
+    const res = await axios.get<string[]>(`${BASE_URL}/market/variants?oem=${encodeURIComponent(oem)}&model=${encodeURIComponent(model)}&vehicle_type=${vehicleType}`);
     return res.data;
   };
 
@@ -175,12 +185,12 @@ const MarketPositioning = () => {
       }
 
       const pArr: Promise<any>[] = [
-        axios.post<CompareResult>(`${BASE_URL}/market/compare`, body),
-        axios.get<PriceRangeData>(`${BASE_URL}/market/prices?oem=TATA&model=${encodeURIComponent(tataModel)}`),
-        axios.get<PriceRangeData>(`${BASE_URL}/market/prices?oem=${encodeURIComponent(r1Oem)}&model=${encodeURIComponent(r1Model)}`)
+        axios.post<CompareResult>(`${BASE_URL}/market/compare?vehicle_type=${vehicleType}`, body),
+        axios.get<PriceRangeData>(`${BASE_URL}/market/prices?oem=TATA&model=${encodeURIComponent(tataModel)}&vehicle_type=${vehicleType}`),
+        axios.get<PriceRangeData>(`${BASE_URL}/market/prices?oem=${encodeURIComponent(r1Oem)}&model=${encodeURIComponent(r1Model)}&vehicle_type=${vehicleType}`)
       ];
       if (r2Oem && r2Model) {
-        pArr.push(axios.get<PriceRangeData>(`${BASE_URL}/market/prices?oem=${encodeURIComponent(r2Oem)}&model=${encodeURIComponent(r2Model)}`));
+        pArr.push(axios.get<PriceRangeData>(`${BASE_URL}/market/prices?oem=${encodeURIComponent(r2Oem)}&model=${encodeURIComponent(r2Model)}&vehicle_type=${vehicleType}`));
       }
 
       const responses = await Promise.all(pArr);
