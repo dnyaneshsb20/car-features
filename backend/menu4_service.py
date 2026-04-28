@@ -3,8 +3,8 @@ import pandas as pd
 import re
 from collections import defaultdict
 
-xls_ice = pd.ExcelFile("Variant_Features_ICE.xlsx")
-xls_ev = pd.ExcelFile("Variant_Features_EV.xlsx")
+ICE_SHEETS = pd.read_excel("Variant_Features_ICE.xlsx", sheet_name=None, header=None)
+EV_SHEETS = pd.read_excel("Variant_Features_EV.xlsx", sheet_name=None, header=None)
 
 
 def extract_price_num(price_str):
@@ -14,11 +14,10 @@ def extract_price_num(price_str):
 
 # 🔥 GET ALL CATEGORIES (for dropdown)
 def get_categories(vehicle_type="ICE"):
-    xls = xls_ice if vehicle_type == "ICE" else xls_ev
+    sheets = ICE_SHEETS if vehicle_type == "ICE" else EV_SHEETS
     unique_categories = set()
 
-    for sheet_name in xls.sheet_names:
-        raw_df = pd.read_excel(xls, sheet_name=sheet_name, header=None)
+    for sheet_name, raw_df in sheets.items():
         header_rows = raw_df[raw_df[0] == "Model Name"].index.tolist()
 
         for i in range(len(header_rows)):
@@ -43,11 +42,10 @@ def get_categories(vehicle_type="ICE"):
 
 # 🔥 GET FEATURES BY CATEGORY
 def get_features(category, vehicle_type="ICE"):
-    xls = xls_ice if vehicle_type == "ICE" else xls_ev
+    sheets = ICE_SHEETS if vehicle_type == "ICE" else EV_SHEETS
     features_set = set()
 
-    for sheet_name in xls.sheet_names:
-        raw_df = pd.read_excel(xls, sheet_name=sheet_name, header=None)
+    for sheet_name, raw_df in sheets.items():
         header_rows = raw_df[raw_df[0] == "Model Name"].index.tolist()
 
         for i in range(len(header_rows)):
@@ -71,13 +69,11 @@ def get_features(category, vehicle_type="ICE"):
 
 # 🔥 MAIN LOGIC
 def menu4_logic(category, feature, vehicle_type="ICE"):
-    xls = xls_ice if vehicle_type == "ICE" else xls_ev
+    sheets = ICE_SHEETS if vehicle_type == "ICE" else EV_SHEETS
 
     lowest_price_data = {}
 
-    for sheet_name in xls.sheet_names:
-
-        raw_df = pd.read_excel(xls, sheet_name=sheet_name, header=None)
+    for sheet_name, raw_df in sheets.items():
         header_rows = raw_df[raw_df[0] == "Model Name"].index.tolist()
 
         for i in range(len(header_rows)):

@@ -19,8 +19,8 @@ car_ev_df = pd.read_excel(car_file, sheet_name="Segments_EV")
 car_ev_df.columns = car_ev_df.columns.str.strip()
 car_ev_df.columns = ["Car Model", "Segment"]
 
-xls_ice = pd.ExcelFile(ice_features_file)
-xls_ev = pd.ExcelFile(ev_features_file)
+ICE_SHEETS = pd.read_excel(ice_features_file, sheet_name=None, header=None)
+EV_SHEETS = pd.read_excel(ev_features_file, sheet_name=None, header=None)
 
 price_ranges = {
     "4-8 L": (4, 8),
@@ -65,8 +65,7 @@ def get_cars(segment: str = Query(...), vehicle_type: str = "ICE"):
 @app.get("/features")
 def get_features(segment: str = Query(...), vehicle_type: str = "ICE"):
     df = car_ice_df if vehicle_type == "ICE" else car_ev_df
-    xls = xls_ice if vehicle_type == "ICE" else xls_ev
-
+    sheets = ICE_SHEETS if vehicle_type == "ICE" else EV_SHEETS
     filtered_cars = df[df["Segment"] == segment]["Car Model"]
 
     final_result = []
@@ -77,9 +76,7 @@ def get_features(segment: str = Query(...), vehicle_type: str = "ICE"):
         bucket_features = {k: set() for k in price_ranges.keys()}
 
         # LOOP THROUGH SHEETS
-        for sheet_name in xls.sheet_names:
-
-            raw_df = pd.read_excel(xls, sheet_name=sheet_name, header=None)
+        for sheet_name, raw_df in sheets.items():
             header_rows = raw_df[raw_df[0] == "Model Name"].index.tolist()
 
             for i in range(len(header_rows)):
