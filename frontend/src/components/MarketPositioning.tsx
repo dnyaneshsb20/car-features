@@ -363,7 +363,7 @@ const MarketPositioning = ({ vehicleType = "ICE" }: { vehicleType?: string }) =>
         <div className="grid grid-cols-[repeat(auto-fit,minmax(280px,1fr))] gap-5 mb-6">
           {scorecard.map((sc, i) => (
             <div key={i} className={`bg-[#f8fafc] rounded-[16px] p-[18px] border transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[0_6px_20px_rgba(0,0,0,0.08)] ${sc.is_recommended ? 'border-2 border-blue-600 bg-gradient-to-br from-[#eff6ff] to-white' : 'border-[#e2e8f0]'}`}>
-              {sc.is_recommended && <div className="inline-block bg-gradient-to-r from-[#dbeafe] to-[#bfdbfe] text-[#1e40af] text-[10px] font-bold p-[4px_10px] rounded-[20px] mb-3">★ Recommended</div>}
+              {sc.is_recommended && <div className="inline-block bg-gradient-to-r from-[#dbeafe] to-[#bfdbfe] text-[#1e40af] text-[10px] font-bold p-[4px_10px] rounded-[20px] mb-3">★ Advantage</div>}
               <div className="text-[12px] text-[#6b7280] mb-1">{sc.model.replace('TATA ', 'Tata ')} · {sc.oem}</div>
               <div className="text-[16px] font-bold text-[#1f2937] mb-3">{sc.variant}</div>
               <div className="flex items-baseline gap-1 mb-4">
