@@ -243,18 +243,16 @@ function FeaturePriceBucket({ vehicleType = "ICE" }: { vehicleType?: string }) {
               return (
                 <div
                   key={i}
-                  className={`bg-white rounded-[20px] overflow-hidden shadow-[0_4px_15px_rgba(0,0,0,0.08)] transition-all duration-300 hover:-translate-y-[3px] hover:shadow-[0_12px_35px_rgba(0,0,0,0.12)] ${
-                    isExpanded ? "shadow-[0_8px_25px_rgba(37,99,235,0.15)] border border-blue-600" : ""
-                  }`}
+                  className={`bg-white rounded-[20px] overflow-hidden shadow-[0_4px_15px_rgba(0,0,0,0.08)] transition-all duration-300 hover:-translate-y-[3px] hover:shadow-[0_12px_35px_rgba(0,0,0,0.12)] ${isExpanded ? "shadow-[0_8px_25px_rgba(37,99,235,0.15)] border border-blue-600" : ""
+                    }`}
                 >
                   <div
                     className="flex items-center justify-between p-[20px_24px] cursor-pointer select-none transition-all duration-300 gap-4 bg-gradient-to-br from-white to-[#f8fafc] hover:from-[#f0f9ff] hover:to-[#e0f2fe]"
                     onClick={() => toggleCar(i)}
                   >
                     <div className="flex items-center gap-[14px] min-w-0">
-                      <span className={`flex items-center justify-center w-8 h-8 rounded-[10px] text-[14px] transition-all duration-300 ${
-                        isExpanded ? "bg-gradient-to-br from-blue-600 to-blue-700 text-white rotate-90" : "bg-[#eff6ff] text-blue-600"
-                      }`}>
+                      <span className={`flex items-center justify-center w-8 h-8 rounded-[10px] text-[14px] transition-all duration-300 ${isExpanded ? "bg-gradient-to-br from-blue-600 to-blue-700 text-white rotate-90" : "bg-[#eff6ff] text-blue-600"
+                        }`}>
                         <FaChevronRight />
                       </span>
                       {React.createElement(getOemIcon(car.company[0] || "", car.car_model), { className: "text-[28px] text-blue-600 flex-shrink-0" })}

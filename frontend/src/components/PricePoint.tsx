@@ -131,7 +131,7 @@ function PricePoint({ vehicleType = "ICE" }: { vehicleType?: string }) {
     setTempFeatures({});
     setExpandedFilters({});
     setLoading(true);
-    
+
     const range = dynamicRanges[Number(selectedRange)];
     if (!dynamicRanges.length) {
       alert("No price ranges found");
@@ -288,7 +288,7 @@ function PricePoint({ vehicleType = "ICE" }: { vehicleType?: string }) {
 
           return (
             <div key={key} className="mb-[40px] animate-fadeInUp" style={{ animationDelay: `${carIndex * 0.1}s` }}>
-              
+
               {/* Header Bar */}
               <div className="flex justify-between items-center bg-gradient-to-br from-white to-[#f8fafc] p-[20px_24px] rounded-t-[16px] border-b-3 border-blue-600 shadow-[0_2px_8px_rgba(0,0,0,0.04)] transition-all duration-300">
                 <div className="flex items-center gap-4">
@@ -315,11 +315,10 @@ function PricePoint({ vehicleType = "ICE" }: { vehicleType?: string }) {
 
                 <div className="relative">
                   <button
-                    className={`flex items-center gap-[10px] p-[10px_20px] border rounded-[12px] text-[14px] font-semibold cursor-pointer transition-all duration-300 hover:from-[#e0e7ff] hover:to-[#dbeafe] hover:border-blue-600 hover:-translate-y-[2px] hover:shadow-[0_4px_12px_rgba(37,99,235,0.15)] ${
-                      isFilterExpanded
+                    className={`flex items-center gap-[10px] p-[10px_20px] border rounded-[12px] text-[14px] font-semibold cursor-pointer transition-all duration-300 hover:from-[#e0e7ff] hover:to-[#dbeafe] hover:border-blue-600 hover:-translate-y-[2px] hover:shadow-[0_4px_12px_rgba(37,99,235,0.15)] ${isFilterExpanded
                         ? "bg-gradient-to-br from-blue-600 to-blue-700 border-blue-600 text-white"
                         : "bg-gradient-to-br from-[#f8fafc] to-[#f1f5f9] border-[#e2e8f0] text-[#1f2937]"
-                    }`}
+                      }`}
                     onClick={() => toggleFilterExpand(key)}
                   >
                     <FaSlidersH className="text-[16px]" />
@@ -389,9 +388,8 @@ function PricePoint({ vehicleType = "ICE" }: { vehicleType?: string }) {
                           </div>
                         )}
                         <button
-                          className={`w-full p-3 border-none rounded-[10px] text-[14px] font-semibold cursor-pointer transition-all duration-300 text-white bg-gradient-to-br from-blue-600 to-blue-700 hover:-translate-y-[2px] hover:shadow-[0_4px_12px_rgba(37,99,235,0.3)] ${
-                            (!tempFeatures[key] || tempFeatures[key].length === 0) ? "from-[#94a3b8] to-[#9ca3af] cursor-not-allowed opacity-70 hover:translate-y-0 hover:shadow-none" : ""
-                          }`}
+                          className={`w-full p-3 border-none rounded-[10px] text-[14px] font-semibold cursor-pointer transition-all duration-300 text-white bg-gradient-to-br from-blue-600 to-blue-700 hover:-translate-y-[2px] hover:shadow-[0_4px_12px_rgba(37,99,235,0.3)] ${(!tempFeatures[key] || tempFeatures[key].length === 0) ? "from-[#94a3b8] to-[#9ca3af] cursor-not-allowed opacity-70 hover:translate-y-0 hover:shadow-none" : ""
+                            }`}
                           disabled={!tempFeatures[key] || tempFeatures[key].length === 0}
                           onClick={() => {
                             setVisibleFeatures((prev) => ({
@@ -446,11 +444,10 @@ function PricePoint({ vehicleType = "ICE" }: { vehicleType?: string }) {
                               const isAvailable = v.features.available.includes(feature);
                               return (
                                 <td key={idx} className="p-[16px_12px] border-b border-[#f1f5f9] text-center min-w-[100px]">
-                                  <div className={`inline-flex items-center gap-2 p-[4px_12px] rounded-[20px] text-[12px] font-semibold transition-all duration-200 ${
-                                    isAvailable
+                                  <div className={`inline-flex items-center gap-2 p-[4px_12px] rounded-[20px] text-[12px] font-semibold transition-all duration-200 ${isAvailable
                                       ? "bg-gradient-to-br from-[#f0fdf4] to-[#dcfce7] text-[#16a34a]"
                                       : "bg-gradient-to-br from-[#fef2f2] to-[#fee2e2] text-[#dc2626]"
-                                  }`}>
+                                    }`}>
                                     {isAvailable ? (
                                       <FaCheckCircle className="text-[14px] text-[#22c55e]" />
                                     ) : (

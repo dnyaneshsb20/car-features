@@ -145,7 +145,7 @@ const MarketPositioning = ({ vehicleType = "ICE" }: { vehicleType?: string }) =>
     setTataVariant("");
     setTataVariants([]);
     if (!model) return;
-    
+
     const variants = await getVariants('TATA', model);
     setTataVariants(variants);
   };
@@ -160,7 +160,7 @@ const MarketPositioning = ({ vehicleType = "ICE" }: { vehicleType?: string }) =>
         tata_variant: tataVariant,
         rival1_model: r1Model,
         rival1_variant: r1Variant,
-        hide_common: false 
+        hide_common: false
       };
       if (r2Oem && r2Model && r2Variant) {
         body.rival2_model = r2Model;
@@ -215,7 +215,7 @@ const MarketPositioning = ({ vehicleType = "ICE" }: { vehicleType?: string }) =>
   const renderTable = () => {
     if (!result) return null;
     let { scorecard, feature_table } = result;
-    
+
     if (hideCommon || showAdvantages || showDisadvantages) {
       feature_table = feature_table.filter(row => {
         const tataHas = !!row.values[0];
@@ -264,8 +264,8 @@ const MarketPositioning = ({ vehicleType = "ICE" }: { vehicleType?: string }) =>
                       <td key={i} className="p-3 border-b border-[#f1f5f9] text-center">
                         <div className="flex flex-col items-center gap-1.5">
                           <div className="w-[60px] h-1.5 bg-[#e2e8f0] rounded-[999px] overflow-hidden">
-                            <div 
-                              className={`h-full rounded-[999px] transition-all duration-600 ease-[cubic-bezier(0.4,0,0.2,1)] ${i === 0 ? 'bg-gradient-to-r from-blue-600 to-blue-700' : 'bg-gradient-to-r from-slate-400 to-slate-600'}`} 
+                            <div
+                              className={`h-full rounded-[999px] transition-all duration-600 ease-[cubic-bezier(0.4,0,0.2,1)] ${i === 0 ? 'bg-gradient-to-r from-blue-600 to-blue-700' : 'bg-gradient-to-r from-slate-400 to-slate-600'}`}
                               style={{ width: `${pct}%` }}
                             ></div>
                           </div>
@@ -289,8 +289,8 @@ const MarketPositioning = ({ vehicleType = "ICE" }: { vehicleType?: string }) =>
                   <td key={i} className={`p-3 border-b border-[#f1f5f9] text-center ${showWinner && sc.overall === Math.max(...scorecard.map(s => s.overall)) ? 'bg-gradient-to-br from-[#f0fdf4] to-[#dcfce7]' : ''}`}>
                     <div className="flex flex-col items-center gap-1.5">
                       <div className="w-[60px] h-1.5 bg-[#e2e8f0] rounded-[999px] overflow-hidden">
-                        <div 
-                          className={`h-full rounded-[999px] transition-all duration-600 ease-[cubic-bezier(0.4,0,0.2,1)] ${i === 0 ? 'bg-gradient-to-r from-blue-600 to-blue-700' : 'bg-gradient-to-r from-slate-400 to-slate-600'}`} 
+                        <div
+                          className={`h-full rounded-[999px] transition-all duration-600 ease-[cubic-bezier(0.4,0,0.2,1)] ${i === 0 ? 'bg-gradient-to-r from-blue-600 to-blue-700' : 'bg-gradient-to-r from-slate-400 to-slate-600'}`}
                           style={{ width: `${sc.overall}%` }}
                         ></div>
                       </div>
@@ -342,7 +342,7 @@ const MarketPositioning = ({ vehicleType = "ICE" }: { vehicleType?: string }) =>
       <div className="bg-white rounded-[20px] p-[24px] mb-[30px] shadow-[0_4px_15px_rgba(0,0,0,0.08)] hover:shadow-[0_8px_25px_rgba(0,0,0,0.12)] transition-all duration-300 animate-fadeInUp">
         <h3 className="text-[18px] font-bold text-[#1f2937] m-0 mb-1">Scorecard breakdown</h3>
         <p className="text-[12px] text-[#6b7280] mb-6">Scored against the union of all compared models' features · ML-weighted</p>
-        
+
         <div className="grid grid-cols-[repeat(auto-fit,minmax(280px,1fr))] gap-5 mb-6">
           {scorecard.map((sc, i) => (
             <div key={i} className={`bg-[#f8fafc] rounded-[16px] p-[18px] border transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[0_6px_20px_rgba(0,0,0,0.08)] ${sc.is_recommended ? 'border-2 border-blue-600 bg-gradient-to-br from-[#eff6ff] to-white' : 'border-[#e2e8f0]'}`}>
@@ -353,7 +353,7 @@ const MarketPositioning = ({ vehicleType = "ICE" }: { vehicleType?: string }) =>
                 <span className="text-[36px] font-extrabold text-[#1f2937]">{sc.overall}</span>
                 <span className="text-[14px] text-[#94a3b8]">/100</span>
               </div>
-              
+
               <div className="flex flex-col gap-3 mb-4">
                 {Object.entries(DIM_COLORS).map(([dim, clr]) => {
                   const val = sc.category_scores[dim] ?? 0;
@@ -361,8 +361,8 @@ const MarketPositioning = ({ vehicleType = "ICE" }: { vehicleType?: string }) =>
                     <div key={dim} className="flex items-center gap-2.5">
                       <span className="text-[10px] font-semibold text-[#6b7280] w-[70px]">{dim}</span>
                       <div className="flex-1 h-1.5 bg-[#e2e8f0] rounded-[999px] overflow-hidden">
-                        <div 
-                          className="h-full rounded-[999px] transition-all duration-600 ease-[cubic-bezier(0.4,0,0.2,1)]" 
+                        <div
+                          className="h-full rounded-[999px] transition-all duration-600 ease-[cubic-bezier(0.4,0,0.2,1)]"
                           style={{ width: `${val}%`, backgroundColor: clr }}
                         ></div>
                       </div>
@@ -371,7 +371,7 @@ const MarketPositioning = ({ vehicleType = "ICE" }: { vehicleType?: string }) =>
                   );
                 })}
               </div>
-              
+
               <div className="flex flex-wrap gap-2 mt-3">
                 {sc.buyer_tags?.map((tag, idx) => (
                   <span key={idx} className={`text-[9px] p-[4px_10px] rounded-[20px] font-semibold ${idx === 0 ? 'bg-[#e2e8f0] text-[#1f2937] border border-[#cbd5e1]' : 'bg-white text-[#6b7280] border border-[#e2e8f0]'}`}>
@@ -407,7 +407,7 @@ const MarketPositioning = ({ vehicleType = "ICE" }: { vehicleType?: string }) =>
             <p className="text-[12px] text-[#6b7280] m-0 mt-1">Tata anchored · Cross-OEM · Union-pool scoring · ML-powered</p>
           </div>
         </div>
-        <button 
+        <button
           onClick={() => setShowMlPanel(!showMlPanel)}
           className="flex items-center gap-2.5 bg-gradient-to-br from-[#faf5ff] to-[#f3e8ff] border border-[#e9d5ff] p-[8px_18px] rounded-[40px] cursor-pointer transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[0_4px_12px_rgba(147,51,234,0.15)]"
         >
@@ -473,7 +473,7 @@ const MarketPositioning = ({ vehicleType = "ICE" }: { vehicleType?: string }) =>
                 <label className="block text-[10px] font-bold text-[#6b7280] uppercase tracking-[0.5px] mb-1.5">OEM</label>
                 <select className="w-full p-2.5 text-[13px] border-2 border-[#e2e8f0] rounded-[12px] bg-[#f8fafc] cursor-pointer transition-all duration-300 hover:border-blue-500 focus:outline-none focus:border-blue-600 disabled:opacity-60 disabled:cursor-not-allowed disabled:bg-[#f1f5f9] disabled:hover:border-[#e2e8f0]" value={r1Oem} disabled={oems.length === 0 || loading} onChange={async (e) => {
                   setR1Oem(e.target.value); setR1Model(""); setR1Variant(""); setR1Variants([]);
-                  if(e.target.value) setR1Models(await getModels(e.target.value)); else setR1Models([]);
+                  if (e.target.value) setR1Models(await getModels(e.target.value)); else setR1Models([]);
                 }}>
                   <option value="">Select</option>
                   {oems.map(o => <option key={o} value={o}>{o}</option>)}
@@ -483,7 +483,7 @@ const MarketPositioning = ({ vehicleType = "ICE" }: { vehicleType?: string }) =>
                 <label className="block text-[10px] font-bold text-[#6b7280] uppercase tracking-[0.5px] mb-1.5">Model</label>
                 <select className="w-full p-2.5 text-[13px] border-2 border-[#e2e8f0] rounded-[12px] bg-[#f8fafc] cursor-pointer transition-all duration-300 hover:border-blue-500 focus:outline-none focus:border-blue-600 disabled:opacity-60 disabled:cursor-not-allowed disabled:bg-[#f1f5f9] disabled:hover:border-[#e2e8f0]" value={r1Model} disabled={!r1Oem || r1Models.length === 0 || loading} onChange={async (e) => {
                   setR1Model(e.target.value); setR1Variant("");
-                  if(e.target.value) setR1Variants(await getVariants(r1Oem, e.target.value)); else setR1Variants([]);
+                  if (e.target.value) setR1Variants(await getVariants(r1Oem, e.target.value)); else setR1Variants([]);
                 }}>
                   <option value="">Select</option>
                   {r1Models.map(m => <option key={m} value={m}>{m}</option>)}
@@ -507,7 +507,7 @@ const MarketPositioning = ({ vehicleType = "ICE" }: { vehicleType?: string }) =>
                 <label className="block text-[10px] font-bold text-[#6b7280] uppercase tracking-[0.5px] mb-1.5">OEM</label>
                 <select className="w-full p-2.5 text-[13px] border-2 border-[#e2e8f0] rounded-[12px] bg-[#f8fafc] cursor-pointer transition-all duration-300 hover:border-blue-500 focus:outline-none focus:border-blue-600 disabled:opacity-60 disabled:cursor-not-allowed disabled:bg-[#f1f5f9] disabled:hover:border-[#e2e8f0]" value={r2Oem} disabled={oems.length === 0 || loading} onChange={async (e) => {
                   setR2Oem(e.target.value); setR2Model(""); setR2Variant(""); setR2Variants([]);
-                  if(e.target.value) setR2Models(await getModels(e.target.value)); else setR2Models([]);
+                  if (e.target.value) setR2Models(await getModels(e.target.value)); else setR2Models([]);
                 }}>
                   <option value="">— none —</option>
                   {oems.map(o => <option key={o} value={o}>{o}</option>)}
@@ -517,7 +517,7 @@ const MarketPositioning = ({ vehicleType = "ICE" }: { vehicleType?: string }) =>
                 <label className="block text-[10px] font-bold text-[#6b7280] uppercase tracking-[0.5px] mb-1.5">Model</label>
                 <select className="w-full p-2.5 text-[13px] border-2 border-[#e2e8f0] rounded-[12px] bg-[#f8fafc] cursor-pointer transition-all duration-300 hover:border-blue-500 focus:outline-none focus:border-blue-600 disabled:opacity-60 disabled:cursor-not-allowed disabled:bg-[#f1f5f9] disabled:hover:border-[#e2e8f0]" value={r2Model} disabled={!r2Oem || (r2Oem && r2Models.length === 0) || loading} onChange={async (e) => {
                   setR2Model(e.target.value); setR2Variant("");
-                  if(e.target.value) setR2Variants(await getVariants(r2Oem, e.target.value)); else setR2Variants([]);
+                  if (e.target.value) setR2Variants(await getVariants(r2Oem, e.target.value)); else setR2Variants([]);
                 }}>
                   <option value="">Select</option>
                   {r2Models.map(m => <option key={m} value={m}>{m}</option>)}
@@ -553,8 +553,8 @@ const MarketPositioning = ({ vehicleType = "ICE" }: { vehicleType?: string }) =>
           <label className={`flex items-center gap-2 cursor-pointer text-[13px] text-[#4b5563] transition-all duration-200 hover:text-blue-600 ${showAdvantages ? 'opacity-50 cursor-not-allowed' : ''}`}>
             <input type="checkbox" className="w-[18px] h-[18px] rounded-[6px] border-2 border-[#cbd5e1] cursor-pointer accent-blue-600 hover:scale-105" checked={showDisadvantages} onChange={(e) => setShowDisadvantages(e.target.checked)} disabled={showAdvantages} /> Disadvantages
           </label>
-          
-          <button 
+
+          <button
             onClick={handleCompare}
             disabled={!isReady || loading}
             className="md:ml-auto md:w-fit w-full bg-gradient-to-br from-blue-600 to-blue-700 text-white border-none p-[10px_28px] rounded-[12px] font-semibold text-[14px] cursor-pointer transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[0_6px_20px_rgba(37,99,235,0.3)] disabled:from-[#cbd5e1] disabled:to-[#94a3b8] disabled:cursor-not-allowed disabled:opacity-70 disabled:hover:translate-y-0 disabled:hover:shadow-none"
@@ -568,8 +568,8 @@ const MarketPositioning = ({ vehicleType = "ICE" }: { vehicleType?: string }) =>
         <div className="bg-gradient-to-br from-[#f8fafc] to-[#f1f5f9] border-l-4 border-blue-600 rounded-[16px] p-5 mb-6 flex gap-4 animate-slideDown">
           <FaInfoCircle className="text-[20px] text-blue-500 flex-shrink-0 animate-pulse" />
           <p className="m-0 text-[13px] text-[#475569] line-height-[1.5]">
-            <strong className="text-[#1f2937]">Union-pool scoring:</strong> each variant is scored against the full set of features across <em>all</em> compared models. A feature absent from a model's listing counts as Not Available. 
-            <br/><strong className="text-[#1f2937]">Feature weights</strong> come from Lasso regression on price data (features that predict higher price get higher weight), blended with <strong>scarcity</strong>. Near-duplicate feature names are de-duplicated by ML clustering.
+            <strong className="text-[#1f2937]">Union-pool scoring:</strong> each variant is scored against the full set of features across <em>all</em> compared models. A feature absent from a model's listing counts as Not Available.
+            <br /><strong className="text-[#1f2937]">Feature weights</strong> come from Lasso regression on price data (features that predict higher price get higher weight), blended with <strong>scarcity</strong>. Near-duplicate feature names are de-duplicated by ML clustering.
           </p>
         </div>
       )}
