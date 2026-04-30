@@ -85,7 +85,10 @@ function PricePoint({ vehicleType = "ICE" }: { vehicleType?: string }) {
     setSearchInfo(null);
     setDynamicRanges([]);
 
-    axios.get<string[]>(`${BASE_URL}/segments`, { params: { vehicle_type: vehicleType } })
+    axios.post<string[]>(`${BASE_URL}/first-dropdown`, {
+      type: "segment",
+      vehicle_type: vehicleType
+    })
       .then(res => {
         setSegments([...res.data].sort((a, b) => a.localeCompare(b)));
         setSegmentsLoading(false);
@@ -100,8 +103,10 @@ function PricePoint({ vehicleType = "ICE" }: { vehicleType?: string }) {
     if (!selectedSegment) return;
 
     setRangesLoading(true);
-    axios.get<PriceRange[]>(`${BASE_URL}/price-ranges`, {
-      params: { segment: selectedSegment, vehicle_type: vehicleType }
+    axios.post<PriceRange[]>(`${BASE_URL}/second-dropdown`, {
+      type: "segment",
+      type_name: selectedSegment,
+      vehicle_type: vehicleType
     })
       .then(res => {
         setDynamicRanges(res.data);
@@ -112,7 +117,7 @@ function PricePoint({ vehicleType = "ICE" }: { vehicleType?: string }) {
         setRangesLoading(false);
       });
 
-  }, [selectedSegment]);
+  }, [selectedSegment, vehicleType]);
 
   const fetchCars = () => {
     if (!selectedSegment || !selectedRange) {
@@ -138,11 +143,10 @@ function PricePoint({ vehicleType = "ICE" }: { vehicleType?: string }) {
       range: range.label
     });
 
-    setSelectedSegment("");
-    setSelectedRange("");
-    setDynamicRanges([]);
-
-    axios.post<Car[]>(`${BASE_URL}/cars?vehicle_type=${vehicleType}`, {
+    axios.post<Car[]>(`${BASE_URL}/search_by_segment_price`, {
+      module: "menu1",
+      action: "cars",
+      vehicle_type: vehicleType,
       segment: selectedSegment,
       min_price: range.min,
       max_price: range.max ?? 1000

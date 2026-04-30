@@ -10,7 +10,7 @@ import FeaturePriceBucket from "./components/FeaturePriceBucket.tsx";
 import MarketPositioning from "./components/MarketPositioning.tsx";
 
 function App() {
-  const [mode, setMode] = useState<string>("");
+  const [mode, setMode] = useState<string>("price");
   const [vehicleType, setVehicleType] = useState<string>("ICE");
 
   return (

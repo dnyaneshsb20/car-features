@@ -84,6 +84,28 @@ class CompareRequest(BaseModel):
     rival2_model: Optional[str] = None
     rival2_variant: Optional[str] = None
     hide_common: bool = False
+    vehicle_type: str = "ICE"
+
+class DispatchRequest(BaseModel):
+    module: str
+    action: str
+    vehicle_type: str = "ICE"
+    category: Optional[str] = None
+    feature: Optional[str] = None
+    segment: Optional[str] = None
+    min_price: Optional[float] = None
+    max_price: Optional[float] = None
+    oem: Optional[str] = None
+    model: Optional[str] = None
+
+class FirstDropdownRequest(BaseModel):
+    type: str # 'segment', 'category', 'oem', or 'tab3-segment'
+    vehicle_type: str = "ICE"
+
+class SecondDropdownRequest(BaseModel):
+    type: str # 'segment', 'category', or 'oem'
+    type_name: str
+    vehicle_type: str = "ICE"
 
 # ================= ROUTES ================= #
 
@@ -92,99 +114,92 @@ def home():
     return {"message": "API Running 🚗"}
 
 
-# -------- MENU 1 -------- #
-@app.get("/segments")
-def segments(vehicle_type: str = "ICE"):
-    return get_segments(vehicle_type)
+@app.post("/first-dropdown")
+def first_dropdown(data: FirstDropdownRequest):
+    vehicle_type = data.vehicle_type
+    match data.type:
+        case "segment":
+            return get_segments(vehicle_type)
+        case "category":
+            return get_categories(vehicle_type)
+        case "oem":
+            api = get_comparator(vehicle_type)
+            return api.list_oems()
+        case "tab3-segment":
+            return tab3_segments(vehicle_type)
+        case _:
+            return JSONResponse(status_code=400, content={"error": "Invalid type"})
 
+@app.post("/second-dropdown")
+def second_dropdown(data: SecondDropdownRequest):
+    vehicle_type = data.vehicle_type
+    match data.type:
+        case "segment":
+            return get_price_ranges_for_segment(data.type_name, vehicle_type)
+        case "category":
+            return get_features(data.type_name, vehicle_type)
+        case "oem":
+            api = get_comparator(vehicle_type)
+            return api.list_models(data.type_name)
+        case _:
+            return JSONResponse(status_code=400, content={"error": "Invalid type"})
 
-@app.get("/price-ranges")
-def get_ranges(segment: str, vehicle_type: str = "ICE"):
-    return get_price_ranges_for_segment(segment, vehicle_type)
+@app.post("/search_by_segment_price")
+@app.post("/search_by_feature")
+@app.post("/car_feature_comparison")
+@app.post("/smrt_model_analyzer")
+@app.post("/api/dispatch")
+def api_dispatch(data: DispatchRequest):
+    vehicle_type = data.vehicle_type
+    match data.module:
+        case "menu1":
+            match data.action:
+                case "cars":
+                    try:
+                        return get_full_data(data.segment, data.min_price, data.max_price, vehicle_type)
+                    except Exception as e:
+                        print("ERROR IN /cars:", str(e))
+                        return JSONResponse(status_code=500, content={"error": str(e)})
+        
+        case "menu4":
+            match data.action:
+                case "logic":
+                    return menu4_logic(data.category, data.feature, vehicle_type)
+        
+        case "tab3":
+            match data.action:
+                case "cars":
+                    return get_cars(data.segment, vehicle_type)
+                case "features":
+                    return tab3_get_features(data.segment, vehicle_type)
+        
+        case "market":
+            api = get_comparator(vehicle_type)
+            match data.action:
+                case "variants":
+                    if not data.oem or not data.model:
+                        return JSONResponse(status_code=400, content={"error": "oem and model params required"})
+                    return api.list_variants(data.oem, data.model)
+                case "prices":
+                    if not data.oem or not data.model:
+                        return JSONResponse(status_code=400, content={"error": "oem and model params required"})
+                    prices = api.get_variant_prices(data.oem, data.model)
+                    pr = api.get_price_range(data.oem, data.model)
+                    return {"variant_prices": prices, "price_range": pr}
+                case "ml_info":
+                    if hasattr(api, "_ml_summary"):
+                        return api._ml_summary
+                    return {"enabled": False}
+        
+        case _:
+            return JSONResponse(status_code=400, content={"error": "Invalid module or action"})
 
-@app.post("/cars")
-def cars(data: CarRequest, vehicle_type: str = "ICE"):
-    try:
-        return get_full_data(data.segment, data.min_price, data.max_price, vehicle_type)
-    except Exception as e:
-        print("ERROR IN /cars:", str(e))
-        return JSONResponse(
-            status_code=500,
-            content={"error": str(e)}
-        )
-
-
-# -------- MENU 4 -------- #
-@app.get("/menu4/categories")
-def menu4_categories(vehicle_type: str = "ICE"):
-    return get_categories(vehicle_type)
-
-
-@app.post("/menu4/features")
-def menu4_features(data: FeatureRequest, vehicle_type: str = "ICE"):
-    return get_features(data.category, vehicle_type)
-
-
-@app.post("/menu4")
-def menu4(data: Menu4Request, vehicle_type: str = "ICE"):
-    return menu4_logic(data.category, data.feature, vehicle_type)
-
-# -------- TAB 3 -------- #
-
-@app.get("/tab3/segments")
-def tab3_get_segments(vehicle_type: str = "ICE"):
-    return tab3_segments(vehicle_type)
-
-
-@app.get("/tab3/cars")
-def tab3_get_cars(segment: str, vehicle_type: str = "ICE"):
-    return get_cars(segment, vehicle_type)
-
-
-@app.get("/tab3/features")
-def tab3_get_features_api(segment: str, vehicle_type: str = "ICE"):
-    return tab3_get_features(segment, vehicle_type)
-
-# -------- MARKET POSITIONING -------- #
-
-@app.get("/market/oems")
-def market_oems(vehicle_type: str = "ICE"):
-    api = get_comparator(vehicle_type)
-    return api.list_oems()
-
-@app.get("/market/models")
-def market_models(oem: str, vehicle_type: str = "ICE"):
-    if not oem:
-        return JSONResponse(status_code=400, content={"error": "oem param required"})
-    api = get_comparator(vehicle_type)
-    return api.list_models(oem)
-
-@app.get("/market/variants")
-def market_variants(oem: str, model: str, vehicle_type: str = "ICE"):
-    if not oem or not model:
-        return JSONResponse(status_code=400, content={"error": "oem and model params required"})
-    api = get_comparator(vehicle_type)
-    return api.list_variants(oem, model)
-
-@app.get("/market/prices")
-def market_prices(oem: str, model: str, vehicle_type: str = "ICE"):
-    if not oem or not model:
-        return JSONResponse(status_code=400, content={"error": "oem and model params required"})
-    api = get_comparator(vehicle_type)
-    prices = api.get_variant_prices(oem, model)
-    pr = api.get_price_range(oem, model)
-    return {"variant_prices": prices, "price_range": pr}
-
-@app.get("/market/ml_info")
-def market_ml_info(vehicle_type: str = "ICE"):
-    api = get_comparator(vehicle_type)
-    if hasattr(api, "_ml_summary"):
-        return api._ml_summary
-    return {"enabled": False}
+    return JSONResponse(status_code=400, content={"error": "Action not handled"})
 
 @app.post("/market/compare")
-def market_compare(data: CompareRequest, vehicle_type: str = "ICE"):
+def market_compare(data: CompareRequest):
     try:
+        vehicle_type = data.vehicle_type
         api = get_comparator(vehicle_type)
         result = api.compare(
             tata_model=data.tata_model,

@@ -12,16 +12,7 @@ SEGMENT_EV_DF = pd.read_excel(file_path, sheet_name="Segments_EV")
 ICE_SHEETS = pd.read_excel(ice_features_file, sheet_name=None)
 EV_SHEETS = pd.read_excel(ev_features_file, sheet_name=None)
 MODEL_CACHE = {}
-PRICE_BUCKETS = [
-    { "label": "4 - 8 L", "min": 4, "max": 8 },
-    { "label": "8 - 12 L", "min": 8, "max": 12 },
-    { "label": "12 - 16 L", "min": 12, "max": 16 },
-    { "label": "16 - 20 L", "min": 16, "max": 20 },
-    { "label": "20 - 24 L", "min": 20, "max": 24 },
-    { "label": "24 - 28 L", "min": 24, "max": 28 },
-    { "label": "28 - 32 L", "min": 28, "max": 32 },
-    { "label": "32 - 36 L", "min": 32, "max": 36 }
-]
+PRICE_BUCKETS = [{"label": f"{i}-{i+1} L", "min": i, "max": i+1} for i in range(2, 51)]
 def get_price_ranges_for_segment(segment, vehicle_type="ICE"):
     cars = get_cars_by_segment(segment, vehicle_type)
 

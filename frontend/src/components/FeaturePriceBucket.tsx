@@ -63,8 +63,10 @@ function FeaturePriceBucket({ vehicleType = "ICE" }: { vehicleType?: string }) {
     setSelectedSegment("");
     setFeaturesData(null);
 
-    axios
-      .get<{ segments: string[] }>(`${BASE_URL}/tab3/segments`, { params: { vehicle_type: vehicleType } })
+    axios.post<{ segments: string[] }>(`${BASE_URL}/first-dropdown`, {
+      type: "tab3-segment",
+      vehicle_type: vehicleType
+    })
       .then((res) => {
         // Sort segments alphabetically
         const sortedSegments = [...res.data.segments].sort((a, b) => a.localeCompare(b));
@@ -89,10 +91,12 @@ function FeaturePriceBucket({ vehicleType = "ICE" }: { vehicleType?: string }) {
     setActiveTab(null);
     setFeatureSearch("");
 
-    axios
-      .get<FeaturesResponse>(`${BASE_URL}/tab3/features`, {
-        params: { segment: selectedSegment, vehicle_type: vehicleType },
-      })
+    axios.post<FeaturesResponse>(`${BASE_URL}/car_feature_comparison`, {
+      module: "tab3",
+      action: "features",
+      vehicle_type: vehicleType,
+      segment: selectedSegment
+    })
       .then((res) => {
         setFeaturesData(res.data);
         setLoading(false);
@@ -103,14 +107,21 @@ function FeaturePriceBucket({ vehicleType = "ICE" }: { vehicleType?: string }) {
       });
   };
 
-  const bucketColors: Record<string, { bg: string; border: string; text: string }> = {
-    "4-8 L": { bg: "#e0f2fe", border: "#0284c7", text: "#0369a1" },
-    "8-12 L": { bg: "#dbeafe", border: "#2563eb", text: "#1d4ed8" },
-    "12-16 L": { bg: "#e0e7ff", border: "#4f46e5", text: "#4338ca" },
-    "16-20 L": { bg: "#ede9fe", border: "#7c3aed", text: "#6d28d9" },
-    "20-24 L": { bg: "#fae8ff", border: "#c026d3", text: "#a21caf" },
-    "24-50 L": { bg: "#fce7f3", border: "#db2777", text: "#be185d" },
-  };
+  const bucketColors: Record<string, { bg: string; border: string; text: string }> = Object.fromEntries(
+    Array.from({ length: 49 }, (_, i) => i + 2).map((i, idx) => {
+      const palettes = [
+        { bg: "#eff6ff", border: "#3b82f6", text: "#1e3a8a" },
+        { bg: "#f0f9ff", border: "#0ea5e9", text: "#0c4a6e" },
+        { bg: "#eef2ff", border: "#6366f1", text: "#312e81" },
+        { bg: "#f8fafc", border: "#64748b", text: "#1e293b" },
+        { bg: "#ecfeff", border: "#06b6d4", text: "#164e63" },
+        { bg: "#dbeafe", border: "#2563eb", text: "#1e40af" },
+        { bg: "#e0f2fe", border: "#0284c7", text: "#075985" },
+        { bg: "#e0e7ff", border: "#4f46e5", text: "#3730a3" }
+      ];
+      return [`${i}-${i + 1} L`, palettes[idx % palettes.length]];
+    })
+  );
 
   const getTotalFeatures = (car: CarData) => {
     return Object.values(car.features_by_price).reduce(
@@ -258,7 +269,7 @@ function FeaturePriceBucket({ vehicleType = "ICE" }: { vehicleType?: string }) {
                         {Object.entries(car.features_by_price).filter(([, features]) => features.length > 0).map(([bucket, features]) => {
                           const count = features.length;
                           const pct = maxBucketCount > 0 ? (count / maxBucketCount) * 100 : 0;
-                          const colors = bucketColors[bucket];
+                          const colors = bucketColors[bucket] || { bg: "#f1f5f9", border: "#94a3b8", text: "#475569" };
                           return (
                             <div key={bucket} className="flex flex-col items-center gap-1 w-[45px]" title={`${bucket}: ${count} features`}>
                               <div className="w-full h-1.5 bg-[#f1f5f9] rounded-[4px] overflow-hidden">
@@ -289,7 +300,7 @@ function FeaturePriceBucket({ vehicleType = "ICE" }: { vehicleType?: string }) {
                     <div className="border-t-2 border-[#e2e8f0] p-[20px_24px_24px] animate-slideDown">
                       <div className="flex flex-wrap gap-2.5 mb-5">
                         {Object.entries(car.features_by_price).filter(([, features]) => features.length > 0).map(([bucket, features]) => {
-                          const colors = bucketColors[bucket];
+                          const colors = bucketColors[bucket] || { bg: "#f1f5f9", border: "#94a3b8", text: "#475569" };
                           const isActive = activeTab === bucket;
                           return (
                             <button
@@ -340,10 +351,10 @@ function FeaturePriceBucket({ vehicleType = "ICE" }: { vehicleType?: string }) {
                                   <span
                                     key={j}
                                     className="inline-flex items-center gap-1.5 p-[8px_12px] bg-white border-2 rounded-[10px] text-[13px] font-medium text-[#1f2937] transition-all duration-300 ease-[cubic-bezier(0.4,0,0.2,1)] cursor-default hover:-translate-y-[2px] hover:scale-[1.02] hover:shadow-[0_4px_12px_rgba(0,0,0,0.1)] hover:border-blue-300 whitespace-nowrap overflow-hidden text-ellipsis"
-                                    style={{ borderColor: bucketColors[activeTab]?.border }}
+                                    style={{ borderColor: (bucketColors[activeTab] || { border: "#94a3b8" }).border }}
                                     title={f}
                                   >
-                                    <FaCheckCircle className="text-[12px] flex-shrink-0" style={{ color: bucketColors[activeTab]?.border }} />
+                                    <FaCheckCircle className="text-[12px] flex-shrink-0" style={{ color: (bucketColors[activeTab] || { border: "#94a3b8" }).border }} />
                                     {f}
                                   </span>
                                 ))}

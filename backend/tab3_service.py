@@ -22,14 +22,7 @@ car_ev_df.columns = ["Car Model", "Segment"]
 ICE_SHEETS = pd.read_excel(ice_features_file, sheet_name=None, header=None)
 EV_SHEETS = pd.read_excel(ev_features_file, sheet_name=None, header=None)
 
-price_ranges = {
-    "4-8 L": (4, 8),
-    "8-12 L": (8, 12),
-    "12-16 L": (12, 16),
-    "16-20 L": (16, 20),
-    "20-24 L": (20, 24),
-    "24-50 L": (24, 50)
-}
+price_ranges = {f"{i}-{i+1} L": (i, i+1) for i in range(2, 51)}
 
 # -----------------------------------------
 # HELPER FUNCTION

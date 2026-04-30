@@ -4,16 +4,16 @@ import BASE_URL from '../util';
 import { SiTata } from "react-icons/si";
 import { FaCheck, FaMinus, FaTrophy, FaInfoCircle } from "react-icons/fa";
 
-const TATA_RIVALS: Record<string, string[]> = {
-  'Punch': ['Exter', 'Kiger', 'Magnite', 'Fronx'],
-  'Nexon': ['Venue', 'Brezza', 'Sonet', '3Xo'],
-  'Harrier': ['Hector Plus', 'Creta', 'Seltos', 'Xuv700'],
-  'Safari': ['Hector Plus', 'Alcazar', 'Xuv700'],
-  'Sierra': ['Creta', 'Kushaq', 'Taigun'],
-  'Altroz': ['Baleno', 'I20'],
-  'Tiago': ['Celerio', 'Swift'],
-  'Tigor': ['Dzire', 'Aura']
-};
+// const TATA_RIVALS: Record<string, string[]> = {
+//   'Punch': ['Exter', 'Kiger', 'Magnite', 'Fronx'],
+//   'Nexon': ['Venue', 'Brezza', 'Sonet', '3Xo'],
+//   'Harrier': ['Hector Plus', 'Creta', 'Seltos', 'Xuv700'],
+//   'Safari': ['Hector Plus', 'Alcazar', 'Xuv700'],
+//   'Sierra': ['Creta', 'Kushaq', 'Taigun'],
+//   'Altroz': ['Baleno', 'I20'],
+//   'Tiago': ['Celerio', 'Swift'],
+//   'Tigor': ['Dzire', 'Aura']
+// };
 
 const DIM_COLORS: Record<string, string> = {
   Safety: '#2171c7', ADAS: '#e85d04', Comfort: '#1a8c5e',
@@ -116,9 +116,9 @@ const MarketPositioning = ({ vehicleType = "ICE" }: { vehicleType?: string }) =>
   const fetchInitialData = async () => {
     try {
       const [oemRes, tataRes, mlRes] = await Promise.all([
-        axios.get<string[]>(`${BASE_URL}/market/oems`, { params: { vehicle_type: vehicleType } }),
-        axios.get<string[]>(`${BASE_URL}/market/models`, { params: { oem: 'TATA', vehicle_type: vehicleType } }),
-        axios.get<MlInfo>(`${BASE_URL}/market/ml_info`, { params: { vehicle_type: vehicleType } }).catch(() => ({ data: { enabled: false } }))
+        axios.post<string[]>(`${BASE_URL}/first-dropdown`, { type: 'oem', vehicle_type: vehicleType }),
+        axios.post<string[]>(`${BASE_URL}/second-dropdown`, { type: 'oem', type_name: 'TATA', vehicle_type: vehicleType }),
+        axios.post<MlInfo>(`${BASE_URL}/smrt_model_analyzer`, { module: 'market', action: 'ml_info', vehicle_type: vehicleType }).catch(() => ({ data: { enabled: false } }))
       ]);
       setOems(oemRes.data.filter(o => o !== 'TATA'));
       setTataModels(tataRes.data);
@@ -130,12 +130,12 @@ const MarketPositioning = ({ vehicleType = "ICE" }: { vehicleType?: string }) =>
 
   const getModels = async (oem: string) => {
     if (!oem) return [];
-    const res = await axios.get<string[]>(`${BASE_URL}/market/models?oem=${encodeURIComponent(oem)}&vehicle_type=${vehicleType}`);
+    const res = await axios.post<string[]>(`${BASE_URL}/second-dropdown`, { type: 'oem', type_name: oem, vehicle_type: vehicleType });
     return res.data;
   };
   const getVariants = async (oem: string, model: string) => {
     if (!oem || !model) return [];
-    const res = await axios.get<string[]>(`${BASE_URL}/market/variants?oem=${encodeURIComponent(oem)}&model=${encodeURIComponent(model)}&vehicle_type=${vehicleType}`);
+    const res = await axios.post<string[]>(`${BASE_URL}/smrt_model_analyzer`, { module: 'market', action: 'variants', oem, model, vehicle_type: vehicleType });
     return res.data;
   };
 
@@ -148,23 +148,6 @@ const MarketPositioning = ({ vehicleType = "ICE" }: { vehicleType?: string }) =>
     
     const variants = await getVariants('TATA', model);
     setTataVariants(variants);
-
-    const rivals = TATA_RIVALS[model] || [];
-    if (rivals.length && !r1Variant) {
-      for (const oem of oems) {
-        const models = await getModels(oem);
-        const match = rivals.find(r => models.includes(r));
-        if (match) {
-          setR1Oem(oem);
-          setR1Models(models);
-          setR1Model(match);
-          const v = await getVariants(oem, match);
-          setR1Variants(v);
-          setR1Variant("");
-          break;
-        }
-      }
-    }
   };
 
   const handleCompare = async () => {
@@ -185,12 +168,12 @@ const MarketPositioning = ({ vehicleType = "ICE" }: { vehicleType?: string }) =>
       }
 
       const pArr: Promise<any>[] = [
-        axios.post<CompareResult>(`${BASE_URL}/market/compare?vehicle_type=${vehicleType}`, body),
-        axios.get<PriceRangeData>(`${BASE_URL}/market/prices?oem=TATA&model=${encodeURIComponent(tataModel)}&vehicle_type=${vehicleType}`),
-        axios.get<PriceRangeData>(`${BASE_URL}/market/prices?oem=${encodeURIComponent(r1Oem)}&model=${encodeURIComponent(r1Model)}&vehicle_type=${vehicleType}`)
+        axios.post<CompareResult>(`${BASE_URL}/market/compare`, { ...body, vehicle_type: vehicleType }),
+        axios.post<PriceRangeData>(`${BASE_URL}/smrt_model_analyzer`, { module: 'market', action: 'prices', oem: 'TATA', model: tataModel, vehicle_type: vehicleType }),
+        axios.post<PriceRangeData>(`${BASE_URL}/smrt_model_analyzer`, { module: 'market', action: 'prices', oem: r1Oem, model: r1Model, vehicle_type: vehicleType })
       ];
       if (r2Oem && r2Model) {
-        pArr.push(axios.get<PriceRangeData>(`${BASE_URL}/market/prices?oem=${encodeURIComponent(r2Oem)}&model=${encodeURIComponent(r2Model)}&vehicle_type=${vehicleType}`));
+        pArr.push(axios.post<PriceRangeData>(`${BASE_URL}/smrt_model_analyzer`, { module: 'market', action: 'prices', oem: r2Oem, model: r2Model, vehicle_type: vehicleType }));
       }
 
       const responses = await Promise.all(pArr);

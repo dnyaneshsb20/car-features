@@ -1,10 +1,40 @@
-import { useEffect, useState } from "react";
+import React, { useEffect, useState } from "react";
 import axios from "axios";
 import { FaSearch, FaCar, FaChartLine, FaTags, FaRupeeSign } from "react-icons/fa";
 import { MdCategory, MdBuild, MdTableChart } from "react-icons/md";
 import { GiGearStickPattern } from "react-icons/gi";
 import { AiOutlineFieldNumber } from "react-icons/ai";
-import { SiTata } from "react-icons/si";
+import { SiTata, SiRenault, SiNissan, SiToyota, SiKia, SiMahindra, SiSkoda, SiVolkswagen, SiJeep, SiHonda, SiHyundai, SiMg, SiSuzuki, SiCitroen } from "react-icons/si";
+
+const OEM_ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
+  tata: SiTata,
+  renault: SiRenault,
+  nissan: SiNissan,
+  toyota: SiToyota,
+  kia: SiKia,
+  mahindra: SiMahindra,
+  skoda: SiSkoda,
+  volkswagen: SiVolkswagen,
+  jeep: SiJeep,
+  honda: SiHonda,
+  hyundai: SiHyundai,
+  mg: SiMg,
+  suzuki: SiSuzuki,
+  maruti: SiSuzuki,
+  citroen: SiCitroen,
+};
+
+function getOemIcon(companyName: string, carModel = ""): React.ComponentType<{ className?: string }> {
+  const name = (companyName || "").toLowerCase();
+  const model = (carModel || "").toLowerCase();
+  for (const key in OEM_ICONS) {
+    if (name.includes(key) || model.includes(key)) return OEM_ICONS[key];
+  }
+  if (model.includes("xuv") || model.includes("thar") || model.includes("scorpio") || model.includes("bolero")) {
+    return OEM_ICONS["mahindra"];
+  }
+  return FaCar;
+}
 import BASE_URL from "../util";
 import Loader from "./Loader";
 
@@ -50,7 +80,10 @@ function MinimumPriceFeature({ vehicleType = "ICE" }: { vehicleType?: string }) 
     setMenu4Result(null);
     setSearchInfo(null);
 
-    axios.get<string[]>(`${BASE_URL}/menu4/categories`, { params: { vehicle_type: vehicleType } })
+    axios.post<string[]>(`${BASE_URL}/first-dropdown`, {
+      type: "category",
+      vehicle_type: vehicleType
+    })
       .then(res => {
         setCategories(res.data);
         setCategoriesLoading(false);
@@ -69,8 +102,10 @@ function MinimumPriceFeature({ vehicleType = "ICE" }: { vehicleType?: string }) 
     }
 
     setFeaturesLoading(true);
-    axios.post<string[]>(`${BASE_URL}/menu4/features?vehicle_type=${vehicleType}`, {
-      category: selectedCategory
+    axios.post<string[]>(`${BASE_URL}/second-dropdown`, {
+      type: "category",
+      type_name: selectedCategory,
+      vehicle_type: vehicleType
     })
       .then(res => {
         setFeatures(res.data);
@@ -80,7 +115,7 @@ function MinimumPriceFeature({ vehicleType = "ICE" }: { vehicleType?: string }) 
         console.error(err);
         setFeaturesLoading(false);
       });
-  }, [selectedCategory]);
+  }, [selectedCategory, vehicleType]);
 
   // Fetch results
   const fetchMenu2 = () => {
@@ -95,15 +130,15 @@ function MinimumPriceFeature({ vehicleType = "ICE" }: { vehicleType?: string }) 
       feature: selectedFeature
     });
 
-    axios.post<Menu4Result>(`${BASE_URL}/menu4?vehicle_type=${vehicleType}`, {
+    axios.post<Menu4Result>(`${BASE_URL}/search_by_feature`, {
+      module: "menu4",
+      action: "logic",
+      vehicle_type: vehicleType,
       category: selectedCategory,
       feature: selectedFeature
     })
       .then(res => {
         setMenu4Result(res.data);
-        setSelectedCategory("");
-        setSelectedFeature("");
-        setFeatures([]);
         setLoading(false);
       })
       .catch(err => {
@@ -113,8 +148,8 @@ function MinimumPriceFeature({ vehicleType = "ICE" }: { vehicleType?: string }) 
   };
 
   return (
-    <div className="max-w-[1400px] mx-auto animate-fadeIn px-4">
-      <div className="flex items-center gap-3 mb-[30px] pb-[15px] border-b-4 border-blue-600">
+    <div className="max-w-[1400px] mx-auto animate-fadeIn">
+      <div className="flex items-center gap-3 mb-[30px] pb-[15px] border-b-3 border-blue-600">
         <FaTags className="text-[32px] text-blue-600" />
         <h2 className="text-[28px] text-[#333] font-bold m-0">Search by Features</h2>
       </div>
@@ -221,18 +256,23 @@ function MinimumPriceFeature({ vehicleType = "ICE" }: { vehicleType?: string }) 
                 </thead>
                 <tbody>
                   {[...menu4Result.company_min].sort((a, b) => {
-                    const aIsTata = a.company.toLowerCase().includes('tata') ? 0 : 1;
-                    const bIsTata = b.company.toLowerCase().includes('tata') ? 0 : 1;
-                    if (aIsTata !== bIsTata) return aIsTata - bIsTata;
                     return extractPriceNum(a.price) - extractPriceNum(b.price);
-                  }).map((row, i) => (
-                    <tr key={i} className="md:table-row flex flex-col border border-[#e0e0e0] md:border-0 rounded-[12px] md:rounded-none mb-4 md:mb-0 p-3 md:p-0 transition-all duration-300 hover:bg-[#f8f9fa]">
-                      <td className="md:table-cell flex justify-between items-center p-[10px] md:p-[12px_20px] border-b border-[#f0f0f0] md:border-b-[#f0f0f0] last:border-b-0 text-[#555] text-[14px] before:content-[attr(data-label)] md:before:content-none before:font-bold before:text-[#333] before:mr-[15px]" data-label="Company">{row.company}</td>
-                      <td className="md:table-cell flex justify-between items-center p-[10px] md:p-[12px_20px] border-b border-[#f0f0f0] md:border-b-[#f0f0f0] last:border-b-0 text-[#555] text-[14px] before:content-[attr(data-label)] md:before:content-none before:font-bold before:text-[#333] before:mr-[15px]" data-label="Model">{row.model}</td>
-                      <td className="md:table-cell flex justify-between items-center p-[10px] md:p-[12px_20px] border-b border-[#f0f0f0] md:border-b-[#f0f0f0] last:border-b-0 text-[#555] text-[14px] before:content-[attr(data-label)] md:before:content-none before:font-bold before:text-[#333] before:mr-[15px]" data-label="Variant">{row.variant}</td>
-                      <td className="md:table-cell flex justify-between items-center p-[10px] md:p-[12px_20px] border-b border-[#f0f0f0] md:border-b-[#f0f0f0] last:border-b-0 text-[#2563eb] text-[16px] font-bold before:content-[attr(data-label)] md:before:content-none before:font-bold before:text-[#333] before:mr-[15px]" data-label="Price">{row.price}</td>
-                    </tr>
-                  ))}
+                  }).map((row, i) => {
+                    const isTata = row.company.toLowerCase().includes('tata');
+                    return (
+                      <tr key={i} className={`md:table-row flex flex-col border border-[#e0e0e0] md:border-0 rounded-[12px] md:rounded-none mb-4 md:mb-0 p-3 md:p-0 transition-all duration-300 hover:bg-[#f0f9ff] ${isTata ? 'bg-[#eff6ff] shadow-[inset_4px_0_0_0_#2563eb]' : ''}`}>
+                        <td className={`md:table-cell flex justify-between items-center p-[10px] md:p-[12px_20px] border-b border-[#f0f0f0] md:border-b-[#f0f0f0] last:border-b-0 text-[14px] before:content-[attr(data-label)] md:before:content-none before:font-bold before:text-[#333] before:mr-[15px] ${isTata ? 'text-[#1e3a8a] font-bold' : 'text-[#555]'}`} data-label="Company">
+                          <span className="flex items-center gap-2">
+                            {React.createElement(getOemIcon(row.company, row.model), { className: "text-[18px] flex-shrink-0 text-blue-600" })}
+                            {row.company}
+                          </span>
+                        </td>
+                        <td className={`md:table-cell flex justify-between items-center p-[10px] md:p-[12px_20px] border-b border-[#f0f0f0] md:border-b-[#f0f0f0] last:border-b-0 text-[14px] before:content-[attr(data-label)] md:before:content-none before:font-bold before:text-[#333] before:mr-[15px] ${isTata ? 'text-[#1e3a8a] font-semibold' : 'text-[#555]'}`} data-label="Model">{row.model}</td>
+                        <td className={`md:table-cell flex justify-between items-center p-[10px] md:p-[12px_20px] border-b border-[#f0f0f0] md:border-b-[#f0f0f0] last:border-b-0 text-[14px] before:content-[attr(data-label)] md:before:content-none before:font-bold before:text-[#333] before:mr-[15px] ${isTata ? 'text-[#1e3a8a]' : 'text-[#555]'}`} data-label="Variant">{row.variant}</td>
+                        <td className="md:table-cell flex justify-between items-center p-[10px] md:p-[12px_20px] border-b border-[#f0f0f0] md:border-b-[#f0f0f0] last:border-b-0 text-[#2563eb] text-[16px] font-bold before:content-[attr(data-label)] md:before:content-none before:font-bold before:text-[#333] before:mr-[15px]" data-label="Price">{row.price}</td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
@@ -269,23 +309,28 @@ function MinimumPriceFeature({ vehicleType = "ICE" }: { vehicleType?: string }) 
                       }
                     });
                     rows.sort((a, b) => {
-                      const aIsTata = a.company.toLowerCase().includes('tata') ? 0 : 1;
-                      const bIsTata = b.company.toLowerCase().includes('tata') ? 0 : 1;
-                      if (aIsTata !== bIsTata) return aIsTata - bIsTata;
                       const compA = a.company.toLowerCase();
                       const compB = b.company.toLowerCase();
                       if (compA !== compB) return companyMinPrice[compA] - companyMinPrice[compB];
                       return extractPriceNum(a.price) - extractPriceNum(b.price);
                     });
                     return rows;
-                  })().map((row, i) => (
-                    <tr key={i} className="md:table-row flex flex-col border border-[#e0e0e0] md:border-0 rounded-[12px] md:rounded-none mb-4 md:mb-0 p-3 md:p-0 transition-all duration-300 hover:bg-[#f8f9fa]">
-                      <td className="md:table-cell flex justify-between items-center p-[10px] md:p-[12px_20px] border-b border-[#f0f0f0] md:border-b-[#f0f0f0] last:border-b-0 text-[#555] text-[14px] before:content-[attr(data-label)] md:before:content-none before:font-bold before:text-[#333] before:mr-[15px]" data-label="Company">{row.company}</td>
-                      <td className="md:table-cell flex justify-between items-center p-[10px] md:p-[12px_20px] border-b border-[#f0f0f0] md:border-b-[#f0f0f0] last:border-b-0 text-[#555] text-[14px] before:content-[attr(data-label)] md:before:content-none before:font-bold before:text-[#333] before:mr-[15px]" data-label="Model">{row.model}</td>
-                      <td className="md:table-cell flex justify-between items-center p-[10px] md:p-[12px_20px] border-b border-[#f0f0f0] md:border-b-[#f0f0f0] last:border-b-0 text-[#555] text-[14px] before:content-[attr(data-label)] md:before:content-none before:font-bold before:text-[#333] before:mr-[15px]" data-label="Variant">{row.variant}</td>
-                      <td className="md:table-cell flex justify-between items-center p-[10px] md:p-[12px_20px] border-b border-[#f0f0f0] md:border-b-[#f0f0f0] last:border-b-0 text-[#2563eb] text-[16px] font-bold before:content-[attr(data-label)] md:before:content-none before:font-bold before:text-[#333] before:mr-[15px]" data-label="Price">{row.price}</td>
-                    </tr>
-                  ))}
+                  })().map((row, i) => {
+                    const isTata = row.company.toLowerCase().includes('tata');
+                    return (
+                      <tr key={i} className={`md:table-row flex flex-col border border-[#e0e0e0] md:border-0 rounded-[12px] md:rounded-none mb-4 md:mb-0 p-3 md:p-0 transition-all duration-300 hover:bg-[#f0f9ff] ${isTata ? 'bg-[#eff6ff] shadow-[inset_4px_0_0_0_#2563eb]' : ''}`}>
+                        <td className={`md:table-cell flex justify-between items-center p-[10px] md:p-[12px_20px] border-b border-[#f0f0f0] md:border-b-[#f0f0f0] last:border-b-0 text-[14px] before:content-[attr(data-label)] md:before:content-none before:font-bold before:text-[#333] before:mr-[15px] ${isTata ? 'text-[#1e3a8a] font-bold' : 'text-[#555]'}`} data-label="Company">
+                          <span className="flex items-center gap-2">
+                            {React.createElement(getOemIcon(row.company, row.model), { className: "text-[18px] flex-shrink-0 text-blue-600" })}
+                            {row.company}
+                          </span>
+                        </td>
+                        <td className={`md:table-cell flex justify-between items-center p-[10px] md:p-[12px_20px] border-b border-[#f0f0f0] md:border-b-[#f0f0f0] last:border-b-0 text-[14px] before:content-[attr(data-label)] md:before:content-none before:font-bold before:text-[#333] before:mr-[15px] ${isTata ? 'text-[#1e3a8a] font-semibold' : 'text-[#555]'}`} data-label="Model">{row.model}</td>
+                        <td className={`md:table-cell flex justify-between items-center p-[10px] md:p-[12px_20px] border-b border-[#f0f0f0] md:border-b-[#f0f0f0] last:border-b-0 text-[14px] before:content-[attr(data-label)] md:before:content-none before:font-bold before:text-[#333] before:mr-[15px] ${isTata ? 'text-[#1e3a8a]' : 'text-[#555]'}`} data-label="Variant">{row.variant}</td>
+                        <td className="md:table-cell flex justify-between items-center p-[10px] md:p-[12px_20px] border-b border-[#f0f0f0] md:border-b-[#f0f0f0] last:border-b-0 text-[#2563eb] text-[16px] font-bold before:content-[attr(data-label)] md:before:content-none before:font-bold before:text-[#333] before:mr-[15px]" data-label="Price">{row.price}</td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
