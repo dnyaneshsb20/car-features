@@ -116,11 +116,11 @@ const MarketPositioning = ({ vehicleType = "ICE" }: { vehicleType?: string }) =>
   const fetchInitialData = async () => {
     try {
       const [oemRes, tataRes, mlRes] = await Promise.all([
-        axios.post<string[]>(`${BASE_URL}/first-dropdown`, { type: 'oem', vehicle_type: vehicleType }),
-        axios.post<string[]>(`${BASE_URL}/second-dropdown`, { type: 'oem', type_name: 'TATA', vehicle_type: vehicleType }),
-        axios.post<MlInfo>(`${BASE_URL}/smrt_model_analyzer`, { module: 'market', action: 'ml_info', vehicle_type: vehicleType }).catch(() => ({ data: { enabled: false } }))
+        axios.post<string[]>(`${BASE_URL}/oem-one`, { module: 'market', action: 'oems', vehicle_type: vehicleType }),
+        axios.post<string[]>(`${BASE_URL}/tata-model`, { module: 'market', action: 'models', vehicle_type: vehicleType }),
+        axios.post<MlInfo>(`${BASE_URL}/ml-info-fetch`, { module: 'market', action: 'ml_info', vehicle_type: vehicleType }).catch(() => ({ data: { enabled: false } }))
       ]);
-      setOems(oemRes.data.filter(o => o !== 'TATA'));
+      setOems(oemRes.data);
       setTataModels(tataRes.data);
       setMlInfo(mlRes.data);
     } catch (err: any) {
@@ -128,14 +128,27 @@ const MarketPositioning = ({ vehicleType = "ICE" }: { vehicleType?: string }) =>
     }
   };
 
-  const getModels = async (oem: string) => {
+  // --- Rival 1 helpers ---
+  const getR1Models = async (oem: string) => {
     if (!oem) return [];
-    const res = await axios.post<string[]>(`${BASE_URL}/second-dropdown`, { type: 'oem', type_name: oem, vehicle_type: vehicleType });
+    const res = await axios.post<string[]>(`${BASE_URL}/oem-one-model`, { module: 'market', action: 'models', oem, vehicle_type: vehicleType });
     return res.data;
   };
-  const getVariants = async (oem: string, model: string) => {
+  const getR1Variants = async (oem: string, model: string) => {
     if (!oem || !model) return [];
-    const res = await axios.post<string[]>(`${BASE_URL}/smrt_model_analyzer`, { module: 'market', action: 'variants', oem, model, vehicle_type: vehicleType });
+    const res = await axios.post<string[]>(`${BASE_URL}/oem-one-variant`, { module: 'market', action: 'variants', oem, model, vehicle_type: vehicleType });
+    return res.data;
+  };
+
+  // --- Rival 2 helpers ---
+  const getR2Models = async (oem: string) => {
+    if (!oem) return [];
+    const res = await axios.post<string[]>(`${BASE_URL}/oem-two-model`, { module: 'market', action: 'models', oem, vehicle_type: vehicleType });
+    return res.data;
+  };
+  const getR2Variants = async (oem: string, model: string) => {
+    if (!oem || !model) return [];
+    const res = await axios.post<string[]>(`${BASE_URL}/oem-two-variant`, { module: 'market', action: 'variants', oem, model, vehicle_type: vehicleType });
     return res.data;
   };
 
@@ -146,8 +159,8 @@ const MarketPositioning = ({ vehicleType = "ICE" }: { vehicleType?: string }) =>
     setTataVariants([]);
     if (!model) return;
 
-    const variants = await getVariants('TATA', model);
-    setTataVariants(variants);
+    const res = await axios.post<string[]>(`${BASE_URL}/tata-variant`, { module: 'market', action: 'variants', model, vehicle_type: vehicleType });
+    setTataVariants(res.data);
   };
 
   const handleCompare = async () => {
@@ -167,18 +180,9 @@ const MarketPositioning = ({ vehicleType = "ICE" }: { vehicleType?: string }) =>
         body.rival2_variant = r2Variant;
       }
 
-      const pArr: Promise<any>[] = [
-        axios.post<CompareResult>(`${BASE_URL}/market/compare`, { ...body, vehicle_type: vehicleType }),
-        axios.post<PriceRangeData>(`${BASE_URL}/smrt_model_analyzer`, { module: 'market', action: 'prices', oem: 'TATA', model: tataModel, vehicle_type: vehicleType }),
-        axios.post<PriceRangeData>(`${BASE_URL}/smrt_model_analyzer`, { module: 'market', action: 'prices', oem: r1Oem, model: r1Model, vehicle_type: vehicleType })
-      ];
-      if (r2Oem && r2Model) {
-        pArr.push(axios.post<PriceRangeData>(`${BASE_URL}/smrt_model_analyzer`, { module: 'market', action: 'prices', oem: r2Oem, model: r2Model, vehicle_type: vehicleType }));
-      }
-
-      const responses = await Promise.all(pArr);
-      setResult(responses[0].data);
-      setPriceData([responses[1].data, responses[2].data, responses[3]?.data]);
+      const res = await axios.post<CompareResult & { price_data?: PriceRangeData[] }>(`${BASE_URL}/smart-model-to-model-analyzer`, { ...body, vehicle_type: vehicleType });
+      setResult(res.data);
+      setPriceData(res.data.price_data || []);
     } catch (err: any) {
       setError(err.response?.data?.error || err.message || "Comparison failed");
     } finally {
@@ -473,7 +477,7 @@ const MarketPositioning = ({ vehicleType = "ICE" }: { vehicleType?: string }) =>
                 <label className="block text-[10px] font-bold text-[#6b7280] uppercase tracking-[0.5px] mb-1.5">OEM</label>
                 <select className="w-full p-2.5 text-[13px] border-2 border-[#e2e8f0] rounded-[12px] bg-[#f8fafc] cursor-pointer transition-all duration-300 hover:border-blue-500 focus:outline-none focus:border-blue-600 disabled:opacity-60 disabled:cursor-not-allowed disabled:bg-[#f1f5f9] disabled:hover:border-[#e2e8f0]" value={r1Oem} disabled={oems.length === 0 || loading} onChange={async (e) => {
                   setR1Oem(e.target.value); setR1Model(""); setR1Variant(""); setR1Variants([]);
-                  if (e.target.value) setR1Models(await getModels(e.target.value)); else setR1Models([]);
+                  if (e.target.value) setR1Models(await getR1Models(e.target.value)); else setR1Models([]);
                 }}>
                   <option value="">Select</option>
                   {oems.map(o => <option key={o} value={o}>{o}</option>)}
@@ -483,7 +487,7 @@ const MarketPositioning = ({ vehicleType = "ICE" }: { vehicleType?: string }) =>
                 <label className="block text-[10px] font-bold text-[#6b7280] uppercase tracking-[0.5px] mb-1.5">Model</label>
                 <select className="w-full p-2.5 text-[13px] border-2 border-[#e2e8f0] rounded-[12px] bg-[#f8fafc] cursor-pointer transition-all duration-300 hover:border-blue-500 focus:outline-none focus:border-blue-600 disabled:opacity-60 disabled:cursor-not-allowed disabled:bg-[#f1f5f9] disabled:hover:border-[#e2e8f0]" value={r1Model} disabled={!r1Oem || r1Models.length === 0 || loading} onChange={async (e) => {
                   setR1Model(e.target.value); setR1Variant("");
-                  if (e.target.value) setR1Variants(await getVariants(r1Oem, e.target.value)); else setR1Variants([]);
+                  if (e.target.value) setR1Variants(await getR1Variants(r1Oem, e.target.value)); else setR1Variants([]);
                 }}>
                   <option value="">Select</option>
                   {r1Models.map(m => <option key={m} value={m}>{m}</option>)}
@@ -507,7 +511,7 @@ const MarketPositioning = ({ vehicleType = "ICE" }: { vehicleType?: string }) =>
                 <label className="block text-[10px] font-bold text-[#6b7280] uppercase tracking-[0.5px] mb-1.5">OEM</label>
                 <select className="w-full p-2.5 text-[13px] border-2 border-[#e2e8f0] rounded-[12px] bg-[#f8fafc] cursor-pointer transition-all duration-300 hover:border-blue-500 focus:outline-none focus:border-blue-600 disabled:opacity-60 disabled:cursor-not-allowed disabled:bg-[#f1f5f9] disabled:hover:border-[#e2e8f0]" value={r2Oem} disabled={oems.length === 0 || loading} onChange={async (e) => {
                   setR2Oem(e.target.value); setR2Model(""); setR2Variant(""); setR2Variants([]);
-                  if (e.target.value) setR2Models(await getModels(e.target.value)); else setR2Models([]);
+                  if (e.target.value) setR2Models(await getR2Models(e.target.value)); else setR2Models([]);
                 }}>
                   <option value="">— none —</option>
                   {oems.map(o => <option key={o} value={o}>{o}</option>)}
@@ -517,7 +521,7 @@ const MarketPositioning = ({ vehicleType = "ICE" }: { vehicleType?: string }) =>
                 <label className="block text-[10px] font-bold text-[#6b7280] uppercase tracking-[0.5px] mb-1.5">Model</label>
                 <select className="w-full p-2.5 text-[13px] border-2 border-[#e2e8f0] rounded-[12px] bg-[#f8fafc] cursor-pointer transition-all duration-300 hover:border-blue-500 focus:outline-none focus:border-blue-600 disabled:opacity-60 disabled:cursor-not-allowed disabled:bg-[#f1f5f9] disabled:hover:border-[#e2e8f0]" value={r2Model} disabled={!r2Oem || (r2Oem && r2Models.length === 0) || loading} onChange={async (e) => {
                   setR2Model(e.target.value); setR2Variant("");
-                  if (e.target.value) setR2Variants(await getVariants(r2Oem, e.target.value)); else setR2Variants([]);
+                  if (e.target.value) setR2Variants(await getR2Variants(r2Oem, e.target.value)); else setR2Variants([]);
                 }}>
                   <option value="">Select</option>
                   {r2Models.map(m => <option key={m} value={m}>{m}</option>)}

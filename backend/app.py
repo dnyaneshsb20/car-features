@@ -1,6 +1,6 @@
 #APP.PY
 from typing import Optional
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from fastapi.responses import JSONResponse
@@ -147,8 +147,6 @@ def second_dropdown(data: SecondDropdownRequest):
 @app.post("/search_by_segment_price")
 @app.post("/search_by_feature")
 @app.post("/car_feature_comparison")
-@app.post("/smrt_model_analyzer")
-@app.post("/api/dispatch")
 def api_dispatch(data: DispatchRequest):
     vehicle_type = data.vehicle_type
     match data.module:
@@ -173,44 +171,98 @@ def api_dispatch(data: DispatchRequest):
                 case "features":
                     return tab3_get_features(data.segment, vehicle_type)
         
-        case "market":
-            api = get_comparator(vehicle_type)
-            match data.action:
-                case "variants":
-                    if not data.oem or not data.model:
-                        return JSONResponse(status_code=400, content={"error": "oem and model params required"})
-                    return api.list_variants(data.oem, data.model)
-                case "prices":
-                    if not data.oem or not data.model:
-                        return JSONResponse(status_code=400, content={"error": "oem and model params required"})
-                    prices = api.get_variant_prices(data.oem, data.model)
-                    pr = api.get_price_range(data.oem, data.model)
-                    return {"variant_prices": prices, "price_range": pr}
-                case "ml_info":
-                    if hasattr(api, "_ml_summary"):
-                        return api._ml_summary
-                    return {"enabled": False}
-        
         case _:
             return JSONResponse(status_code=400, content={"error": "Invalid module or action"})
 
     return JSONResponse(status_code=400, content={"error": "Action not handled"})
 
-@app.post("/market/compare")
-def market_compare(data: CompareRequest):
-    try:
+# ================= TAB 4: MARKET POSITIONING ENDPOINTS ================= #
+
+@app.post("/tata-model")
+@app.post("/tata-variant")
+@app.post("/oem-one")
+@app.post("/oem-one-model")
+@app.post("/oem-one-variant")
+@app.post("/oem-two")
+@app.post("/oem-two-model")
+@app.post("/oem-two-variant")
+def market_positioning_dropdowns(data: DispatchRequest, request: Request):
+    vehicle_type = data.vehicle_type
+    api = get_comparator(vehicle_type)
+    path = request.url.path
+
+    match path:
+        case "/tata-model":
+            return api.list_models("TATA")
+        case "/tata-variant":
+            return api.list_variants("TATA", data.model)
+        case "/oem-one" | "/oem-two":
+            return [o for o in api.list_oems() if o != "TATA"]
+        case "/oem-one-model" | "/oem-two-model":
+            return api.list_models(data.oem)
+        case "/oem-one-variant" | "/oem-two-variant":
+            return api.list_variants(data.oem, data.model)
+        case _:
+            return JSONResponse(status_code=400, content={"error": "Invalid market endpoint"})
+
+@app.post("/ml-info-fetch")
+def ml_info_fetch(data: DispatchRequest):
+    vehicle_type = data.vehicle_type
+    api = get_comparator(vehicle_type)
+    if hasattr(api, "_ml_summary"):
+        return api._ml_summary
+    return {"enabled": False}
+
+@app.post("/smart-model-to-model-analyzer")
+async def smart_analyzer(request: Request):
+    body = await request.json()
+
+    # If body contains 'module', it's a dispatch-style call (prices, variants)
+    if "module" in body:
+        data = DispatchRequest(**body)
         vehicle_type = data.vehicle_type
         api = get_comparator(vehicle_type)
+
+        match data.action:
+            case "prices":
+                if not data.oem or not data.model:
+                    return JSONResponse(status_code=400, content={"error": "oem and model params required"})
+                prices = api.get_variant_prices(data.oem, data.model)
+                pr = api.get_price_range(data.oem, data.model)
+                return {"variant_prices": prices, "price_range": pr}
+            case "variants":
+                if not data.oem or not data.model:
+                    return JSONResponse(status_code=400, content={"error": "oem and model params required"})
+                return api.list_variants(data.oem, data.model)
+            case _:
+                return JSONResponse(status_code=400, content={"error": "Invalid action"})
+
+    # Compare call — also includes price data for each car in a single response
+    compare_data = CompareRequest(**body)
+    try:
+        vehicle_type = compare_data.vehicle_type
+        api = get_comparator(vehicle_type)
         result = api.compare(
-            tata_model=data.tata_model,
-            tata_variant=data.tata_variant,
-            rival1_model=data.rival1_model,
-            rival1_variant=data.rival1_variant,
-            rival2_model=data.rival2_model,
-            rival2_variant=data.rival2_variant,
-            hide_common=data.hide_common
+            tata_model=compare_data.tata_model,
+            tata_variant=compare_data.tata_variant,
+            rival1_model=compare_data.rival1_model,
+            rival1_variant=compare_data.rival1_variant,
+            rival2_model=compare_data.rival2_model,
+            rival2_variant=compare_data.rival2_variant,
+            hide_common=compare_data.hide_common
         )
         result.pop("profiles", None)
+
+        # Fetch price data for each car in the scorecard
+        price_data = []
+        for sc in result.get("scorecard", []):
+            try:
+                pr = api.get_price_range(sc["oem"], sc["model"])
+                price_data.append({"price_range": pr})
+            except Exception:
+                price_data.append({})
+        result["price_data"] = price_data
+
         return result
     except ValueError as e:
         return JSONResponse(status_code=400, content={"error": str(e)})
