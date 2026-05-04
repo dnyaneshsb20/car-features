@@ -236,7 +236,11 @@ function FeaturePriceBucket({ vehicleType = "ICE" }: { vehicleType?: string }) {
           </div>
 
           <div className="flex flex-col gap-5">
-            {featuresData.data.map((car, i) => {
+            {[...featuresData.data].sort((a, b) => {
+              const aIsTata = a.company.some(c => c.toLowerCase().includes('tata')) ? 0 : 1;
+              const bIsTata = b.company.some(c => c.toLowerCase().includes('tata')) ? 0 : 1;
+              return aIsTata - bIsTata;
+            }).map((car, i) => {
               const isExpanded = expandedCar === i;
               const totalFeatures = getTotalFeatures(car);
 

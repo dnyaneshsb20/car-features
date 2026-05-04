@@ -420,8 +420,8 @@ function PricePoint({ vehicleType = "ICE" }: { vehicleType?: string }) {
                           </div>
                         </th>
                         {allFeatures.map((feature, idx) => (
-                          <th key={idx} className="p-[16px_12px] border-b-2 border-[#e2e8f0] font-bold text-[#1f2937] text-center whitespace-nowrap">
-                            <span className="text-[13px] font-semibold">{feature}</span>
+                          <th key={idx} className="p-[12px_8px] border-b-2 border-[#e2e8f0] font-bold text-[#1f2937] text-center whitespace-normal min-w-[100px] max-w-[150px] align-middle">
+                            <span className="text-[13px] font-semibold leading-tight">{feature}</span>
                           </th>
                         ))}
                       </tr>
@@ -431,10 +431,10 @@ function PricePoint({ vehicleType = "ICE" }: { vehicleType?: string }) {
                         .sort((a, b) => a.price - b.price)
                         .map((v, j) => (
                           <tr key={j} className="transition-all duration-200 cursor-pointer hover:bg-gradient-to-r hover:from-[#f0f9ff] hover:to-white group/row">
-                            <td className="sticky left-0 bg-white z-5 font-semibold text-left min-w-[200px] p-[16px_12px] border-b border-[#f1f5f9] group-hover/row:bg-[#f0f9ff]">
-                              <div className="flex flex-col gap-1.5 items-center">
-                                <div className="text-[15px] font-bold text-[#1f2937]">{v.variant}</div>
-                                <div className="flex items-center gap-1 text-[13px] color-blue-600 font-semibold text-blue-600">
+                            <td className="sticky left-0 bg-white z-5 font-semibold text-center p-[12px_16px] border-b border-[#f1f5f9] group-hover/row:bg-[#f0f9ff] whitespace-nowrap">
+                              <div className="flex flex-col gap-1 items-center">
+                                <div className="text-[15px] font-bold text-[#1f2937] whitespace-nowrap">{v.variant}</div>
+                                <div className="flex items-center gap-1 text-[13px] text-blue-600 font-semibold">
                                   <MdCurrencyRupee className="text-[12px]" />
                                   <span className="font-bold">{v.price} Lakh</span>
                                 </div>
@@ -444,16 +444,15 @@ function PricePoint({ vehicleType = "ICE" }: { vehicleType?: string }) {
                               const isAvailable = v.features.available.includes(feature);
                               return (
                                 <td key={idx} className="p-[16px_12px] border-b border-[#f1f5f9] text-center min-w-[100px]">
-                                  <div className={`inline-flex items-center gap-2 p-[4px_12px] rounded-[20px] text-[12px] font-semibold transition-all duration-200 ${isAvailable
+                                  <div className={`inline-flex items-center justify-center p-[6px] rounded-full text-[12px] font-semibold transition-all duration-200 ${isAvailable
                                       ? "bg-gradient-to-br from-[#f0fdf4] to-[#dcfce7] text-[#16a34a]"
                                       : "bg-gradient-to-br from-[#fef2f2] to-[#fee2e2] text-[#dc2626]"
                                     }`}>
                                     {isAvailable ? (
-                                      <FaCheckCircle className="text-[14px] text-[#22c55e]" />
+                                      <FaCheckCircle className="text-[18px] text-[#22c55e]" />
                                     ) : (
-                                      <FaTimesCircle className="text-[14px] text-[#ef4444]" />
+                                      <FaTimesCircle className="text-[18px] text-[#ef4444]" />
                                     )}
-                                    <span className="font-semibold md:inline hidden">{isAvailable ? 'Yes' : 'No'}</span>
                                   </div>
                                 </td>
                               );
