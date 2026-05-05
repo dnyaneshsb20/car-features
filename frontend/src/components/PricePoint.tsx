@@ -160,7 +160,6 @@ function PricePoint({ vehicleType = "ICE" }: { vehicleType?: string }) {
         setLoading(false);
 
         const map: Record<string, string[]> = {};
-        const vis: Record<string, string[]> = {};
         const temp: Record<string, string[]> = {};
 
         res.data.forEach((car) => {
