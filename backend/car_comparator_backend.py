@@ -38,6 +38,7 @@ from pathlib import Path
 from typing import Optional
 
 import openpyxl
+import pandas as pd
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -234,6 +235,8 @@ class CarDataLoader:
             if feature is None:
                 continue
             feature = str(feature).strip()
+            if feature.upper() == "PRICE":
+                continue
 
             # Initialise nested dicts
             (self.features
@@ -244,11 +247,27 @@ class CarDataLoader:
 
             for i, vname in enumerate(variant_names):
                 raw = row[3 + i] if (3 + i) < len(row) else None
-                b_val = False
+                if isinstance(raw, pd.Series):
+                    raw = raw.dropna().iloc[0] if not raw.dropna().empty else raw.iloc[0]
+                
                 if raw is not None:
-                    val = str(raw).strip().lower()
-                    b_val = (val == "yes" or val == "y" or val == "standard" or val == "s" or val == "true" or val == "available" or "✔" in val or "✓" in val or val == "1")
-                self.features[oem][cur_model][cur_category][feature][vname] = b_val
+                    val_str = str(raw).strip()
+                    val_lower = val_str.lower()
+                    
+                    # Standardize binary markers
+                    temp_val = val_lower.replace("✔", "yes").replace("✓", "yes").replace("✖", "no").replace("x", "no")
+                    
+                    if temp_val in ["no", "not available", "n", "0"]:
+                        stored_val = False
+                    elif temp_val in ["yes", "available", "y", "1", "standard", "s"]:
+                        stored_val = True
+                    else:
+                        # It's a special value (like "3 cylinders")
+                        stored_val = val_str
+                else:
+                    stored_val = False
+                
+                self.features[oem][cur_model][cur_category][feature][vname] = stored_val
 
             vlist = (self.variants
                      .setdefault(oem, {})
@@ -638,7 +657,7 @@ class ScoringEngine:
                 cat_scores[display] = 0
                 continue
 
-            # Boolean availability for this variant across the whole category
+            # Availability for this variant across the whole category (strings or True count as available)
             variant_avail = {f: vm.get(variant, False) for f, vm in feats.items()}
 
             total_w  = 0.0
@@ -650,7 +669,7 @@ class ScoringEngine:
                 if not cls._dedup_ok(feat, variant_avail):
                     w = 0.0
                 total_w += w
-                if is_avail:
+                if is_avail: # True or a non-empty string
                     earned_w      += w
                     feature_count += 1
 

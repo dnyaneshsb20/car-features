@@ -2,6 +2,7 @@
 import pandas as pd
 import re
 import os
+from collections import defaultdict
 file_path = "Car_Segments.xlsx"
 ice_features_file = "Variant_Features_ICE.xlsx"
 ev_features_file = "Variant_Features_EV.xlsx"
@@ -86,19 +87,25 @@ def extract_price(price):
     return None
 
 def normalize_availability(val):
+    if isinstance(val, pd.Series):
+        val = val.dropna().iloc[0] if not val.dropna().empty else val.iloc[0]
+
     if pd.isna(val):
         return None
 
-    val = str(val).strip().lower()
-    val = val.replace("✖", "x").replace("✔", "yes")
-
-    if val in ["no", "not available", "n", "0", "x"]:
+    val_str = str(val).strip()
+    val_lower = val_str.lower()
+    
+    # Standardize common markers
+    temp_val = val_lower.replace("✔", "yes").replace("✓", "yes").replace("✖", "no").replace("x", "no")
+    
+    if temp_val in ["no", "not available", "n", "0"]:
         return "not available"
-
-    if val in ["yes", "available", "y", "1"]:
+    if temp_val in ["yes", "available", "y", "1", "standard", "s"]:
         return "available"
-
-    return None
+    
+    # Return the value itself if it's not a standard binary marker
+    return val_str
 
 # ---------------- CORE LOGIC ---------------- #
 
@@ -190,18 +197,28 @@ def get_price(model, variant_col, vehicle_type="ICE"):
 
 
 def get_features(model, variant_col, vehicle_type="ICE"):
-    df_model, _= get_model_df(model, vehicle_type)
+    df_model, _ = get_model_df(model, vehicle_type)
 
     if df_model.empty or variant_col not in df_model.columns:
-        return {}
+        return {"available": [], "not_available": [], "values": {}, "categorized_features": {}}
 
     available, not_available = [], []
+    values = {}
+    categorized_features = defaultdict(list)
+
     if "Feature" not in df_model.columns:
-        return {"available": [], "not_available": []}
+        return {"available": [], "not_available": [], "values": {}, "categorized_features": {}}
 
-    for f, val in zip(df_model["Feature"], df_model[variant_col]):
+    # Handle categories if present
+    if "Feature Category" in df_model.columns:
+        df_model["Feature Category"] = df_model["Feature Category"].ffill()
+    
+    for _, row in df_model.iterrows():
+        f = row["Feature"]
+        val = row[variant_col]
+        cat = row.get("Feature Category", "Other")
 
-        if pd.isna(f):
+        if pd.isna(f) or str(f).strip().upper() == "PRICE":
             continue
 
         status = normalize_availability(val)
@@ -210,10 +227,18 @@ def get_features(model, variant_col, vehicle_type="ICE"):
             available.append(f)
         elif status == "not available":
             not_available.append(f)
+        elif status is not None:
+            available.append(f)
+            values[f] = status
+        
+        if pd.notna(f):
+            categorized_features[str(cat)].append(str(f))
 
     return {
         "available": available,
-        "not_available": not_available
+        "not_available": not_available,
+        "values": values,
+        "categorized_features": dict(categorized_features)
     }
 
 

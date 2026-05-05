@@ -51,13 +51,6 @@ interface CompareResult {
   recommendation: Recommendation;
 }
 
-interface MlInfo {
-  enabled: boolean;
-  scoring?: string;
-  lasso_r2?: number;
-  buyer_segments?: number;
-}
-
 interface PriceRangeData {
   price_range?: {
     min: number;
@@ -68,8 +61,6 @@ interface PriceRangeData {
 const MarketPositioning = ({ vehicleType = "ICE" }: { vehicleType?: string }) => {
   const [oems, setOems] = useState<string[]>([]);
   const [tataModels, setTataModels] = useState<string[]>([]);
-  const [mlInfo, setMlInfo] = useState<MlInfo | null>(null);
-  const [showMlPanel, setShowMlPanel] = useState<boolean>(false);
 
   const [tataModel, setTataModel] = useState<string>("");
   const [tataVariants, setTataVariants] = useState<string[]>([]);
@@ -115,14 +106,12 @@ const MarketPositioning = ({ vehicleType = "ICE" }: { vehicleType?: string }) =>
 
   const fetchInitialData = async () => {
     try {
-      const [oemRes, tataRes, mlRes] = await Promise.all([
+      const [oemRes, tataRes] = await Promise.all([
         axios.post<string[]>(`${BASE_URL}/oem-one`, { module: 'market', action: 'oems', vehicle_type: vehicleType }),
         axios.post<string[]>(`${BASE_URL}/tata-model`, { module: 'market', action: 'models', vehicle_type: vehicleType }),
-        axios.post<MlInfo>(`${BASE_URL}/ml-info-fetch`, { module: 'market', action: 'ml_info', vehicle_type: vehicleType }).catch(() => ({ data: { enabled: false } }))
       ]);
       setOems(oemRes.data);
       setTataModels(tataRes.data);
-      setMlInfo(mlRes.data);
     } catch (err: any) {
       setError("Failed to load initial data");
     }
@@ -320,7 +309,9 @@ const MarketPositioning = ({ vehicleType = "ICE" }: { vehicleType?: string }) =>
                       const isL = showWinner && row.winner_index !== null && !v && row.values.filter(Boolean).length > 0;
                       return (
                         <td key={i} className={`p-3 border-b border-[#f1f5f9] text-center ${isW ? 'bg-gradient-to-br from-[#f0fdf4] to-[#dcfce7]' : isL ? 'bg-gradient-to-br from-[#fef2f2] to-[#fee2e2]' : ''}`}>
-                          {v ? (
+                          {typeof v === 'string' ? (
+                            <span className="text-[12px] font-bold text-[#1f2937] px-1">{v}</span>
+                          ) : v ? (
                             <div className="inline-flex items-center justify-center w-7 h-7 rounded-full bg-gradient-to-br from-[#dcfce7] to-[#bbf7d0] text-[#16a34a] hover:scale-110 transition-all duration-200"><FaCheck size={12} /></div>
                           ) : (
                             <div className="inline-flex items-center justify-center w-7 h-7 rounded-full bg-gradient-to-br from-[#fef2f2] to-[#fee2e2] text-[#dc2626] hover:scale-110 transition-all duration-200"><FaMinus size={12} /></div>
@@ -411,38 +402,8 @@ const MarketPositioning = ({ vehicleType = "ICE" }: { vehicleType?: string }) =>
             <p className="text-[12px] text-[#6b7280] m-0 mt-1">Tata anchored · Cross-OEM · Union-pool scoring · ML-powered</p>
           </div>
         </div>
-        <button
-          onClick={() => setShowMlPanel(!showMlPanel)}
-          className="flex items-center gap-2.5 bg-gradient-to-br from-[#faf5ff] to-[#f3e8ff] border border-[#e9d5ff] p-[8px_18px] rounded-[40px] cursor-pointer transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[0_4px_12px_rgba(147,51,234,0.15)]"
-        >
-          <div className="w-2 h-2 bg-[#9333ea] rounded-full animate-pulse"></div>
-          <span className="text-[12px] font-semibold text-[#6b21a5]">{mlInfo?.enabled ? 'ML powered' : 'Rule-based'}</span>
-        </button>
       </div>
 
-      {showMlPanel && mlInfo && (
-        <div className="bg-gradient-to-br from-[#faf5ff] to-[#f3e8ff] border-l-4 border-[#9333ea] border-r border-b border-[#e9d5ff] rounded-b-[16px] p-[20px_24px] animate-slideDown">
-          <h4 className="text-[14px] font-bold text-[#6b21a5] m-0 mb-4 tracking-[0.5px]">ML Engine details</h4>
-          <div className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-4">
-            <div className="bg-[rgba(255,255,255,0.85)] backdrop-blur-[4px] p-[12px_16px] rounded-[12px] border border-[rgba(147,51,234,0.1)] hover:-translate-y-0.5 hover:bg-white hover:shadow-[0_4px_12px_rgba(147,51,234,0.1)] transition-all duration-300">
-              <div className="text-[10px] font-semibold text-[#7c3aed] uppercase tracking-[0.5px] mb-1.5">Scoring</div>
-              <div className="text-[14px] font-bold text-[#4c1d95]">{mlInfo.scoring || "Lasso + scarcity"}</div>
-            </div>
-            <div className="bg-[rgba(255,255,255,0.85)] backdrop-blur-[4px] p-[12px_16px] rounded-[12px] border border-[rgba(147,51,234,0.1)] hover:-translate-y-0.5 hover:bg-white hover:shadow-[0_4px_12px_rgba(147,51,234,0.1)] transition-all duration-300">
-              <div className="text-[10px] font-semibold text-[#7c3aed] uppercase tracking-[0.5px] mb-1.5">Hard-coded weights</div>
-              <div className="text-[14px] font-bold text-[#4c1d95]">0 <FaCheck className="inline text-green-500 ml-1" size={10} /></div>
-            </div>
-            <div className="bg-[rgba(255,255,255,0.85)] backdrop-blur-[4px] p-[12px_16px] rounded-[12px] border border-[rgba(147,51,234,0.1)] hover:-translate-y-0.5 hover:bg-white hover:shadow-[0_4px_12px_rgba(147,51,234,0.1)] transition-all duration-300">
-              <div className="text-[10px] font-semibold text-[#7c3aed] uppercase tracking-[0.5px] mb-1.5">Lasso R²</div>
-              <div className="text-[14px] font-bold text-[#4c1d95]">{mlInfo.lasso_r2}</div>
-            </div>
-            <div className="bg-[rgba(255,255,255,0.85)] backdrop-blur-[4px] p-[12px_16px] rounded-[12px] border border-[rgba(147,51,234,0.1)] hover:-translate-y-0.5 hover:bg-white hover:shadow-[0_4px_12px_rgba(147,51,234,0.1)] transition-all duration-300">
-              <div className="text-[10px] font-semibold text-[#7c3aed] uppercase tracking-[0.5px] mb-1.5">Buyer segments</div>
-              <div className="text-[14px] font-bold text-[#4c1d95]">{mlInfo.buyer_segments}</div>
-            </div>
-          </div>
-        </div>
-      )}
 
       <div className="bg-white rounded-b-[20px] p-6 shadow-[0_4px_15px_rgba(0,0,0,0.08)] hover:shadow-[0_8px_25px_rgba(0,0,0,0.12)] transition-all duration-300 animate-fadeInUp">
         <div className="grid md:grid-cols-[1fr_auto_1fr_1fr] grid-cols-1 gap-6 items-end mb-6">

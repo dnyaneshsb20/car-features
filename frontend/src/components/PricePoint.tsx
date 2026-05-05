@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import axios from "axios";
-import { FaSearch, FaCar, FaCheckCircle, FaTimesCircle, FaChartLine, FaFilter, FaChevronDown, FaChevronUp, FaSlidersH } from "react-icons/fa";
+import { FaSearch, FaCar, FaCheckCircle, FaTimesCircle, FaChartLine, FaChevronDown, FaChevronUp, FaSlidersH } from "react-icons/fa";
 import { MdCategory, MdCurrencyRupee, MdCompareArrows } from "react-icons/md";
 import { SiTata, SiRenault, SiNissan, SiToyota, SiKia, SiMahindra, SiSkoda, SiVolkswagen, SiJeep, SiHonda, SiHyundai, SiMg, SiSuzuki, SiCitroen } from "react-icons/si";
 import { BsGrid3X3GapFill } from "react-icons/bs";
@@ -36,6 +36,8 @@ function getOemIcon(oem: string): React.ComponentType<{ className?: string }> {
 interface FeatureList {
   available: string[];
   not_available: string[];
+  values?: Record<string, string>;
+  categorized_features: Record<string, string[]>;
 }
 
 interface Variant {
@@ -72,6 +74,8 @@ function PricePoint({ vehicleType = "ICE" }: { vehicleType?: string }) {
   const [featureMap, setFeatureMap] = useState<Record<string, string[]>>({});
   const [visibleFeatures, setVisibleFeatures] = useState<Record<string, string[]>>({});
   const [tempFeatures, setTempFeatures] = useState<Record<string, string[]>>({});
+  const [selectedCategory, setSelectedCategory] = useState<Record<string, string>>({});
+  const [filterSearch, setFilterSearch] = useState<string>("");
   const [segmentsLoading, setSegmentsLoading] = useState<boolean>(true);
   const [rangesLoading, setRangesLoading] = useState<boolean>(false);
 
@@ -172,12 +176,11 @@ function PricePoint({ vehicleType = "ICE" }: { vehicleType?: string }) {
           ];
 
           map[key] = allFeatures;
-          vis[key] = allFeatures;
-          temp[key] = allFeatures;
+          temp[key] = []; // Start with empty selection so user can pick what they want
         });
 
         setFeatureMap(map);
-        setVisibleFeatures(vis);
+        setVisibleFeatures({}); 
         setTempFeatures(temp);
       })
       .catch(err => {
@@ -283,7 +286,7 @@ function PricePoint({ vehicleType = "ICE" }: { vehicleType?: string }) {
           return aIsTata - bIsTata;
         }).map((car, carIndex) => {
           const key = car.car + "_" + car.oem;
-          const allFeatures = visibleFeatures[key] || featureMap[key] || [];
+          const allFeatures = (key in visibleFeatures) ? visibleFeatures[key] : (featureMap[key] || []);
           const isFilterExpanded = expandedFilters[key] || false;
 
           return (
@@ -327,81 +330,161 @@ function PricePoint({ vehicleType = "ICE" }: { vehicleType?: string }) {
                   </button>
 
                   {isFilterExpanded && (
-                    <div className="absolute right-0 top-full mt-2 w-[320px] bg-white rounded-[16px] shadow-[0_20px_40px_rgba(0,0,0,0.15)] z-[9999] overflow-hidden animate-slideDown">
-                      <div className="flex items-center gap-2 p-[16px_20px] bg-gradient-to-br from-blue-600 to-blue-700 text-white">
-                        <FaFilter className="text-[18px]" />
-                        <h4 className="m-0 text-[16px] font-semibold">Select Features to Display</h4>
-                      </div>
-                      <div className="max-h-[400px] overflow-y-auto">
-                        <div className="flex gap-3 p-4 border-b border-[#e2e8f0] bg-[#f8fafc]">
-                          <button
-                            className="flex-1 p-2 border-none rounded-[8px] text-[13px] font-semibold cursor-pointer transition-all duration-200 bg-blue-600 text-white hover:bg-blue-700 hover:-translate-y-[1px]"
-                            onClick={() => {
-                              setTempFeatures({
-                                ...tempFeatures,
-                                [key]: featureMap[key]
-                              });
-                            }}
-                          >
-                            Select All
-                          </button>
-                          <button
-                            className="flex-1 p-2 border-none rounded-[8px] text-[13px] font-semibold cursor-pointer transition-all duration-200 bg-[#f1f5f9] text-[#475569] hover:bg-[#e2e8f0]"
-                            onClick={() => {
-                              setTempFeatures({
-                                ...tempFeatures,
-                                [key]: []
-                              });
-                            }}
-                          >
-                            Clear All
-                          </button>
+                    <div className="absolute right-0 top-full mt-2 w-[340px] bg-white rounded-[16px] shadow-[0_20px_40px_rgba(0,0,0,0.15)] z-[9999] overflow-hidden animate-slideDown">
+                      {/* Step 1: Category Selection */}
+                      <div className="p-[16px_20px] bg-gradient-to-br from-blue-600 to-blue-700 text-white">
+                        <div className="flex items-center gap-2 mb-3">
+                          <MdCategory className="text-[18px] opacity-80" />
+                          <h4 className="m-0 text-[15px] font-semibold">Select Category</h4>
                         </div>
-                        <div className="p-4 flex flex-col gap-3">
-                          {(featureMap[key] || []).map((feature, idx) => (
-                            <label key={idx} className="flex items-center gap-3 p-[8px_12px] rounded-[8px] cursor-pointer transition-all duration-200 hover:bg-[#f1f5f9] hover:translate-x-[4px]">
-                              <input
-                                type="checkbox"
-                                className="w-[18px] h-[18px] cursor-pointer accent-blue-600"
-                                checked={(tempFeatures[key] || []).includes(feature)}
-                                onChange={(e) => {
-                                  const current = tempFeatures[key] || [];
-                                  const updated = e.target.checked
-                                    ? [...current, feature]
-                                    : current.filter(f => f !== feature);
-                                  setTempFeatures({
-                                    ...tempFeatures,
-                                    [key]: updated
-                                  });
-                                }}
-                              />
-                              <span className="text-[14px] text-[#1f2937] flex-1">{feature}</span>
-                            </label>
-                          ))}
-                        </div>
-                      </div>
-                      <div className="p-4 border-t border-[#e2e8f0] bg-white">
-                        {(!tempFeatures[key] || tempFeatures[key].length === 0) && (
-                          <div className="flex items-center gap-2 p-[10px_14px] mb-3 bg-gradient-to-br from-[#fef2f2] to-[#fee2e2] border border-[#fecaca] rounded-[10px] text-[13px] font-medium text-[#dc2626] animate-shakeWarning">
-                            <FaTimesCircle className="text-[14px] text-[#ef4444] flex-shrink-0" />
-                            <span>Select at least one feature to proceed</span>
-                          </div>
-                        )}
-                        <button
-                          className={`w-full p-3 border-none rounded-[10px] text-[14px] font-semibold cursor-pointer transition-all duration-300 text-white bg-gradient-to-br from-blue-600 to-blue-700 hover:-translate-y-[2px] hover:shadow-[0_4px_12px_rgba(37,99,235,0.3)] ${(!tempFeatures[key] || tempFeatures[key].length === 0) ? "from-[#94a3b8] to-[#9ca3af] cursor-not-allowed opacity-70 hover:translate-y-0 hover:shadow-none" : ""
-                            }`}
-                          disabled={!tempFeatures[key] || tempFeatures[key].length === 0}
-                          onClick={() => {
-                            setVisibleFeatures((prev) => ({
-                              ...prev,
-                              [key]: tempFeatures[key]
-                            }));
-                            toggleFilterExpand(key);
+                        <select 
+                          className="w-full p-2.5 rounded-[10px] bg-white/10 border border-white/20 text-white text-[14px] outline-none cursor-pointer hover:bg-white/20 transition-all focus:bg-blue-800"
+                          value={selectedCategory[key] || ""}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            setSelectedCategory(prev => ({ ...prev, [key]: val }));
+                            setFilterSearch("");
                           }}
                         >
-                          Apply Changes
+                          <option value="" className="text-gray-900">Choose a Category...</option>
+                          {Object.keys(car.variants[0].features.categorized_features || {}).sort().map(cat => (
+                            <option key={cat} value={cat} className="text-gray-900">{cat}</option>
+                          ))}
+                        </select>
+                      </div>
+
+                      {/* Quick Global Actions */}
+                      <div className="p-[10px_20px] border-b border-[#e2e8f0] bg-white flex gap-2">
+                        <button
+                          className="flex-1 p-2 border-none rounded-[8px] text-[12px] font-bold cursor-pointer transition-all bg-blue-600 text-white hover:bg-blue-700"
+                          onClick={() => {
+                            setTempFeatures(prev => ({ ...prev, [key]: [...(featureMap[key] || [])] }));
+                          }}
+                        >
+                          Select All Features
+                        </button>
+                        <button
+                          className="flex-1 p-2 border border-[#e2e8f0] rounded-[8px] text-[12px] font-bold cursor-pointer transition-all bg-white text-gray-600 hover:bg-gray-50"
+                          onClick={() => {
+                            setTempFeatures(prev => ({ ...prev, [key]: [] }));
+                          }}
+                        >
+                          Clear All Features
                         </button>
                       </div>
+
+                      {/* Step 2: Feature Selection (visible only if category selected) */}
+                      {selectedCategory[key] ? (
+                        <>
+                          <div className="p-[12px_20px] border-b border-[#e2e8f0] bg-[#f8fafc] flex items-center gap-3">
+                            <FaSearch className="text-[14px] text-gray-400" />
+                            <input 
+                              type="text"
+                              placeholder={`Search in ${selectedCategory[key]}...`}
+                              className="bg-transparent border-none outline-none text-[13px] flex-1 text-gray-700 placeholder:text-gray-400"
+                              value={filterSearch}
+                              onChange={(e) => setFilterSearch(e.target.value)}
+                            />
+                          </div>
+
+                          <div className="max-h-[300px] overflow-y-auto">
+                            <div className="flex gap-2 p-3 border-b border-[#e2e8f0] bg-white sticky top-0 z-10">
+                              <button
+                                className="flex-1 p-1.5 border-none rounded-[6px] text-[12px] font-semibold cursor-pointer transition-all bg-blue-50 text-blue-600 hover:bg-blue-100"
+                                onClick={() => {
+                                  const categoryFeatures = car.variants[0].features.categorized_features[selectedCategory[key]];
+                                  setTempFeatures(prev => {
+                                    const current = prev[key] || [];
+                                    const otherFeatures = current.filter(f => !categoryFeatures.includes(f));
+                                    return {
+                                      ...prev,
+                                      [key]: [...otherFeatures, ...categoryFeatures]
+                                    };
+                                  });
+                                }}
+                              >
+                                Select Category All
+                              </button>
+                              <button
+                                className="flex-1 p-1.5 border-none rounded-[6px] text-[12px] font-semibold cursor-pointer transition-all bg-gray-50 text-gray-600 hover:bg-gray-100"
+                                onClick={() => {
+                                  const categoryFeatures = car.variants[0].features.categorized_features[selectedCategory[key]];
+                                  setTempFeatures(prev => {
+                                    const current = prev[key] || [];
+                                    const remaining = current.filter(f => !categoryFeatures.includes(f));
+                                    return {
+                                      ...prev,
+                                      [key]: remaining
+                                    };
+                                  });
+                                }}
+                              >
+                                Clear Category
+                              </button>
+                            </div>
+
+                            <div className="p-3 flex flex-col gap-2">
+                              {(car.variants[0].features.categorized_features[selectedCategory[key]] || [])
+                                .sort((a, b) => a.localeCompare(b))
+                                .filter(f => f.toLowerCase().includes(filterSearch.toLowerCase()))
+                                .map((feature, idx) => (
+                                  <label key={idx} className="flex items-center gap-3 p-[6px_10px] rounded-[8px] cursor-pointer transition-all hover:bg-blue-50/50">
+                                    <input
+                                      type="checkbox"
+                                      className="w-[16px] h-[16px] cursor-pointer accent-blue-600"
+                                      checked={(tempFeatures[key] || []).includes(feature)}
+                                      onChange={(e) => {
+                                        const isChecked = e.target.checked;
+                                        setTempFeatures(prev => {
+                                          const current = prev[key] || [];
+                                          const updated = isChecked
+                                            ? [...current, feature]
+                                            : current.filter(f => f !== feature);
+                                          return { ...prev, [key]: updated };
+                                        });
+                                      }}
+                                    />
+                                    <span className="text-[13px] text-[#374151] flex-1">{feature}</span>
+                                  </label>
+                                ))}
+                            </div>
+                          </div>
+
+                          <div className="p-4 border-t border-[#e2e8f0] bg-white flex flex-col gap-2">
+                            <button
+                              className="w-full p-3 border-none rounded-[10px] text-[14px] font-semibold cursor-pointer transition-all text-white bg-gradient-to-br from-blue-600 to-blue-700 hover:shadow-[0_4px_12px_rgba(37,99,235,0.3)]"
+                              onClick={() => {
+                                setVisibleFeatures((prev) => ({
+                                  ...prev,
+                                  [key]: [...(tempFeatures[key] || [])]
+                                }));
+                                toggleFilterExpand(key);
+                              }}
+                            >
+                              Apply Changes
+                            </button>
+                            <button
+                              className="w-full p-2 border-none rounded-[10px] text-[12px] font-semibold cursor-pointer text-gray-500 hover:bg-gray-100 transition-all"
+                              onClick={() => {
+                                setVisibleFeatures((prev) => {
+                                  const updated = { ...prev };
+                                  delete updated[key];
+                                  return updated;
+                                });
+                                setTempFeatures(prev => ({ ...prev, [key]: [...(featureMap[key] || [])] }));
+                                toggleFilterExpand(key);
+                              }}
+                            >
+                              Reset to All Features
+                            </button>
+                          </div>
+                        </>
+                      ) : (
+                        <div className="p-10 text-center text-gray-400 flex flex-col items-center gap-3">
+                          <MdCategory className="text-[30px] opacity-20" />
+                          <p className="text-[13px] m-0">Please select a category above to see features</p>
+                        </div>
+                      )}
                     </div>
                   )}
                 </div>
@@ -448,7 +531,9 @@ function PricePoint({ vehicleType = "ICE" }: { vehicleType?: string }) {
                                       ? "bg-gradient-to-br from-[#f0fdf4] to-[#dcfce7] text-[#16a34a]"
                                       : "bg-gradient-to-br from-[#fef2f2] to-[#fee2e2] text-[#dc2626]"
                                     }`}>
-                                    {isAvailable ? (
+                                    {v.features.values?.[feature] ? (
+                                      <span className="text-[13px] font-bold text-[#1f2937] px-2">{v.features.values[feature]}</span>
+                                    ) : isAvailable ? (
                                       <FaCheckCircle className="text-[18px] text-[#22c55e]" />
                                     ) : (
                                       <FaTimesCircle className="text-[18px] text-[#ef4444]" />

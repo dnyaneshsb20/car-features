@@ -47,13 +47,9 @@ def get_comparator(vehicle_type="ICE"):
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[
-        "http://localhost:3000",
-        "http://localhost:3001",
-        "http://127.0.0.1:3000",
-        "http://127.0.0.1:3001",
         "http://localhost:5173",
-        "https://features-comparison-ui.vercel.app",
-        "https://car-features.vercel.app"
+        "https://car-features.vercel.app",
+        "https://tml-az-dev-pvops-psai-fe-app.azurewebsites.net"
     ],
     allow_credentials=True,
     allow_methods=["*"],
@@ -205,13 +201,6 @@ def market_positioning_dropdowns(data: DispatchRequest, request: Request):
         case _:
             return JSONResponse(status_code=400, content={"error": "Invalid market endpoint"})
 
-@app.post("/ml-info-fetch")
-def ml_info_fetch(data: DispatchRequest):
-    vehicle_type = data.vehicle_type
-    api = get_comparator(vehicle_type)
-    if hasattr(api, "_ml_summary"):
-        return api._ml_summary
-    return {"enabled": False}
 
 @app.post("/smart-model-to-model-analyzer")
 async def smart_analyzer(request: Request):

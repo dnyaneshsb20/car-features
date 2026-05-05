@@ -103,14 +103,27 @@ def get_features(segment: str = Query(...), vehicle_type: str = "ICE"):
 
                     feature_name = row["Feature"]
 
-                    if feature_name == "PRICE":
+                    if pd.isna(feature_name) or str(feature_name).strip().upper() == "PRICE":
                         continue
 
                     for variant in variant_columns:
 
-                        value = str(row[variant]).strip().lower()
+                        val_raw = row[variant]
+                        if isinstance(val_raw, pd.Series):
+                            val_raw = val_raw.dropna().iloc[0] if not val_raw.dropna().empty else val_raw.iloc[0]
+                        
+                        value = str(val_raw).strip().lower()
+                        temp_val = value.replace("✔", "yes").replace("✓", "yes").replace("✖", "no").replace("x", "no")
+                        
+                        is_available = False
+                        if temp_val in ["no", "not available", "n", "0"]:
+                            is_available = False
+                        elif temp_val in ["yes", "available", "y", "1", "true", "standard", "s"]:
+                            is_available = True
+                        elif pd.notna(val_raw) and str(val_raw).strip() != "":
+                            is_available = True
 
-                        if value in ["✔", "✓", "yes", "available", "y", "1", "true"]:
+                        if is_available:
 
                             price = "N/A"
                             if not price_row.empty and variant in price_row.columns:
@@ -119,9 +132,13 @@ def get_features(segment: str = Query(...), vehicle_type: str = "ICE"):
 
                             num_price = extract_price_num(price)
 
+                            display_name = feature_name
+                            if temp_val not in ["yes", "available", "y", "1", "true", "standard", "s"]:
+                                display_name = f"{feature_name}: {str(val_raw).strip()}"
+
                             for bucket, (low, high) in price_ranges.items():
                                 if low <= num_price < high:
-                                    bucket_features[bucket].add(feature_name)
+                                    bucket_features[bucket].add(display_name)
 
         # PROGRESSIVE FEATURES
         previous_features = set()
