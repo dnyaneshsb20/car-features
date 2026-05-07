@@ -67,6 +67,7 @@ def get_features(segment: str = Query(...), vehicle_type: str = "ICE"):
 
         company_names = set()
         bucket_features = {k: set() for k in price_ranges.keys()}
+        categorized_features = {}
 
         # LOOP THROUGH SHEETS
         for sheet_name, raw_df in sheets.items():
@@ -92,6 +93,9 @@ def get_features(segment: str = Query(...), vehicle_type: str = "ICE"):
                 if df.empty:
                     continue
 
+                if "Feature Category" in df.columns:
+                    df["Feature Category"] = df["Feature Category"].ffill()
+
                 company_names.add(sheet_name)
 
                 feature_index = df.columns.get_loc("Feature")
@@ -102,6 +106,9 @@ def get_features(segment: str = Query(...), vehicle_type: str = "ICE"):
                 for _, row in df.iterrows():
 
                     feature_name = row["Feature"]
+                    category_name = row.get("Feature Category", "Other") if "Feature Category" in df.columns else "Other"
+                    if pd.isna(category_name) or str(category_name).strip() == "":
+                        category_name = "Other"
 
                     if pd.isna(feature_name) or str(feature_name).strip().upper() == "PRICE":
                         continue
@@ -139,6 +146,11 @@ def get_features(segment: str = Query(...), vehicle_type: str = "ICE"):
                             for bucket, (low, high) in price_ranges.items():
                                 if low <= num_price < high:
                                     bucket_features[bucket].add(display_name)
+                                    
+                                    cat_str = str(category_name).strip()
+                                    if cat_str not in categorized_features:
+                                        categorized_features[cat_str] = set()
+                                    categorized_features[cat_str].add(display_name)
 
         # PROGRESSIVE FEATURES
         previous_features = set()
@@ -149,11 +161,14 @@ def get_features(segment: str = Query(...), vehicle_type: str = "ICE"):
             new_features = list(current - previous_features)
             features_by_price[bucket] = new_features
             previous_features.update(current)
+            
+        final_categorized = {k: list(v) for k, v in categorized_features.items()}
 
         final_result.append({
             "company": list(company_names),
             "car_model": target_car,
-            "features_by_price": features_by_price
+            "features_by_price": features_by_price,
+            "categorized_features": final_categorized
         })
 
     return {"segment": segment, "data": final_result}

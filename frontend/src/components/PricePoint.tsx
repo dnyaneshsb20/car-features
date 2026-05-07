@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import axios from "axios";
-import { FaSearch, FaCar, FaCheckCircle, FaTimesCircle, FaChartLine, FaChevronDown, FaChevronUp, FaSlidersH } from "react-icons/fa";
+import { FaSearch, FaCar, FaCheckCircle, FaTimesCircle, FaChartLine, FaChevronDown, FaChevronUp } from "react-icons/fa";
 import { MdCategory, MdCurrencyRupee, MdCompareArrows } from "react-icons/md";
 import { SiTata, SiRenault, SiNissan, SiToyota, SiKia, SiMahindra, SiSkoda, SiVolkswagen, SiJeep, SiHonda, SiHyundai, SiMg, SiSuzuki, SiCitroen } from "react-icons/si";
 import { BsGrid3X3GapFill } from "react-icons/bs";
@@ -23,6 +23,21 @@ const OEM_ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
   suzuki: SiSuzuki,
   maruti: SiSuzuki,
   citroen: SiCitroen,
+};
+
+const DIM_COLORS: Record<string, string> = {
+  'Safety': '#2171c7',
+  'ADAS Feature': '#e85d04',
+  'Comfort & Convenience': '#1a8c5e',
+  'Advance Internet Feature': '#6e44d4',
+  'Entertainment & Communication': '#c0700a',
+  'Exterior': '#2e7d6e',
+  'Interior': '#6b4a10',
+  'Charging': '#0891b2',
+  'Dimensions & Capacity': '#5a67d8',
+  'Engine & Transmission': '#9c4221',
+  'Fuel & Performance': '#2b6cb0',
+  'Suspension, Steering & Brakes': '#702459'
 };
 
 function getOemIcon(oem: string): React.ComponentType<{ className?: string }> {
@@ -72,14 +87,15 @@ function PricePoint({ vehicleType = "ICE" }: { vehicleType?: string }) {
   const [loading, setLoading] = useState<boolean>(false);
   const [dynamicRanges, setDynamicRanges] = useState<PriceRange[]>([]);
   const [featureMap, setFeatureMap] = useState<Record<string, string[]>>({});
+  const [featureToCategory, setFeatureToCategory] = useState<Record<string, Record<string, string>>>({});
   const [visibleFeatures, setVisibleFeatures] = useState<Record<string, string[]>>({});
   const [tempFeatures, setTempFeatures] = useState<Record<string, string[]>>({});
-  const [selectedCategory, setSelectedCategory] = useState<Record<string, string>>({});
+  const [selectedCategories, setSelectedCategories] = useState<Record<string, string[]>>({});
   const [filterSearch, setFilterSearch] = useState<string>("");
+  const [catSearch, setCatSearch] = useState<string>("");
   const [segmentsLoading, setSegmentsLoading] = useState<boolean>(true);
   const [rangesLoading, setRangesLoading] = useState<boolean>(false);
-
-  const [expandedFilters, setExpandedFilters] = useState<Record<string, boolean>>({});
+  const [openDropdown, setOpenDropdown] = useState<Record<string, 'category' | 'features' | null>>({});
 
   useEffect(() => {
     setSegmentsLoading(true);
@@ -133,7 +149,8 @@ function PricePoint({ vehicleType = "ICE" }: { vehicleType?: string }) {
     setFeatureMap({});
     setVisibleFeatures({});
     setTempFeatures({});
-    setExpandedFilters({});
+    setOpenDropdown({});
+    setSelectedCategories({});
     setLoading(true);
 
     const range = dynamicRanges[Number(selectedRange)];
@@ -161,11 +178,33 @@ function PricePoint({ vehicleType = "ICE" }: { vehicleType?: string }) {
 
         const map: Record<string, string[]> = {};
         const temp: Record<string, string[]> = {};
+        const cats: Record<string, string[]> = {};
 
         res.data.forEach((car) => {
           const key = car.car + "_" + car.oem;
 
-          const allFeatures = [
+          // Categorize and sort features alphabetically
+          const categorized = car.variants[0].features.categorized_features || {};
+          const sortedAllFeatures: string[] = [];
+          const seen = new Set<string>();
+
+          // 1. Sort all categories alphabetically and add their features alphabetically
+          Object.keys(categorized)
+            .sort((a, b) => a.localeCompare(b))
+            .forEach(cat => {
+              if (cat.toLowerCase() === "price") return;
+
+              const catFeatures = [...categorized[cat]].sort((a, b) => a.localeCompare(b));
+              catFeatures.forEach(f => {
+                if (!seen.has(f)) {
+                  sortedAllFeatures.push(f);
+                  seen.add(f);
+                }
+              });
+            });
+
+          // 2. Add any leftover features that weren't categorized, also alphabetically
+          const allFeaturesRaw = [
             ...new Set(
               car.variants.flatMap(v => [
                 ...v.features.available,
@@ -174,13 +213,29 @@ function PricePoint({ vehicleType = "ICE" }: { vehicleType?: string }) {
             )
           ];
 
-          map[key] = allFeatures;
-          temp[key] = []; // Start with empty selection so user can pick what they want
+          allFeaturesRaw.sort((a, b) => a.localeCompare(b)).forEach(f => {
+            if (!seen.has(f)) {
+              sortedAllFeatures.push(f);
+              seen.add(f);
+            }
+          });
+
+          const featToCat: Record<string, string> = {};
+          Object.entries(categorized).forEach(([cat, feats]) => {
+            feats.forEach(f => { featToCat[f] = cat; });
+          });
+
+          map[key] = sortedAllFeatures;
+          temp[key] = [...sortedAllFeatures];
+          cats[key] = Object.keys(categorized);
+          setFeatureToCategory(prev => ({ ...prev, [key]: featToCat }));
         });
 
         setFeatureMap(map);
-        setVisibleFeatures({}); 
+        setVisibleFeatures({});
         setTempFeatures(temp);
+        setSelectedCategories(cats);
+        setLoading(false);
       })
       .catch(err => {
         console.error(err);
@@ -188,10 +243,10 @@ function PricePoint({ vehicleType = "ICE" }: { vehicleType?: string }) {
       });
   };
 
-  const toggleFilterExpand = (key: string) => {
-    setExpandedFilters(prev => ({
+  const toggleDropdown = (key: string, type: 'category' | 'features') => {
+    setOpenDropdown(prev => ({
       ...prev,
-      [key]: !prev[key]
+      [key]: prev[key] === type ? null : type
     }));
   };
 
@@ -285,13 +340,67 @@ function PricePoint({ vehicleType = "ICE" }: { vehicleType?: string }) {
           return aIsTata - bIsTata;
         }).map((car, carIndex) => {
           const key = car.car + "_" + car.oem;
-          const allFeatures = (key in visibleFeatures) ? visibleFeatures[key] : (featureMap[key] || []);
-          const isFilterExpanded = expandedFilters[key] || false;
+          const allFeaturesRaw = (key in visibleFeatures) ? visibleFeatures[key] : (featureMap[key] || []);
+          const totalFeaturesForSelected = new Set(
+            (selectedCategories[key] || [])
+              .filter(cat => cat.toLowerCase() !== "price")
+              .flatMap(cat => car.variants[0].features.categorized_features[cat] || [])
+          ).size;
+
+          const getFeatureCategory = (feature: string) => {
+            const selectedCats = selectedCategories[key] || [];
+            if (selectedCats.length > 0) {
+              for (const cat of selectedCats) {
+                if ((car.variants[0].features.categorized_features[cat] || []).includes(feature)) {
+                  return cat;
+                }
+              }
+            }
+            return featureToCategory[key]?.[feature] || "Other";
+          };
+
+          // CRITICAL: Always sort features by category first, then alphabetically
+          // This prevents categories from repeating if features are selected out of order
+          const allFeatures = [...allFeaturesRaw].sort((a, b) => {
+            const catA = getFeatureCategory(a);
+            const catB = getFeatureCategory(b);
+            if (catA !== catB) return catA.localeCompare(catB);
+            return a.localeCompare(b);
+          });
+
+          const currentOpen = openDropdown[key] || null;
+
+          // Group features by category for the header
+          const categoryGroups: { name: string; count: number }[] = [];
+          let currentCat = "";
+          let currentCount = 0;
+
+          allFeatures.forEach((feature) => {
+            const cat = getFeatureCategory(feature);
+            if (cat !== currentCat) {
+              if (currentCat !== "") {
+                categoryGroups.push({ name: currentCat, count: currentCount });
+              }
+              currentCat = cat;
+              currentCount = 1;
+            } else {
+              currentCount++;
+            }
+          });
+          if (currentCat !== "") {
+            categoryGroups.push({ name: currentCat, count: currentCount });
+          }
+
+          const getCatColor = (cat: string, opacity = 0.08) => {
+            const hex = DIM_COLORS[cat] || '#1f2937';
+            const r = parseInt(hex.slice(1, 3), 16);
+            const g = parseInt(hex.slice(3, 5), 16);
+            const b = parseInt(hex.slice(5, 7), 16);
+            return `rgba(${r}, ${g}, ${b}, ${opacity})`;
+          };
 
           return (
             <div key={key} className="mb-[40px] animate-fadeInUp" style={{ animationDelay: `${carIndex * 0.1}s` }}>
-
-              {/* Header Bar */}
               <div className="flex justify-between items-center bg-gradient-to-br from-white to-[#f8fafc] p-[20px_24px] rounded-t-[16px] border-b-3 border-blue-600 shadow-[0_2px_8px_rgba(0,0,0,0.04)] transition-all duration-300">
                 <div className="flex items-center gap-4">
                   <div className="w-12 h-12 bg-gradient-to-br from-blue-600 to-blue-700 rounded-[12px] flex items-center justify-center animate-pulse">
@@ -316,196 +425,270 @@ function PricePoint({ vehicleType = "ICE" }: { vehicleType?: string }) {
                 </div>
 
                 <div className="relative">
-                  <button
-                    className={`flex items-center gap-[10px] p-[10px_20px] border rounded-[12px] text-[14px] font-semibold cursor-pointer transition-all duration-300 hover:from-[#e0e7ff] hover:to-[#dbeafe] hover:border-blue-600 hover:-translate-y-[2px] hover:shadow-[0_4px_12px_rgba(37,99,235,0.15)] ${isFilterExpanded
-                        ? "bg-gradient-to-br from-blue-600 to-blue-700 border-blue-600 text-white"
-                        : "bg-gradient-to-br from-[#f8fafc] to-[#f1f5f9] border-[#e2e8f0] text-[#1f2937]"
-                      }`}
-                    onClick={() => toggleFilterExpand(key)}
-                  >
-                    <FaSlidersH className="text-[16px]" />
-                    <span>Customize Columns</span>
-                    {isFilterExpanded ? <FaChevronUp className="text-[14px]" /> : <FaChevronDown className="text-[14px]" />}
-                  </button>
+                  <div className="flex items-center gap-2">
+                    {/* Category Selection Dropdown */}
+                    <div className="relative">
+                      <button
+                        className={`flex items-center gap-2 p-[8px_16px] border rounded-lg text-[14px] font-medium cursor-pointer transition-all ${currentOpen === 'category'
+                          ? "bg-blue-600 border-blue-600 text-white shadow-sm"
+                          : "bg-white border-gray-300 text-gray-700 hover:bg-gray-50"
+                          }`}
+                        onClick={() => {
+                          toggleDropdown(key, 'category');
+                          setCatSearch("");
+                        }}
+                      >
+                        {/* <MdCategory className="text-[16px]" /> */}
+                        <span>Cat: {(selectedCategories[key] || []).length === Object.keys(car.variants[0].features.categorized_features || {}).length ? "All" : (selectedCategories[key] || []).length}</span>
+                        {currentOpen === 'category' ? <FaChevronUp /> : <FaChevronDown />}
+                      </button>
 
-                  {isFilterExpanded && (
-                    <div className="absolute right-0 top-full mt-2 w-[340px] bg-white rounded-[16px] shadow-[0_20px_40px_rgba(0,0,0,0.15)] z-[9999] overflow-hidden animate-slideDown">
-                      {/* Step 1: Category Selection */}
-                      <div className="p-[16px_20px] bg-gradient-to-br from-blue-600 to-blue-700 text-white">
-                        <div className="flex items-center gap-2 mb-3">
-                          <MdCategory className="text-[18px] opacity-80" />
-                          <h4 className="m-0 text-[15px] font-semibold">Select Category</h4>
-                        </div>
-                        <select 
-                          className="w-full p-2.5 rounded-[10px] bg-white/10 border border-white/20 text-white text-[14px] outline-none cursor-pointer hover:bg-white/20 transition-all focus:bg-blue-800"
-                          value={selectedCategory[key] || ""}
-                          onChange={(e) => {
-                            const val = e.target.value;
-                            setSelectedCategory(prev => ({ ...prev, [key]: val }));
-                            setFilterSearch("");
-                          }}
-                        >
-                          <option value="" className="text-gray-900">Choose a Category...</option>
-                          {Object.keys(car.variants[0].features.categorized_features || {}).sort().map(cat => (
-                            <option key={cat} value={cat} className="text-gray-900">{cat}</option>
-                          ))}
-                        </select>
-                      </div>
-
-                      {/* Quick Global Actions */}
-                      <div className="p-[10px_20px] border-b border-[#e2e8f0] bg-white flex gap-2">
-                        <button
-                          className="flex-1 p-2 border-none rounded-[8px] text-[12px] font-bold cursor-pointer transition-all bg-blue-600 text-white hover:bg-blue-700"
-                          onClick={() => {
-                            setTempFeatures(prev => ({ ...prev, [key]: [...(featureMap[key] || [])] }));
-                          }}
-                        >
-                          Select All Features
-                        </button>
-                        <button
-                          className="flex-1 p-2 border border-[#e2e8f0] rounded-[8px] text-[12px] font-bold cursor-pointer transition-all bg-white text-gray-600 hover:bg-gray-50"
-                          onClick={() => {
-                            setTempFeatures(prev => ({ ...prev, [key]: [] }));
-                          }}
-                        >
-                          Clear All Features
-                        </button>
-                      </div>
-
-                      {/* Step 2: Feature Selection (visible only if category selected) */}
-                      {selectedCategory[key] ? (
-                        <>
-                          <div className="p-[12px_20px] border-b border-[#e2e8f0] bg-[#f8fafc] flex items-center gap-3">
-                            <FaSearch className="text-[14px] text-gray-400" />
-                            <input 
-                              type="text"
-                              placeholder={`Search in ${selectedCategory[key]}...`}
-                              className="bg-transparent border-none outline-none text-[13px] flex-1 text-gray-700 placeholder:text-gray-400"
-                              value={filterSearch}
-                              onChange={(e) => setFilterSearch(e.target.value)}
-                            />
-                          </div>
-
-                          <div className="max-h-[300px] overflow-y-auto">
-                            <div className="flex gap-2 p-3 border-b border-[#e2e8f0] bg-white sticky top-0 z-10">
+                      {currentOpen === 'category' && (
+                        <div className="absolute right-0 top-full mt-1 w-[300px] bg-white rounded-lg shadow-lg z-[9999] border border-gray-300 overflow-hidden">
+                          <div className="p-3 bg-gray-50 border-b border-gray-200">
+                            <div className="relative mb-2">
+                              <FaSearch className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-xs" />
+                              <input
+                                type="text"
+                                placeholder="Search categories..."
+                                className="w-full pl-9 pr-3 py-1.5 bg-white border border-gray-300 rounded text-[13px] outline-none focus:border-blue-500"
+                                value={catSearch}
+                                onChange={(e) => setCatSearch(e.target.value)}
+                              />
+                            </div>
+                            <div className="flex gap-2">
                               <button
-                                className="flex-1 p-1.5 border-none rounded-[6px] text-[12px] font-semibold cursor-pointer transition-all bg-blue-50 text-blue-600 hover:bg-blue-100"
+                                className="flex-1 text-[11px] font-semibold py-1.5 rounded border border-gray-300 bg-white text-gray-700 hover:bg-gray-50"
                                 onClick={() => {
-                                  const categoryFeatures = car.variants[0].features.categorized_features[selectedCategory[key]];
-                                  setTempFeatures(prev => {
-                                    const current = prev[key] || [];
-                                    const otherFeatures = current.filter(f => !categoryFeatures.includes(f));
-                                    return {
-                                      ...prev,
-                                      [key]: [...otherFeatures, ...categoryFeatures]
-                                    };
-                                  });
+                                  const allCats = Object.keys(car.variants[0].features.categorized_features || {});
+                                  setSelectedCategories(prev => ({ ...prev, [key]: allCats }));
                                 }}
                               >
-                                Select Category All
+                                Selct all
                               </button>
                               <button
-                                className="flex-1 p-1.5 border-none rounded-[6px] text-[12px] font-semibold cursor-pointer transition-all bg-gray-50 text-gray-600 hover:bg-gray-100"
-                                onClick={() => {
-                                  const categoryFeatures = car.variants[0].features.categorized_features[selectedCategory[key]];
-                                  setTempFeatures(prev => {
-                                    const current = prev[key] || [];
-                                    const remaining = current.filter(f => !categoryFeatures.includes(f));
-                                    return {
-                                      ...prev,
-                                      [key]: remaining
-                                    };
-                                  });
-                                }}
+                                className="flex-1 text-[11px] font-semibold py-1.5 rounded border border-gray-300 bg-white text-gray-700 hover:bg-gray-50"
+                                onClick={() => setSelectedCategories(prev => ({ ...prev, [key]: [] }))}
                               >
-                                Clear Category
+                                Deselect all
                               </button>
                             </div>
-
-                            <div className="p-3 flex flex-col gap-2">
-                              {(car.variants[0].features.categorized_features[selectedCategory[key]] || [])
-                                .sort((a, b) => a.localeCompare(b))
-                                .filter(f => f.toLowerCase().includes(filterSearch.toLowerCase()))
-                                .map((feature, idx) => (
-                                  <label key={idx} className="flex items-center gap-3 p-[6px_10px] rounded-[8px] cursor-pointer transition-all hover:bg-blue-50/50">
+                          </div>
+                          <div className="p-2 max-h-[300px] overflow-y-auto">
+                            <div className="flex flex-col">
+                              {Object.keys(car.variants[0].features.categorized_features || {})
+                                .sort()
+                                .filter(cat => cat.toLowerCase().includes(catSearch.toLowerCase()))
+                                .map(cat => (
+                                  <label key={cat} className="flex items-center gap-2 p-2 rounded hover:bg-gray-50 cursor-pointer group">
                                     <input
                                       type="checkbox"
-                                      className="w-[16px] h-[16px] cursor-pointer accent-blue-600"
-                                      checked={(tempFeatures[key] || []).includes(feature)}
+                                      className="w-4 h-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                                      checked={(selectedCategories[key] || []).includes(cat)}
                                       onChange={(e) => {
                                         const isChecked = e.target.checked;
-                                        setTempFeatures(prev => {
+                                        setSelectedCategories(prev => {
                                           const current = prev[key] || [];
-                                          const updated = isChecked
-                                            ? [...current, feature]
-                                            : current.filter(f => f !== feature);
+                                          const updated = isChecked ? [...current, cat] : current.filter(c => c !== cat);
                                           return { ...prev, [key]: updated };
                                         });
+
+                                        // If deselecting a category, remove its features from the selection
+                                        if (!isChecked) {
+                                          const featuresToRemove = new Set(car.variants[0].features.categorized_features[cat] || []);
+                                          setTempFeatures(prev => ({
+                                            ...prev,
+                                            [key]: (prev[key] || []).filter(f => !featuresToRemove.has(f))
+                                          }));
+                                        }
                                       }}
                                     />
-                                    <span className="text-[13px] text-[#374151] flex-1">{feature}</span>
+                                    <span
+                                      className="text-[13px] font-bold transition-colors"
+                                      style={{ color: DIM_COLORS[cat] || '#374151' }}
+                                    >
+                                      {cat}
+                                    </span>
                                   </label>
                                 ))}
                             </div>
                           </div>
-
-                          <div className="p-4 border-t border-[#e2e8f0] bg-white flex flex-col gap-2">
+                          <div className="p-3 bg-gray-50 border-t border-gray-200">
                             <button
-                              className="w-full p-3 border-none rounded-[10px] text-[14px] font-semibold cursor-pointer transition-all text-white bg-gradient-to-br from-blue-600 to-blue-700 hover:shadow-[0_4px_12px_rgba(37,99,235,0.3)]"
+                              className="w-full py-2 bg-blue-600 text-white rounded text-[13px] font-bold hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed"
                               onClick={() => {
-                                setVisibleFeatures((prev) => ({
-                                  ...prev,
-                                  [key]: [...(tempFeatures[key] || [])]
-                                }));
-                                toggleFilterExpand(key);
+                                const currentCats = selectedCategories[key] || [];
+                                const allFeaturesInCats = currentCats.flatMap(cat => car.variants[0].features.categorized_features[cat] || []);
+                                setVisibleFeatures(prev => ({ ...prev, [key]: allFeaturesInCats }));
+                                setTempFeatures(prev => ({ ...prev, [key]: allFeaturesInCats }));
+                                toggleDropdown(key, 'category');
                               }}
+                              disabled={(selectedCategories[key] || []).length === 0}
                             >
-                              Apply Changes
-                            </button>
-                            <button
-                              className="w-full p-2 border-none rounded-[10px] text-[12px] font-semibold cursor-pointer text-gray-500 hover:bg-gray-100 transition-all"
-                              onClick={() => {
-                                setVisibleFeatures((prev) => {
-                                  const updated = { ...prev };
-                                  delete updated[key];
-                                  return updated;
-                                });
-                                setTempFeatures(prev => ({ ...prev, [key]: [...(featureMap[key] || [])] }));
-                                toggleFilterExpand(key);
-                              }}
-                            >
-                              Reset to All Features
+                              Done
                             </button>
                           </div>
-                        </>
-                      ) : (
-                        <div className="p-10 text-center text-gray-400 flex flex-col items-center gap-3">
-                          <MdCategory className="text-[30px] opacity-20" />
-                          <p className="text-[13px] m-0">Please select a category above to see features</p>
                         </div>
                       )}
                     </div>
-                  )}
+
+                    {/* Features & Specifications Selection Dropdown */}
+                    <div className="relative">
+                      <button
+                        className={`flex items-center gap-2 p-[8px_16px] border rounded-lg text-[14px] font-medium cursor-pointer transition-all disabled:opacity-50 disabled:cursor-not-allowed ${currentOpen === 'features'
+                          ? "bg-blue-600 border-blue-600 text-white shadow-sm"
+                          : "bg-white border-gray-300 text-gray-700 hover:bg-gray-50"
+                          }`}
+                        onClick={() => {
+                          toggleDropdown(key, 'features');
+                          setFilterSearch("");
+                        }}
+                        disabled={(selectedCategories[key] || []).length === 0}
+                      >
+                        {/* <BsGrid3X3GapFill className="text-[16px]" /> */}
+                        <span>Feat / Specs : {(!visibleFeatures[key] || new Set(allFeaturesRaw).size === totalFeaturesForSelected) ? "All" : new Set(allFeaturesRaw).size}</span>
+                        {currentOpen === 'features' ? <FaChevronUp /> : <FaChevronDown />}
+                      </button>
+
+                      {currentOpen === 'features' && (
+                        <div className="absolute right-0 top-full mt-1 w-[320px] bg-white rounded-lg shadow-lg z-[9999] border border-gray-300 overflow-hidden">
+                          <div className="p-3 bg-gray-50 border-b border-gray-200">
+                            <div className="relative mb-2">
+                              <FaSearch className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-xs" />
+                              <input
+                                type="text"
+                                placeholder="Search features..."
+                                className="w-full pl-9 pr-3 py-1.5 bg-white border border-gray-300 rounded text-[13px] outline-none focus:border-blue-500"
+                                value={filterSearch}
+                                onChange={(e) => setFilterSearch(e.target.value)}
+                              />
+                            </div>
+                            <div className="flex gap-2">
+                              <button
+                                className="flex-1 text-[11px] font-semibold py-1.5 rounded border border-gray-300 bg-white text-gray-700 hover:bg-gray-50"
+                                onClick={() => {
+                                  const currentCats = selectedCategories[key] || [];
+                                  const feats = currentCats.flatMap(cat => car.variants[0].features.categorized_features[cat] || []);
+                                  setTempFeatures(prev => ({ ...prev, [key]: [...new Set([...(prev[key] || []), ...feats])] }));
+                                }}
+                              >
+                                Selct all
+                              </button>
+                              <button
+                                className="flex-1 text-[11px] font-semibold py-1.5 rounded border border-gray-300 bg-white text-gray-700 hover:bg-gray-50"
+                                onClick={() => {
+                                  const currentCats = selectedCategories[key] || [];
+                                  const featsToClear = new Set(currentCats.flatMap(cat => car.variants[0].features.categorized_features[cat] || []));
+                                  setTempFeatures(prev => ({ ...prev, [key]: (prev[key] || []).filter(f => !featsToClear.has(f)) }));
+                                }}
+                              >
+                                Deselect all
+                              </button>
+                            </div>
+                          </div>
+
+                          <div className="p-2 max-h-[300px] overflow-y-auto">
+                            <div className="flex flex-col gap-1">
+                              {(selectedCategories[key] || [])
+                                .flatMap(cat => (car.variants[0].features.categorized_features[cat] || []).map(f => ({ feature: f, category: cat })))
+                                .sort((a, b) => a.category.localeCompare(b.category) || a.feature.localeCompare(b.feature))
+                                .filter(item => item.feature.toLowerCase().includes(filterSearch.toLowerCase()))
+                                .map((item, idx, arr) => {
+                                  const showHeader = idx === 0 || item.category !== arr[idx - 1].category;
+                                  return (
+                                    <React.Fragment key={idx}>
+                                      {showHeader && (
+                                        <div
+                                          className="text-[10px] font-bold uppercase tracking-wider mt-2 mb-1 px-2 border-l-2 py-0.5"
+                                          style={{ color: DIM_COLORS[item.category] || '#3b82f6', borderColor: DIM_COLORS[item.category] || '#3b82f6', backgroundColor: getCatColor(item.category, 0.05) }}
+                                        >
+                                          {item.category}
+                                        </div>
+                                      )}
+                                      <label className="flex items-center gap-2 p-1.5 rounded hover:bg-gray-50 cursor-pointer">
+                                        <input
+                                          type="checkbox"
+                                          className="w-4 h-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                                          checked={(tempFeatures[key] || []).includes(item.feature)}
+                                          onChange={(e) => {
+                                            const isChecked = e.target.checked;
+                                            setTempFeatures(prev => {
+                                              const current = prev[key] || [];
+                                              const updated = isChecked ? [...current, item.feature] : current.filter(f => f !== item.feature);
+                                              return { ...prev, [key]: updated };
+                                            });
+                                          }}
+                                        />
+                                        <span className="text-[13px] text-gray-700">{item.feature}</span>
+                                      </label>
+                                    </React.Fragment>
+                                  );
+                                })}
+                            </div>
+                          </div>
+
+                          <div className="p-3 bg-gray-50 border-t border-gray-200 flex flex-col gap-2">
+                            <button
+                              className="w-full py-2 bg-blue-600 text-white rounded text-[13px] font-bold hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed"
+                              onClick={() => {
+                                setVisibleFeatures(prev => ({ ...prev, [key]: [...(tempFeatures[key] || [])] }));
+                                toggleDropdown(key, 'features');
+                              }}
+                              disabled={(selectedCategories[key] || []).length === 0 || (tempFeatures[key] || []).length === 0}
+                            >
+                              Apply Selection
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  </div>
                 </div>
               </div>
 
-              {/* Table Container */}
               <div className="bg-white rounded-b-[16px] shadow-[0_4px_12px_rgba(0,0,0,0.08)]">
                 <div className="overflow-x-auto overflow-y-auto max-h-[600px] relative">
                   <table className="w-full border-collapse text-[14px]">
-                    <thead className="sticky top-0 z-10 bg-[#f8fafc]">
-                      <tr>
-                        <th className="sticky left-0 bg-[#f8fafc] z-11 p-[16px_12px] border-b-2 border-[#e2e8f0] font-bold text-[#1f2937] text-center whitespace-nowrap">
+                    <thead>
+                      <tr className="sticky top-0 z-40 bg-white">
+                        <th rowSpan={2} className="p-[12px_16px] border-b-2 border-[#e2e8f0] font-bold text-[#1f2937] text-center sticky left-0 bg-[#f8fafc] z-50 min-w-[150px] shadow-[2px_0_5px_rgba(0,0,0,0.03)] border-r-2">
                           <div className="flex items-center justify-center gap-2">
-                            <FaCar className="text-[14px] text-blue-600" />
+                            <MdCategory className="text-[#1e3a8a]" />
                             <span>Variant</span>
                           </div>
                         </th>
-                        {allFeatures.map((feature, idx) => (
-                          <th key={idx} className="p-[12px_8px] border-b-2 border-[#e2e8f0] font-bold text-[#1f2937] text-center whitespace-normal min-w-[100px] max-w-[150px] align-middle">
-                            <span className="text-[13px] font-semibold leading-tight">{feature}</span>
-                          </th>
-                        ))}
+                        {categoryGroups.map((group, idx) => {
+                          const catColor = DIM_COLORS[group.name] || '#1e3a8a';
+                          return (
+                            <th key={idx} colSpan={group.count}
+                              className="p-[10px_4px] border-b-2 border-r border-[#e2e8f0] font-extrabold text-center uppercase tracking-[1px] text-[11px] last:border-r-0"
+                              style={{
+                                backgroundColor: getCatColor(group.name, 0.08),
+                                color: catColor,
+                                borderTop: `4px solid ${catColor}`
+                              }}
+                            >
+                              <div className="flex items-center justify-center gap-1.5">
+                                <MdCategory className="text-[14px]" />
+                                {group.name}
+                              </div>
+                            </th>
+                          );
+                        })}
+                      </tr>
+                      <tr className="sticky top-[38px] z-30 bg-white">
+                        {allFeatures.map((feature, idx) => {
+                          const category = getFeatureCategory(feature);
+                          const clr = DIM_COLORS[category] || '#1f2937';
+                          return (
+                            <th key={idx}
+                              className="p-[12px_8px] border-b-2 border-r border-[#e2e8f0] font-bold text-center whitespace-normal min-w-[120px] max-w-[180px] align-middle last:border-r-0"
+                              style={{ backgroundColor: getCatColor(category, 0.08), color: clr, borderBottomColor: clr }}
+                            >
+                              <span className="text-[13px] font-semibold leading-tight">{feature}</span>
+                            </th>
+                          );
+                        })}
                       </tr>
                     </thead>
                     <tbody>
@@ -513,7 +696,7 @@ function PricePoint({ vehicleType = "ICE" }: { vehicleType?: string }) {
                         .sort((a, b) => a.price - b.price)
                         .map((v, j) => (
                           <tr key={j} className="transition-all duration-200 cursor-pointer hover:bg-gradient-to-r hover:from-[#f0f9ff] hover:to-white group/row">
-                            <td className="sticky left-0 bg-white z-5 font-semibold text-center p-[12px_16px] border-b border-[#f1f5f9] group-hover/row:bg-[#f0f9ff] whitespace-nowrap">
+                            <td className="sticky left-0 bg-white z-5 font-semibold text-center p-[12px_16px] border-b border-[#f1f5f9] group-hover/row:bg-[#f0f9ff] whitespace-nowrap shadow-[2px_0_5px_rgba(0,0,0,0.03)]">
                               <div className="flex flex-col gap-1 items-center">
                                 <div className="text-[15px] font-bold text-[#1f2937] whitespace-nowrap">{v.variant}</div>
                                 <div className="flex items-center gap-1 text-[13px] text-blue-600 font-semibold">
@@ -523,12 +706,16 @@ function PricePoint({ vehicleType = "ICE" }: { vehicleType?: string }) {
                               </div>
                             </td>
                             {allFeatures.map((feature, idx) => {
+                              const category = getFeatureCategory(feature);
                               const isAvailable = v.features.available.includes(feature);
                               return (
-                                <td key={idx} className="p-[16px_12px] border-b border-[#f1f5f9] text-center min-w-[100px]">
+                                <td key={idx}
+                                  className="p-[16px_12px] border-b border-[#f1f5f9] text-center min-w-[100px] border-r border-[#f1f5f9] last:border-r-0"
+                                  style={{ backgroundColor: getCatColor(category, 0.08) }}
+                                >
                                   <div className={`inline-flex items-center justify-center p-[6px] rounded-full text-[12px] font-semibold transition-all duration-200 ${isAvailable
-                                      ? "bg-gradient-to-br from-[#f0fdf4] to-[#dcfce7] text-[#16a34a]"
-                                      : "bg-gradient-to-br from-[#fef2f2] to-[#fee2e2] text-[#dc2626]"
+                                    ? "text-[#16a34a]"
+                                    : "text-[#dc2626]"
                                     }`}>
                                     {v.features.values?.[feature] ? (
                                       <span className="text-[13px] font-bold text-[#1f2937] px-2">{v.features.values[feature]}</span>
@@ -547,7 +734,6 @@ function PricePoint({ vehicleType = "ICE" }: { vehicleType?: string }) {
                   </table>
                 </div>
               </div>
-
             </div>
           );
         })}

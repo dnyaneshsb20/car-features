@@ -49,24 +49,34 @@ AVAILABLE = "Available"
 
 # Keys are LOWERCASE — categories from the sheet are lowercased before lookup
 CATEGORY_WEIGHTS: dict[str, float] = {
-    "safety":                           0.30,
-    "adas feature":                     0.15,
-    "comfort & convenience":            0.20,
-    "entertainment & communication":    0.15,
-    "advance internet feature":         0.10,
+    "safety":                           0.20,
+    "adas feature":                     0.10,
+    "comfort & convenience":            0.15,
+    "entertainment & communication":    0.10,
+    "advance internet feature":         0.08,
     "exterior":                         0.05,
     "interior":                         0.05,
+    "charging":                         0.05,
+    "dimensions & capacity":            0.05,
+    "engine & transmission":            0.07,
+    "fuel & performance":               0.05,
+    "suspension, steering & brakes":    0.05,
 }
 
 # Display names (Title Case) for the scorecard
 CATEGORY_DISPLAY: dict[str, str] = {
     "safety":                           "Safety",
-    "adas feature":                     "ADAS",
-    "comfort & convenience":            "Comfort",
-    "entertainment & communication":    "Infotainment",
-    "advance internet feature":         "Technology",
+    "adas feature":                     "ADAS Feature",
+    "comfort & convenience":            "Comfort & Convenience",
+    "entertainment & communication":    "Entertainment & Communication",
+    "advance internet feature":         "Advance Internet Feature",
     "exterior":                         "Exterior",
     "interior":                         "Interior",
+    "charging":                         "Charging",
+    "dimensions & capacity":            "Dimensions & Capacity",
+    "engine & transmission":            "Engine & Transmission",
+    "fuel & performance":               "Fuel & Performance",
+    "suspension, steering & brakes":    "Suspension, Steering & Brakes",
 }
 
 # Canonical order for output
@@ -159,7 +169,7 @@ class CarDataLoader:
     self.pricing   →  {oem: {pricing_model_key: [(full_variant_name, price)]}}
     """
 
-    def __init__(self, features_path: str, pricing_path: str = "") -> None:
+    def __init__(self, features_path: str | list[str], pricing_path: str = "") -> None:
         self.features: dict = {}
         self.variants: dict = {}
         self.pricing:  dict = {}
@@ -167,13 +177,15 @@ class CarDataLoader:
 
     # ── features.xlsx ─────────────────────────────────────────────────────────
 
-    def _load_features(self, path: str) -> None:
-        wb = openpyxl.load_workbook(path, read_only=True)
-        for sheet in wb.sheetnames:
-            oem = FEAT_SHEET_TO_OEM.get(sheet)
-            if oem:
-                self._parse_features_sheet(oem, wb[sheet])
-        wb.close()
+    def _load_features(self, path: str | list[str]) -> None:
+        paths = [path] if isinstance(path, str) else path
+        for p in paths:
+            wb = openpyxl.load_workbook(p, read_only=True)
+            for sheet in wb.sheetnames:
+                oem = FEAT_SHEET_TO_OEM.get(sheet)
+                if oem:
+                    self._parse_features_sheet(oem, wb[sheet])
+            wb.close()
 
     def _parse_features_sheet(self, oem: str, ws) -> None:
         """
@@ -227,7 +239,7 @@ class CarDataLoader:
                     continue
 
                 # Skip metadata rows
-                if raw_cat in ("Fuel Type", "Transmission Type", "Transmission", "Dimensions & Capacity", "Engine & Transmission", "Fuel & Performance", "Suspension, Steering & Brakes", "Feature Category"):
+                if raw_cat in ("Fuel Type", "Transmission Type", "Transmission", "Feature Category"):
                     continue
                 cur_category = _normalise_category(raw_cat)
 
@@ -424,7 +436,7 @@ FEATURE_IMPORTANCE: dict[str, float] = {
     "front power windows":                             0.6,
     "rear power windows":                              0.8,
     "air purifier":                                    1.2,
-    # ── TECHNOLOGY ────────────────────────────────────────────────────────
+    # ── ADVANCE INTERNET FEATURE ──────────────────────────────────────────
     "heads-up display (hud)":                          2.0,
     "electronic parking brake with auto hold":         1.8,
     "drive modes":                                     1.3,
@@ -706,8 +718,8 @@ class CarComparatorBackend:
     """Main entry point — instantiate once, call repeatedly."""
 
     def __init__(self,
-                 features_path: str = r"C:\Users\Arpit Balai\Desktop\SPIRO Comp_intelligence\Market_positioning\data\features.xlsx",
-                 pricing_path:  str = r"C:\Users\Arpit Balai\Desktop\SPIRO Comp_intelligence\Market_positioning\data\pricing.xlsx") -> None:
+                 features_path: str | list[str] = r"features.xlsx",
+                 pricing_path:  str = r"pricing.xlsx") -> None:
         self._d  = CarDataLoader(features_path, pricing_path)
         self._sc = ScoringEngine()
         ScoringEngine.build_scarcity(self._d.features)
@@ -833,26 +845,26 @@ class CarComparatorBackend:
         # ── 3. Specific feature flags (checked first, highest priority) ────────
         tags: list[str] = [price_tag]
 
-        has_adas    = has_any("safety features", "adas")
-        has_pano    = has_any("comfort features", "panoramic") or has_any("convenience features", "panoramic")
-        has_sunroof = has_pano or has_any("comfort features", "sunroof") or has_any("convenience features", "sunroof")
-        has_vented  = has_any("comfort features", "ventilated")
-        has_awd     = has_any("technology features", "4x4","awd","allgrip","terrain","jeep active")
-        has_7seat   = has_any("interior features", "captain seat") or \
-                      has_any("convenience features", "7str","7 str") or \
-                      has_any("comfort features", "7 seat","seven seat")
-        has_hud     = has_any("technology features", "hud","heads-up")
-        has_premium_audio = has_any("infotainment features",
+        has_adas    = has_any("adas feature", "adas")
+        has_pano    = has_any("comfort & convenience", "panoramic")
+        has_sunroof = has_pano or has_any("comfort & convenience", "sunroof")
+        has_vented  = has_any("comfort & convenience", "ventilated")
+        has_awd     = has_any("safety", "4x4","awd","allgrip","terrain","jeep active")
+        has_7seat   = has_any("interior", "captain seat") or \
+                      has_any("comfort & convenience", "7str","7 str") or \
+                      has_any("comfort & convenience", "7 seat","seven seat")
+        has_hud     = has_any("safety", "hud","heads-up")
+        has_premium_audio = has_any("entertainment & communication",
                                     "bose","jbl","harman","sony","alpine","arkamys","infinity")
-        has_360     = has_any("safety features", "360")
+        has_360     = has_any("safety", "360")
         airbags     = best_airbags()
 
         # ── 4. Derive up to 2 use-case tags using score + feature signals ──────
         s_safe  = scores.get("Safety", 0)
         s_comf  = scores.get("Comfort", 0)
-        s_tech  = scores.get("Technology", 0)
+        s_tech  = scores.get("Advance Internet Feature", 0)
         s_info  = scores.get("Infotainment", 0)
-        s_conv  = scores.get("Convenience", 0)
+        s_conv  = scores.get("Comfort", 0) # Mapped to same since Excel consolidated them
         s_ext   = scores.get("Exterior", 0)
 
         # Build candidate (tag, priority_score) pairs — highest priority wins

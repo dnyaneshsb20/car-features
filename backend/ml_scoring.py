@@ -54,23 +54,33 @@ warnings.filterwarnings("ignore")
 # ── Constants (must stay in sync with car_comparator_backend.py) ────────────
 
 CATEGORY_WEIGHTS: dict[str, float] = {
-    "safety":                           0.30,
-    "adas feature":                     0.15,
-    "comfort & convenience":            0.20,
-    "entertainment & communication":    0.15,
-    "advance internet feature":         0.10,
+    "safety":                           0.20,
+    "adas feature":                     0.10,
+    "comfort & convenience":            0.15,
+    "entertainment & communication":    0.10,
+    "advance internet feature":         0.08,
     "exterior":                         0.05,
     "interior":                         0.05,
+    "charging":                         0.05,
+    "dimensions & capacity":            0.05,
+    "engine & transmission":            0.07,
+    "fuel & performance":               0.05,
+    "suspension, steering & brakes":    0.05,
 }
 
 CATEGORY_DISPLAY: dict[str, str] = {
     "safety":                           "Safety",
-    "adas feature":                     "ADAS",
-    "comfort & convenience":            "Comfort",
-    "entertainment & communication":    "Infotainment",
-    "advance internet feature":         "Technology",
+    "adas feature":                     "ADAS Feature",
+    "comfort & convenience":            "Comfort & Convenience",
+    "entertainment & communication":    "Entertainment & Communication",
+    "advance internet feature":         "Advance Internet Feature",
     "exterior":                         "Exterior",
     "interior":                         "Interior",
+    "charging":                         "Charging",
+    "dimensions & capacity":            "Dimensions & Capacity",
+    "engine & transmission":            "Engine & Transmission",
+    "fuel & performance":               "Fuel & Performance",
+    "suspension, steering & brakes":    "Suspension, Steering & Brakes",
 }
 
 
@@ -303,9 +313,9 @@ class MLScoringEngine:
             price,
             sc.get("Safety", 0) / 100.0,
             sc.get("Comfort", 0) / 100.0,
-            sc.get("Technology", 0) / 100.0,
+            sc.get("Advance Internet Feature", 0) / 100.0,
             sc.get("Infotainment", 0) / 100.0,
-            sc.get("Convenience", 0) / 100.0,
+            sc.get("Comfort", 0) / 100.0,
             sc.get("Exterior", 0) / 100.0,
             sc.get("Interior", 0) / 100.0,
             has("adas"),
@@ -344,7 +354,7 @@ class MLScoringEngine:
             row["_seg"] = int(self._seg_labels[i])
 
         dim_names = [
-            "price", "safety", "comfort", "technology", "infotainment",
+            "price", "safety", "comfort", "advance_internet", "infotainment",
             "convenience", "exterior", "interior", "adas", "panoramic",
             "ventilated", "premium_audio", "awd", "hud", "6+_airbags",
             "connected", "large_screen", "wireless_cp", "cruise", "leatherette",
@@ -493,7 +503,7 @@ class MLScoringEngine:
         centroid   = self._centroids[seg_id]
 
         dim_names = [
-            "price","safety","comfort","technology","infotainment",
+            "price","safety","comfort","advance_internet","infotainment",
             "convenience","exterior","interior","adas","panoramic",
             "ventilated","premium_audio","awd","hud","6+_airbags",
             "connected","large_screen","wireless_cp","cruise","leatherette",
@@ -512,7 +522,7 @@ class MLScoringEngine:
             ("hud",           "Tech enthusiast"),
             ("premium_audio", "Audio lover"),
             ("large_screen",  "Infotainment rich"),
-            ("technology",    "Tech forward"),
+            ("advance_internet", "Tech forward"),
             ("safety",        "Safety focused"),
             ("comfort",       "Comfort seeker"),
             ("convenience",   "Daily commuter"),
