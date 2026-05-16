@@ -6,7 +6,7 @@ import { FaCheckCircle, FaTimesCircle, FaInfoCircle, FaChevronDown, FaChevronUp,
 import { MdCategory } from "react-icons/md";
 import { BsGrid3X3GapFill } from "react-icons/bs";
 import { PiMicrosoftExcelLogoFill } from "react-icons/pi";
-import * as XLSX from "xlsx-js-style/dist/xlsx.bundle.js";
+import * as XLSX from 'xlsx-js-style';
 
 // const TATA_RIVALS: Record<string, string[]> = {
 //   'Punch': ['Exter', 'Kiger', 'Magnite', 'Fronx'],

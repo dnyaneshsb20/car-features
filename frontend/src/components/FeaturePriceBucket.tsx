@@ -4,7 +4,7 @@ import { FaSearch, FaCar, FaChartBar, FaChevronRight, FaTimesCircle, FaStar, FaC
 import { MdCategory } from "react-icons/md";
 import { SiTata, SiRenault, SiNissan, SiToyota, SiKia, SiMahindra, SiSkoda, SiVolkswagen, SiJeep, SiHonda, SiHyundai, SiMg, SiSuzuki, SiCitroen } from "react-icons/si";
 import { PiMicrosoftExcelLogoFill } from "react-icons/pi";
-import * as XLSX from "xlsx-js-style/dist/xlsx.bundle.js";
+import * as XLSX from 'xlsx-js-style';
 import BASE_URL from "../util";
 import Loader from "./Loader";
 

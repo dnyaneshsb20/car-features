@@ -6,7 +6,7 @@ import { GiGearStickPattern } from "react-icons/gi";
 import { AiOutlineFieldNumber } from "react-icons/ai";
 import { SiTata, SiRenault, SiNissan, SiToyota, SiKia, SiMahindra, SiSkoda, SiVolkswagen, SiJeep, SiHonda, SiHyundai, SiMg, SiSuzuki, SiCitroen } from "react-icons/si";
 import { PiMicrosoftExcelLogoFill } from "react-icons/pi";
-import XLSX from 'xlsx-js-style/dist/xlsx.bundle.js';
+import * as XLSX from 'xlsx-js-style';
 
 const OEM_ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
   tata: SiTata,
