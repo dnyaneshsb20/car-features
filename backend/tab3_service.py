@@ -101,7 +101,7 @@ def get_features(segment: str = Query(...), vehicle_type: str = "ICE"):
                 feature_index = df.columns.get_loc("Feature")
                 variant_columns = df.columns[feature_index + 1:]
 
-                price_row = df[df["Feature Category"] == "PRICE"]
+                price_row = df[df["Feature Category"].astype(str).str.upper().str.contains("PRICE", na=False)]
 
                 for _, row in df.iterrows():
 
@@ -131,6 +131,16 @@ def get_features(segment: str = Query(...), vehicle_type: str = "ICE"):
                             is_available = True
 
                         if is_available:
+                            # Categorize always if available
+                            cat_str = str(category_name).strip()
+                            if cat_str not in categorized_features:
+                                categorized_features[cat_str] = set()
+                            
+                            display_name = feature_name
+                            if temp_val not in ["yes", "available", "y", "1", "true", "standard", "s"]:
+                                display_name = f"{feature_name}: {str(val_raw).strip()}"
+                            
+                            categorized_features[cat_str].add(display_name)
 
                             price = "N/A"
                             if not price_row.empty and variant in price_row.columns:
@@ -139,18 +149,9 @@ def get_features(segment: str = Query(...), vehicle_type: str = "ICE"):
 
                             num_price = extract_price_num(price)
 
-                            display_name = feature_name
-                            if temp_val not in ["yes", "available", "y", "1", "true", "standard", "s"]:
-                                display_name = f"{feature_name}: {str(val_raw).strip()}"
-
                             for bucket, (low, high) in price_ranges.items():
                                 if low <= num_price < high:
                                     bucket_features[bucket].add(display_name)
-                                    
-                                    cat_str = str(category_name).strip()
-                                    if cat_str not in categorized_features:
-                                        categorized_features[cat_str] = set()
-                                    categorized_features[cat_str].add(display_name)
 
         # PROGRESSIVE FEATURES
         previous_features = set()

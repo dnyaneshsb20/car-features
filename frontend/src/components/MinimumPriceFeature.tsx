@@ -5,6 +5,8 @@ import { MdCategory, MdBuild, MdTableChart } from "react-icons/md";
 import { GiGearStickPattern } from "react-icons/gi";
 import { AiOutlineFieldNumber } from "react-icons/ai";
 import { SiTata, SiRenault, SiNissan, SiToyota, SiKia, SiMahindra, SiSkoda, SiVolkswagen, SiJeep, SiHonda, SiHyundai, SiMg, SiSuzuki, SiCitroen } from "react-icons/si";
+import { PiMicrosoftExcelLogoFill } from "react-icons/pi";
+import XLSX from 'xlsx-js-style/dist/xlsx.bundle.js';
 
 const OEM_ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
   tata: SiTata,
@@ -117,8 +119,7 @@ function MinimumPriceFeature({ vehicleType = "ICE" }: { vehicleType?: string }) 
       });
   }, [selectedCategory, vehicleType]);
 
-  // Fetch results
-  const fetchMenu2 = () => {
+  function fetchMenu2() {
     if (!selectedCategory || !selectedFeature) {
       alert("Please select both category and feature");
       return;
@@ -145,7 +146,95 @@ function MinimumPriceFeature({ vehicleType = "ICE" }: { vehicleType?: string }) 
         console.error(err);
         setLoading(false);
       });
-  };
+  }
+
+  function exportToExcel() {
+    if (!menu4Result || !searchInfo) return;
+
+    const wb = XLSX.utils.book_new();
+    const allData: any[][] = [];
+    const merges: XLSX.Range[] = [];
+    const boldCells = new Set<string>();
+    let currentRow = 0;
+
+    // Main Header
+    allData.push([`Currently exploring cars with ${searchInfo.feature} feature under ${searchInfo.category} category`]);
+    boldCells.add(XLSX.utils.encode_cell({ r: 0, c: 0 }));
+    allData.push([]);
+    currentRow = 2;
+
+    // Table 1: Company-wise Min Price
+    allData.push([`Minimum Price starting for Feature ${searchInfo.feature}`.toUpperCase()]);
+    boldCells.add(XLSX.utils.encode_cell({ r: currentRow, c: 0 }));
+    merges.push({ s: { r: currentRow, c: 0 }, e: { r: currentRow, c: 3 } });
+    currentRow++;
+
+    const header1 = ["Company", "Model", "Variant", "Price (Lakh)"];
+    allData.push(header1);
+    header1.forEach((_, c) => boldCells.add(XLSX.utils.encode_cell({ r: currentRow, c })));
+    currentRow++;
+
+    [...menu4Result.company_min].sort((a, b) => extractPriceNum(a.price) - extractPriceNum(b.price)).forEach(row => {
+      allData.push([row.company, row.model, row.variant, row.price]);
+      currentRow++;
+    });
+
+    allData.push([]);
+    currentRow++;
+
+    // Table 2: Model-wise Min Price
+    allData.push([`Model-wise Minimum Price starting for Feature ${searchInfo.feature}`.toUpperCase()]);
+    boldCells.add(XLSX.utils.encode_cell({ r: currentRow, c: 0 }));
+    merges.push({ s: { r: currentRow, c: 0 }, e: { r: currentRow, c: 3 } });
+    currentRow++;
+
+    const header2 = ["Company", "Model", "Variant", "Price (Lakh)"];
+    allData.push(header2);
+    header2.forEach((_, c) => boldCells.add(XLSX.utils.encode_cell({ r: currentRow, c })));
+    currentRow++;
+
+    const rows2 = [...menu4Result.model_min];
+    const companyMinPrice: Record<string, number> = {};
+    rows2.forEach(row => {
+      const comp = row.company.toLowerCase();
+      const price = extractPriceNum(row.price);
+      if (!(comp in companyMinPrice) || price < companyMinPrice[comp]) companyMinPrice[comp] = price;
+    });
+    rows2.sort((a, b) => {
+      const compA = a.company.toLowerCase();
+      const compB = b.company.toLowerCase();
+      if (compA !== compB) return companyMinPrice[compA] - companyMinPrice[compB];
+      return extractPriceNum(a.price) - extractPriceNum(b.price);
+    }).forEach(row => {
+      allData.push([row.company, row.model, row.variant, row.price]);
+      currentRow++;
+    });
+
+    const ws = XLSX.utils.aoa_to_sheet(allData);
+    const borderStyle = { style: 'thin', color: { rgb: "000000" } };
+
+    for (let cellId in ws) {
+      if (cellId[0] === '!') continue;
+      const cell = ws[cellId];
+      const isBold = boldCells.has(cellId);
+      cell.s = {
+        font: { bold: isBold, sz: 10 },
+        alignment: { vertical: 'middle', horizontal: 'center', wrapText: true },
+        border: {
+          top: borderStyle,
+          bottom: borderStyle,
+          left: borderStyle,
+          right: borderStyle
+        }
+      };
+    }
+
+    ws['!merges'] = merges;
+    ws['!cols'] = [{ wch: 20 }, { wch: 20 }, { wch: 25 }, { wch: 15 }];
+
+    XLSX.utils.book_append_sheet(wb, ws, "Min Price Feature");
+    XLSX.writeFile(wb, `Min_Price_${searchInfo.feature}.xlsx`);
+  }
 
   return (
     <div className="max-w-[1400px] mx-auto animate-fadeIn">
@@ -216,6 +305,8 @@ function MinimumPriceFeature({ vehicleType = "ICE" }: { vehicleType?: string }) 
           <FaSearch className="text-[18px] transition-transform duration-300 group-hover:scale-110" />
           Search Cars
         </button>
+
+
       </div>
 
       {/* Loading State */}
@@ -223,12 +314,25 @@ function MinimumPriceFeature({ vehicleType = "ICE" }: { vehicleType?: string }) 
 
       {/* Dynamic Message */}
       {searchInfo && !loading && (
-        <div className="bg-gradient-to-br from-[#eff6ff] to-[#dbeafe] border-l-4 border-blue-600 p-[15px_20px] rounded-[12px] mb-[30px] flex items-center gap-[15px] animate-slideDown">
-          <FaCar className="text-[28px] text-blue-600" />
-          <h3 className="m-0 text-[18px] text-[#333] font-medium">
-            Exploring cars with <span className="text-blue-600 font-bold">{searchInfo.feature}</span> feature
-            under <span className="text-blue-600 font-bold">{searchInfo.category}</span> category
-          </h3>
+        <div className="bg-gradient-to-br from-[#eff6ff] to-[#dbeafe] border-l-4 border-blue-600 p-[15px_20px] rounded-[12px] mb-[30px] flex items-center justify-between animate-slideDown">
+          <div className="flex items-center gap-3">
+            <FaCar className="text-[28px] text-blue-600" />
+            <h3 className="m-0 text-[18px] text-[#333] font-medium">
+              Exploring cars with <span className="text-blue-600 font-bold">{searchInfo.feature}</span> feature
+              under <span className="text-blue-600 font-bold">{searchInfo.category}</span> category
+            </h3>
+          </div>
+
+          {menu4Result && (
+            <button
+              className="bg-gradient-to-br from-green-600 to-green-700 text-white border-none p-[10px_24px] rounded-[10px] text-[14px] font-semibold cursor-pointer flex items-center gap-[8px] transition-all duration-300 min-w-[140px] justify-center hover:-translate-y-[2px] hover:shadow-[0_6px_20px_rgba(22,163,74,0.3)] group"
+              onClick={exportToExcel}
+            >
+              <PiMicrosoftExcelLogoFill className="text-[18px] transition-transform duration-300 group-hover:scale-110" />
+              Export to Excel
+            </button>
+          )}
+
         </div>
       )}
 

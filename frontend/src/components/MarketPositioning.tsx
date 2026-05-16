@@ -5,6 +5,8 @@ import { SiTata } from "react-icons/si";
 import { FaCheckCircle, FaTimesCircle, FaInfoCircle, FaChevronDown, FaChevronUp, FaSearch } from "react-icons/fa";
 import { MdCategory } from "react-icons/md";
 import { BsGrid3X3GapFill } from "react-icons/bs";
+import { PiMicrosoftExcelLogoFill } from "react-icons/pi";
+import * as XLSX from "xlsx-js-style/dist/xlsx.bundle.js";
 
 // const TATA_RIVALS: Record<string, string[]> = {
 //   'Punch': ['Exter', 'Kiger', 'Magnite', 'Fronx'],
@@ -51,6 +53,7 @@ interface ScorecardItem {
   category_scores: Record<string, number>;
   buyer_tags: string[];
   is_recommended?: boolean;
+  variant_tag?: string;
 }
 
 interface FeatureTableRow {
@@ -219,6 +222,157 @@ const MarketPositioning = ({ vehicleType = "ICE" }: { vehicleType?: string }) =>
 
   const isReady = tataModel && tataVariant && r1Model && r1Variant;
 
+  const exportToExcel = () => {
+    if (!result) return;
+
+    const workbook = XLSX.utils.book_new();
+    const rows: any[] = [];
+    const merges: any[] = [];
+
+    // 1. Main Header
+    rows.push([`Market Positioning Analysis: ${tataModel} vs Rivals`]);
+    rows.push([]); // Blank line
+
+    // Styling constants
+    const headerStyle = {
+      font: { bold: true, color: { rgb: "FFFFFF" } },
+      fill: { fgColor: { rgb: "1E40AF" } },
+      alignment: { horizontal: "center", vertical: "center" },
+      border: {
+        top: { style: "thin", color: { rgb: "000000" } },
+        bottom: { style: "thin", color: { rgb: "000000" } },
+        left: { style: "thin", color: { rgb: "000000" } },
+        right: { style: "thin", color: { rgb: "000000" } }
+      }
+    };
+
+    const cellStyle = {
+      alignment: { horizontal: "center", vertical: "center", wrapText: true },
+      border: {
+        top: { style: "thin", color: { rgb: "000000" } },
+        bottom: { style: "thin", color: { rgb: "000000" } },
+        left: { style: "thin", color: { rgb: "000000" } },
+        right: { style: "thin", color: { rgb: "000000" } }
+      }
+    };
+
+    const sectionHeaderStyle = {
+      font: { bold: true, size: 12 },
+      alignment: { horizontal: "left" }
+    };
+
+    const categoryStyle = {
+      font: { bold: true },
+      alignment: { horizontal: "center", vertical: "center" },
+      border: {
+        top: { style: "thin", color: { rgb: "000000" } },
+        bottom: { style: "thin", color: { rgb: "000000" } },
+        left: { style: "thin", color: { rgb: "000000" } },
+        right: { style: "thin", color: { rgb: "000000" } }
+      }
+    };
+
+    // --- SECTION A: SCORECARD SUMMARY ---
+    rows.push([{ v: "SCORECARD SUMMARY", s: sectionHeaderStyle }]);
+    const scorecardHeader = ["Model", "Variant", "Overall Score", "Price (Lakh)"];
+    rows.push(scorecardHeader.map(h => ({ v: h, s: headerStyle })));
+
+    result.scorecard.forEach(sc => {
+      rows.push([
+        { v: sc.model, s: cellStyle },
+        { v: sc.variant, s: cellStyle },
+        { v: sc.overall, s: cellStyle },
+        { v: sc.price_lakh || "N/A", s: cellStyle }
+      ]);
+    });
+
+    rows.push([]); // Gap
+    rows.push([]);
+
+    // --- SECTION B: DETAILED COMPARISON TABLE ---
+    rows.push([{ v: "DETAILED FEATURE COMPARISON", s: sectionHeaderStyle }]);
+    
+    const tableHeader = ["Category", "Feature"];
+    result.scorecard.forEach(sc => tableHeader.push(`${sc.oem} ${sc.model} ${sc.variant}`));
+    rows.push(tableHeader.map(h => ({ v: h, s: headerStyle })));
+
+    // Apply Filters (Same logic as renderTable)
+    let filtered_table = [...result.feature_table].sort((a, b) => {
+      const catCompare = a.category.localeCompare(b.category);
+      if (catCompare !== 0) return catCompare;
+      return a.feature.localeCompare(b.feature);
+    });
+
+    if (visibleFeatures && visibleCategories) {
+      const allowedFeats = new Set(visibleFeatures);
+      const allowedCats = new Set(visibleCategories);
+      filtered_table = filtered_table.filter(row =>
+        allowedFeats.has(row.feature) && allowedCats.has(row.category)
+      );
+    }
+
+    if (hideCommon || showAdvantages || showDisadvantages) {
+      filtered_table = filtered_table.filter(row => {
+        const tataHas = !!row.values[0];
+        const others = row.values.slice(1);
+        const allOthersHave = others.length > 0 && others.every(v => !!v);
+        const allOthersLack = others.length > 0 && others.every(v => !v);
+        const allSame = row.values.every(v => !!v === !!row.values[0]);
+
+        if (showAdvantages && showDisadvantages) return !allSame;
+        if (showAdvantages) return tataHas && allOthersLack;
+        if (showDisadvantages) return !tataHas && allOthersHave;
+        if (hideCommon) return !allSame;
+        return true;
+      });
+    }
+
+    // Prepare feature table data with category grouping
+    const catGroups: Record<string, any[]> = {};
+    filtered_table.forEach(row => {
+      if (!catGroups[row.category]) catGroups[row.category] = [];
+      catGroups[row.category].push(row);
+    });
+
+    // Add category-grouped rows
+    Object.entries(catGroups)
+      .sort(([a], [b]) => a.localeCompare(b))
+      .forEach(([cat, rowsData]) => {
+        const startRow = rows.length;
+        rowsData.forEach((rowData) => {
+          const rowArr: any[] = [
+            { v: cat, s: categoryStyle },
+            { v: rowData.feature, s: cellStyle }
+          ];
+          rowData.values.forEach((v: boolean) => {
+            rowArr.push({ v: v ? "YES" : "NO", s: cellStyle });
+          });
+          rows.push(rowArr);
+        });
+
+        if (rowsData.length > 1) {
+          merges.push({
+            s: { r: startRow, c: 0 },
+            e: { r: startRow + rowsData.length - 1, c: 0 }
+          });
+        }
+      });
+
+    const worksheet = XLSX.utils.aoa_to_sheet(rows);
+    worksheet["!merges"] = merges;
+
+    // Auto-width for columns
+    worksheet["!cols"] = [{ wch: 25 }, { wch: 35 }, ...result.scorecard.map(() => ({ wch: 20 }))];
+
+    // Style A1 separately
+    if (worksheet["A1"]) {
+      worksheet["A1"].s = { font: { bold: true, size: 16 }, alignment: { horizontal: "left" } };
+    }
+
+    XLSX.utils.book_append_sheet(workbook, worksheet, "Analysis");
+    XLSX.writeFile(workbook, `Market_Analysis_${tataModel}.xlsx`);
+  };
+
 
 
   const renderTable = () => {
@@ -289,7 +443,7 @@ const MarketPositioning = ({ vehicleType = "ICE" }: { vehicleType?: string }) =>
                 }}
               >
                 {/* <MdCategory className="text-[16px]" /> */}
-                <span>Cat: {selectedCategories.length === categories.length ? "All" : selectedCategories.length}</span>
+                <span>Category: {selectedCategories.length === categories.length ? "All" : selectedCategories.length}</span>
                 {openDropdown === 'category' ? <FaChevronUp /> : <FaChevronDown />}
               </button>
 
@@ -487,6 +641,17 @@ const MarketPositioning = ({ vehicleType = "ICE" }: { vehicleType?: string }) =>
                 </div>
               )}
             </div>
+
+            {/* Export Button Relocated */}
+            {result && (
+              <button
+                onClick={exportToExcel}
+                className="bg-gradient-to-br from-green-600 to-green-700 text-white border-none p-[8px_16px] rounded-lg font-semibold text-[13px] cursor-pointer flex items-center gap-[8px] transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[0_6px_20px_rgba(22,163,74,0.3)] group"
+              >
+                <PiMicrosoftExcelLogoFill className="text-[16px] transition-transform duration-300 group-hover:scale-110" />
+                <span>Export to Excel</span>
+              </button>
+            )}
           </div>
         </div>
         <div className="overflow-x-auto max-h-[600px] overflow-y-auto">
@@ -502,6 +667,19 @@ const MarketPositioning = ({ vehicleType = "ICE" }: { vehicleType?: string }) =>
                       </span>
                       <div className="text-sm font-bold">{sc.model.replace('TATA ', '')}</div>
                       <div className="text-[10px] opacity-70 font-normal">{sc.variant}</div>
+                      <div className="text-[13px] text-blue-600 font-bold mt-1">
+                        {sc.price_lakh ? `₹ ${sc.price_lakh} L` : 'Price N/A'}
+                      </div>
+                      {sc.variant_tag && (
+                        <div className="mt-2">
+                          <span className={`text-[10px] px-2.5 py-0.5 rounded-full font-extrabold uppercase tracking-tight shadow-lg ${sc.variant_tag.toLowerCase().includes('top')
+                            ? "bgmi-tag-blue"
+                            : "bgmi-tag-blue-static"
+                            }`}>
+                            {sc.variant_tag}
+                          </span>
+                        </div>
+                      )}
                     </div>
                   </th>
                 ))}
@@ -558,8 +736,8 @@ const MarketPositioning = ({ vehicleType = "ICE" }: { vehicleType?: string }) =>
                 const catColor = DIM_COLORS[row.category] || '#475569';
                 if (row.category !== prevCat) {
                   acc.push(
-                    <tr key={`cat-${idx}`} className="font-extrabold text-[11px] uppercase tracking-[1px] border-l-4" style={{ borderLeftColor: catColor, backgroundColor: `${catColor}08` }}>
-                      <td colSpan={scorecard.length + 1} className="p-[10px_16px]">
+                    <tr key={`cat-${idx}`} className="font-extrabold text-[11px] uppercase tracking-[1px] border-l-4" style={{ borderLeftColor: catColor, backgroundColor: `${catColor}10` }}>
+                      <td colSpan={scorecard.length + 1} className="p-[6px_16px]">
                         <div className="flex items-center gap-2" style={{ color: catColor }}>
                           <MdCategory className="text-[14px]" />
                           {row.category}
@@ -569,11 +747,11 @@ const MarketPositioning = ({ vehicleType = "ICE" }: { vehicleType?: string }) =>
                   );
                 }
                 acc.push(
-                  <tr key={idx} className="transition-all duration-200 hover:bg-gradient-to-r hover:from-[#f0f9ff] hover:to-white animate-row border-l-2" style={{ borderLeftColor: catColor, backgroundColor: `${catColor}08` }}>
-                    <td className="p-3 border-b border-[#f1f5f9] font-semibold text-[#374151]">{row.feature}</td>
+                  <tr key={idx} className="transition-all duration-200 hover:bg-gradient-to-r hover:from-[#f0f9ff] hover:to-white animate-row border-l-2" style={{ borderLeftColor: catColor, backgroundColor: `${catColor}10` }}>
+                    <td className="p-[6px_12px] border-b border-[#f1f5f9] font-semibold text-[#374151]">{row.feature}</td>
                     {row.values.map((v, i) => {
                       return (
-                        <td key={i} className="p-3 border-b border-[#f1f5f9] text-center">
+                        <td key={i} className="p-[6px_12px] border-b border-[#f1f5f9] text-center">
                           <div className={`inline-flex items-center justify-center p-[6px] rounded-full text-[12px] font-semibold transition-all duration-200 ${v
                             ? "text-[#16a34a]"
                             : "text-[#dc2626]"
@@ -605,8 +783,7 @@ const MarketPositioning = ({ vehicleType = "ICE" }: { vehicleType?: string }) =>
     const { scorecard } = result;
     return (
       <div className="bg-white rounded-[20px] p-[24px] mb-[30px] shadow-[0_4px_15px_rgba(0,0,0,0.08)] hover:shadow-[0_8px_25px_rgba(0,0,0,0.12)] transition-all duration-300 animate-fadeInUp">
-        <h3 className="text-[18px] font-bold text-[#1f2937] m-0 mb-1">Scorecard breakdown</h3>
-        <p className="text-[12px] text-[#6b7280] mb-2">Scored against the union of all compared models' features · ML-weighted</p>
+        <h3 className="text-[18px] font-bold text-[#1f2937] m-0 mb-3">Scorecard breakdown</h3>
 
         <div className="grid grid-cols-[repeat(auto-fit,minmax(280px,1fr))] gap-5 mb-2">
           {scorecard.map((sc, i) => {
@@ -624,6 +801,16 @@ const MarketPositioning = ({ vehicleType = "ICE" }: { vehicleType?: string }) =>
                     </div>
                     <div className="text-[12px] text-[#6b7280] mb-1 truncate">{sc.model.replace('TATA ', 'Tata ')} · {sc.oem}</div>
                     <div className="text-[16px] font-bold text-[#1f2937] mb-1 leading-tight truncate">{sc.variant}</div>
+                    {sc.variant_tag && (
+                      <div className="mb-2">
+                        <span className={`text-[9px] px-2.5 py-0.5 rounded-full font-extrabold uppercase tracking-tight shadow-lg ${sc.variant_tag.toLowerCase().includes('top')
+                          ? "bgmi-tag-blue"
+                          : "bgmi-tag-blue-static"
+                          }`}>
+                          {sc.variant_tag}
+                        </span>
+                      </div>
+                    )}
                     <div className="flex items-baseline gap-1">
                       <span className="text-[32px] font-extrabold text-[#1f2937]">{sc.overall}</span>
                       <span className="text-[12px] text-[#94a3b8] font-bold">/100</span>
@@ -652,21 +839,21 @@ const MarketPositioning = ({ vehicleType = "ICE" }: { vehicleType?: string }) =>
                       return a.localeCompare(b);
                     })
                     .map((dim) => {
-                    const clr = DIM_COLORS[dim] || '#64748b';
-                    const val = sc.category_scores[dim] ?? 0;
-                    return (
-                      <div key={dim} className="flex items-center gap-3">
-                        <span className="text-[10px] font-bold text-[#6b7280] w-[130px] whitespace-nowrap truncate" title={dim}>{dim}</span>
-                        <div className="flex-1 h-1.5 bg-[#e2e8f0] rounded-[999px] overflow-hidden">
-                          <div
-                            className="h-full rounded-[999px] transition-all duration-600 ease-[cubic-bezier(0.4,0,0.2,1)]"
-                            style={{ width: `${val}%`, backgroundColor: clr }}
-                          ></div>
+                      const clr = DIM_COLORS[dim] || '#64748b';
+                      const val = sc.category_scores[dim] ?? 0;
+                      return (
+                        <div key={dim} className="flex items-center gap-3">
+                          <span className="text-[10px] font-bold text-[#6b7280] w-[130px] whitespace-nowrap truncate" title={dim}>{dim}</span>
+                          <div className="flex-1 h-1.5 bg-[#e2e8f0] rounded-[999px] overflow-hidden">
+                            <div
+                              className="h-full rounded-[999px] transition-all duration-600 ease-[cubic-bezier(0.4,0,0.2,1)]"
+                              style={{ width: `${val}%`, backgroundColor: clr }}
+                            ></div>
+                          </div>
+                          <span className="text-[10px] font-semibold text-[#94a3b8] w-[30px] text-right">{val}</span>
                         </div>
-                        <span className="text-[10px] font-semibold text-[#94a3b8] w-[30px] text-right">{val}</span>
-                      </div>
-                    );
-                  })}
+                      );
+                    })}
                 </div>
 
                 <div className="flex flex-wrap gap-2 mt-3">

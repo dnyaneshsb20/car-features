@@ -4,6 +4,8 @@ import { FaSearch, FaCar, FaCheckCircle, FaTimesCircle, FaChartLine, FaChevronDo
 import { MdCategory, MdCurrencyRupee, MdCompareArrows } from "react-icons/md";
 import { SiTata, SiRenault, SiNissan, SiToyota, SiKia, SiMahindra, SiSkoda, SiVolkswagen, SiJeep, SiHonda, SiHyundai, SiMg, SiSuzuki, SiCitroen } from "react-icons/si";
 import { BsGrid3X3GapFill } from "react-icons/bs";
+import { PiMicrosoftExcelLogoFill } from "react-icons/pi";
+import XLSX from 'xlsx-js-style';
 import BASE_URL from "../util";
 import Loader from "./Loader";
 
@@ -192,7 +194,7 @@ function PricePoint({ vehicleType = "ICE" }: { vehicleType?: string }) {
           Object.keys(categorized)
             .sort((a, b) => a.localeCompare(b))
             .forEach(cat => {
-              if (cat.toLowerCase() === "price") return;
+              if (cat.toLowerCase() === "price" || cat.toLowerCase() === "tag") return;
 
               const catFeatures = [...categorized[cat]].sort((a, b) => a.localeCompare(b));
               catFeatures.forEach(f => {
@@ -214,7 +216,7 @@ function PricePoint({ vehicleType = "ICE" }: { vehicleType?: string }) {
           ];
 
           allFeaturesRaw.sort((a, b) => a.localeCompare(b)).forEach(f => {
-            if (!seen.has(f)) {
+            if (!seen.has(f) && f.toLowerCase() !== "tag") {
               sortedAllFeatures.push(f);
               seen.add(f);
             }
@@ -227,7 +229,7 @@ function PricePoint({ vehicleType = "ICE" }: { vehicleType?: string }) {
 
           map[key] = sortedAllFeatures;
           temp[key] = [...sortedAllFeatures];
-          cats[key] = Object.keys(categorized);
+          cats[key] = Object.keys(categorized).filter(c => c.toLowerCase() !== 'price' && c.toLowerCase() !== 'tag');
           setFeatureToCategory(prev => ({ ...prev, [key]: featToCat }));
         });
 
@@ -248,6 +250,153 @@ function PricePoint({ vehicleType = "ICE" }: { vehicleType?: string }) {
       ...prev,
       [key]: prev[key] === type ? null : type
     }));
+  };
+
+  const exportToExcel = () => {
+    if (cars.length === 0) return;
+
+    const wb = XLSX.utils.book_new();
+    const allData: any[][] = [];
+    const merges: XLSX.Range[] = [];
+    const boldCells = new Set<string>();
+
+    // Add Main Header
+    if (searchInfo) {
+      allData.push([`Currently showing ${searchInfo.segment} in ${searchInfo.range}`]);
+      boldCells.add(XLSX.utils.encode_cell({ r: 0, c: 0 }));
+      allData.push([]); // Blank line
+    }
+
+    let currentRow = searchInfo ? 2 : 0;
+
+    [...cars].sort((a, b) => {
+      const aIsTata = a.oem.toLowerCase().includes('tata') ? 0 : 1;
+      const bIsTata = b.oem.toLowerCase().includes('tata') ? 0 : 1;
+      return aIsTata - bIsTata;
+    }).forEach((car) => {
+      const key = car.car + "_" + car.oem;
+      const allFeaturesRaw = (key in visibleFeatures) ? visibleFeatures[key] : (featureMap[key] || []);
+
+      // Filter out tags
+      let filteredFeatures = allFeaturesRaw.filter(f => !f.toLowerCase().startsWith("tag:"));
+
+      const getFeatureCategoryInternal = (feature: string) => {
+        const selectedCats = selectedCategories[key] || [];
+        if (selectedCats.length > 0) {
+          for (const cat of selectedCats) {
+            if ((car.variants[0].features.categorized_features[cat] || []).includes(feature)) {
+              return cat;
+            }
+          }
+        }
+        return featureToCategory[key]?.[feature] || "Other";
+      };
+
+      const allFeatures = [...filteredFeatures].sort((a, b) => {
+        const catA = getFeatureCategoryInternal(a);
+        const catB = getFeatureCategoryInternal(b);
+        if (catA !== catB) return catA.localeCompare(catB);
+        return a.localeCompare(b);
+      });
+
+      // 1. Car Title Row
+      allData.push([`${car.oem} ${car.car}`.toUpperCase()]);
+      boldCells.add(XLSX.utils.encode_cell({ r: currentRow, c: 0 }));
+      currentRow++;
+
+      // 2. Build Category Header Row and Feature Header Row
+      const categoryRow: any[] = ["Variant"];
+      const featureRow: any[] = [""];
+
+      boldCells.add(XLSX.utils.encode_cell({ r: currentRow, c: 0 }));
+      boldCells.add(XLSX.utils.encode_cell({ r: currentRow + 1, c: 0 }));
+
+      let currentCol = 1;
+      const categoryGroups: { name: string; start: number; end: number }[] = [];
+      let lastCat = "";
+
+      allFeatures.forEach((feature) => {
+        const cat = getFeatureCategoryInternal(feature);
+        featureRow.push(feature);
+        boldCells.add(XLSX.utils.encode_cell({ r: currentRow + 1, c: currentCol }));
+
+        if (cat !== lastCat) {
+          categoryGroups.push({ name: cat, start: currentCol, end: currentCol });
+          categoryRow.push(cat);
+          boldCells.add(XLSX.utils.encode_cell({ r: currentRow, c: currentCol }));
+          lastCat = cat;
+        } else {
+          categoryRow.push("");
+          categoryGroups[categoryGroups.length - 1].end = currentCol;
+        }
+        currentCol++;
+      });
+
+      allData.push(categoryRow);
+      allData.push(featureRow);
+
+      // Add merges for categories
+      categoryGroups.forEach(group => {
+        if (group.start !== group.end) {
+          merges.push({
+            s: { r: currentRow, c: group.start },
+            e: { r: currentRow, c: group.end }
+          });
+        }
+      });
+      currentRow += 2;
+
+      // 3. Add Variant Rows
+      const sortedVariants = [...car.variants].sort((a, b) => a.price - b.price);
+      sortedVariants.forEach(v => {
+        const variantInfo = `${v.variant}\n(₹ ${v.price} L)${v.features.values?.["Tag"] ? `\n[${v.features.values["Tag"]}]` : ""}`;
+        const rowData: any[] = [variantInfo];
+        boldCells.add(XLSX.utils.encode_cell({ r: currentRow, c: 0 }));
+
+        allFeatures.forEach(feature => {
+          const isAvailable = v.features.available.includes(feature);
+          const val = v.features.values?.[feature];
+          rowData.push(val ? val : (isAvailable ? "✔" : "✘"));
+        });
+
+        allData.push(rowData);
+        currentRow++;
+      });
+
+      // 4. One line gap between tables
+      allData.push([]);
+      currentRow++;
+    });
+
+    const ws = XLSX.utils.aoa_to_sheet(allData);
+
+    // Apply Styles to all cells
+    const borderStyle = { style: 'thin', color: { rgb: "000000" } };
+    for (let cellId in ws) {
+      if (cellId[0] === '!') continue;
+      const cell = ws[cellId];
+      const isBold = boldCells.has(cellId);
+
+      cell.s = {
+        font: { bold: isBold, sz: 10 },
+        alignment: { vertical: 'middle', horizontal: 'center', wrapText: true },
+        border: {
+          top: borderStyle,
+          bottom: borderStyle,
+          left: borderStyle,
+          right: borderStyle
+        }
+      };
+    }
+
+    ws['!merges'] = merges;
+
+    // Find the row with the most columns to set column widths
+    const maxCols = Math.max(...allData.map(row => row.length));
+    ws['!cols'] = [{ wch: 30 }, ...Array(maxCols - 1).fill({ wch: 15 })];
+
+    XLSX.utils.book_append_sheet(wb, ws, "Car Comparison");
+    XLSX.writeFile(wb, `Car_Comparison_${selectedSegment || 'Export'}.xlsx`);
   };
 
   return (
@@ -327,9 +476,35 @@ function PricePoint({ vehicleType = "ICE" }: { vehicleType?: string }) {
       {loading && <Loader message="Finding the perfect cars for you..." />}
 
       {!loading && cars.length > 0 && searchInfo && (
-        <div className="bg-gradient-to-br from-[#eff6ff] to-[#dbeafe] border-l-4 border-blue-600 p-[15px_20px] rounded-[12px] mb-[30px] flex items-center gap-[15px] animate-slideDown">
-          <FaChartLine className="text-[28px] text-blue-600" />
-          <h3 className="m-0 text-[18px] text-[#333] font-medium">Currently showing <span className="text-blue-600 font-bold">{searchInfo.segment}</span> in <span className="text-blue-600 font-bold">{searchInfo.range}</span></h3>
+        <div className="bg-gradient-to-br from-[#eff6ff] to-[#dbeafe] border-l-4 border-blue-600 p-[15px_20px] rounded-[12px] mb-[30px] flex items-center justify-between animate-slideDown">
+
+          {/* Left Side */}
+          <div className="flex items-center gap-[15px]">
+            <FaChartLine className="text-[28px] text-blue-600" />
+
+            <h3 className="m-0 text-[18px] text-[#333] font-medium">
+              Currently showing{" "}
+              <span className="text-blue-600 font-bold">
+                {searchInfo.segment}
+              </span>{" "}
+              in{" "}
+              <span className="text-blue-600 font-bold">
+                {searchInfo.range}
+              </span>
+            </h3>
+          </div>
+
+          {/* Right Side */}
+          {cars.length > 0 && (
+            <button
+              className="bg-gradient-to-br from-green-600 to-green-700 text-white border-none p-[8px_18px] rounded-[8px] text-[14px] font-semibold cursor-pointer flex items-center gap-[8px] transition-all duration-300 min-w-[120px] justify-center hover:-translate-y-[2px] hover:shadow-[0_6px_20px_rgba(22,163,74,0.3)] group"
+              onClick={exportToExcel}
+            >
+              <PiMicrosoftExcelLogoFill className="text-[18px] transition-transform duration-300 group-hover:scale-110" />
+              Export to Excel
+            </button>
+          )}
+
         </div>
       )}
 
@@ -403,7 +578,7 @@ function PricePoint({ vehicleType = "ICE" }: { vehicleType?: string }) {
             <div key={key} className="mb-[40px] animate-fadeInUp" style={{ animationDelay: `${carIndex * 0.1}s` }}>
               <div className="flex justify-between items-center bg-gradient-to-br from-white to-[#f8fafc] p-[20px_24px] rounded-t-[16px] border-b-3 border-blue-600 shadow-[0_2px_8px_rgba(0,0,0,0.04)] transition-all duration-300">
                 <div className="flex items-center gap-4">
-                  <div className="w-12 h-12 bg-gradient-to-br from-blue-600 to-blue-700 rounded-[12px] flex items-center justify-center animate-pulse">
+                  <div className="w-12 h-12 bg-gradient-to-br from-blue-600 to-blue-700 rounded-[12px] flex items-center justify-center">
                     {React.createElement(getOemIcon(car.oem), { className: "text-[30px] text-white" })}
                   </div>
                   <div className="flex flex-col gap-2">
@@ -439,7 +614,7 @@ function PricePoint({ vehicleType = "ICE" }: { vehicleType?: string }) {
                         }}
                       >
                         {/* <MdCategory className="text-[16px]" /> */}
-                        <span>Cat: {(selectedCategories[key] || []).length === Object.keys(car.variants[0].features.categorized_features || {}).length ? "All" : (selectedCategories[key] || []).length}</span>
+                        <span>Category : {(selectedCategories[key] || []).length === Object.keys(car.variants[0].features.categorized_features || {}).filter(c => c.toLowerCase() !== 'price' && c.toLowerCase() !== 'tag').length ? "All" : (selectedCategories[key] || []).length}</span>
                         {currentOpen === 'category' ? <FaChevronUp /> : <FaChevronDown />}
                       </button>
 
@@ -460,7 +635,7 @@ function PricePoint({ vehicleType = "ICE" }: { vehicleType?: string }) {
                               <button
                                 className="flex-1 text-[11px] font-semibold py-1.5 rounded border border-gray-300 bg-white text-gray-700 hover:bg-gray-50"
                                 onClick={() => {
-                                  const allCats = Object.keys(car.variants[0].features.categorized_features || {});
+                                  const allCats = Object.keys(car.variants[0].features.categorized_features || {}).filter(c => c.toLowerCase() !== 'price' && c.toLowerCase() !== 'tag');
                                   setSelectedCategories(prev => ({ ...prev, [key]: allCats }));
                                 }}
                               >
@@ -477,6 +652,7 @@ function PricePoint({ vehicleType = "ICE" }: { vehicleType?: string }) {
                           <div className="p-2 max-h-[300px] overflow-y-auto">
                             <div className="flex flex-col">
                               {Object.keys(car.variants[0].features.categorized_features || {})
+                                .filter(cat => cat.toLowerCase() !== 'price' && cat.toLowerCase() !== 'tag')
                                 .sort()
                                 .filter(cat => cat.toLowerCase().includes(catSearch.toLowerCase()))
                                 .map(cat => (
@@ -546,7 +722,7 @@ function PricePoint({ vehicleType = "ICE" }: { vehicleType?: string }) {
                         disabled={(selectedCategories[key] || []).length === 0}
                       >
                         {/* <BsGrid3X3GapFill className="text-[16px]" /> */}
-                        <span>Feat / Specs : {(!visibleFeatures[key] || new Set(allFeaturesRaw).size === totalFeaturesForSelected) ? "All" : new Set(allFeaturesRaw).size}</span>
+                        <span>Features / Specs : {(!visibleFeatures[key] || new Set(allFeaturesRaw).size === totalFeaturesForSelected) ? "All" : new Set(allFeaturesRaw).size}</span>
                         {currentOpen === 'features' ? <FaChevronUp /> : <FaChevronDown />}
                       </button>
 
@@ -651,9 +827,9 @@ function PricePoint({ vehicleType = "ICE" }: { vehicleType?: string }) {
                   <table className="w-full border-collapse text-[14px]">
                     <thead>
                       <tr className="sticky top-0 z-40 bg-white">
-                        <th rowSpan={2} className="p-[12px_16px] border-b-2 border-[#e2e8f0] font-bold text-[#1f2937] text-center sticky left-0 bg-[#f8fafc] z-50 min-w-[150px] shadow-[2px_0_5px_rgba(0,0,0,0.03)] border-r-2">
+                        <th rowSpan={2} className="p-[8px_12px] border-b-2 border-[#e2e8f0] font-bold text-[#1f2937] text-center sticky left-0 bg-[#f8fafc] z-50 min-w-[130px] shadow-[2px_0_5px_rgba(0,0,0,0.03)] border-r-2">
                           <div className="flex items-center justify-center gap-2">
-                            <MdCategory className="text-[#1e3a8a]" />
+                            <MdCategory className="text-[#1e3a8a] text-[14px]" />
                             <span>Variant</span>
                           </div>
                         </th>
@@ -661,7 +837,7 @@ function PricePoint({ vehicleType = "ICE" }: { vehicleType?: string }) {
                           const catColor = DIM_COLORS[group.name] || '#1e3a8a';
                           return (
                             <th key={idx} colSpan={group.count}
-                              className="p-[10px_4px] border-b-2 border-r border-[#e2e8f0] font-extrabold text-center uppercase tracking-[1px] text-[11px] last:border-r-0"
+                              className="p-[6px_2px] border-b-2 border-r border-[#e2e8f0] font-extrabold text-center uppercase tracking-[1px] text-[10px] last:border-r-0"
                               style={{
                                 backgroundColor: getCatColor(group.name, 0.08),
                                 color: catColor,
@@ -669,23 +845,23 @@ function PricePoint({ vehicleType = "ICE" }: { vehicleType?: string }) {
                               }}
                             >
                               <div className="flex items-center justify-center gap-1.5">
-                                <MdCategory className="text-[14px]" />
+                                <MdCategory className="text-[12px]" />
                                 {group.name}
                               </div>
                             </th>
                           );
                         })}
                       </tr>
-                      <tr className="sticky top-[38px] z-30 bg-white">
+                      <tr className="sticky top-[30px] z-30 bg-white">
                         {allFeatures.map((feature, idx) => {
                           const category = getFeatureCategory(feature);
                           const clr = DIM_COLORS[category] || '#1f2937';
                           return (
                             <th key={idx}
-                              className="p-[12px_8px] border-b-2 border-r border-[#e2e8f0] font-bold text-center whitespace-normal min-w-[120px] max-w-[180px] align-middle last:border-r-0"
+                              className="p-[6px_4px] border-b-2 border-r border-[#e2e8f0] font-bold text-center whitespace-normal break-words min-w-[90px] max-w-[120px] align-middle last:border-r-0"
                               style={{ backgroundColor: getCatColor(category, 0.08), color: clr, borderBottomColor: clr }}
                             >
-                              <span className="text-[13px] font-semibold leading-tight">{feature}</span>
+                              <span className="text-[11px] font-semibold leading-tight inline-block w-full">{feature}</span>
                             </th>
                           );
                         })}
@@ -696,13 +872,23 @@ function PricePoint({ vehicleType = "ICE" }: { vehicleType?: string }) {
                         .sort((a, b) => a.price - b.price)
                         .map((v, j) => (
                           <tr key={j} className="transition-all duration-200 cursor-pointer hover:bg-gradient-to-r hover:from-[#f0f9ff] hover:to-white group/row">
-                            <td className="sticky left-0 bg-white z-5 font-semibold text-center p-[12px_16px] border-b border-[#f1f5f9] group-hover/row:bg-[#f0f9ff] whitespace-nowrap shadow-[2px_0_5px_rgba(0,0,0,0.03)]">
-                              <div className="flex flex-col gap-1 items-center">
-                                <div className="text-[15px] font-bold text-[#1f2937] whitespace-nowrap">{v.variant}</div>
+                            <td className="sticky left-0 bg-white z-5 font-semibold text-center p-[6px_12px] border-b border-[#f1f5f9] group-hover/row:bg-[#f0f9ff] whitespace-nowrap shadow-[2px_0_5px_rgba(0,0,0,0.03)]">
+                              <div className="flex flex-col gap-0.5 items-center">
+                                <div className="text-[13px] font-bold text-[#1f2937] whitespace-nowrap">{v.variant}</div>
                                 <div className="flex items-center gap-1 text-[13px] text-blue-600 font-semibold">
                                   <MdCurrencyRupee className="text-[12px]" />
-                                  <span className="font-bold">{v.price} Lakh</span>
+                                  <span className="font-bold text-[12px]">{v.price} Lakh</span>
                                 </div>
+                                {v.features.values?.["Tag"] && (
+                                  <div className="mt-1">
+                                    <span className={`text-[11px] px-2.5 py-0.5 rounded-full font-bold uppercase tracking-tight shadow-lg ${v.features.values["Tag"].toLowerCase().includes('top')
+                                      ? "bgmi-tag-blue"
+                                      : "bgmi-tag-blue-static"
+                                      }`}>
+                                      {v.features.values["Tag"]}
+                                    </span>
+                                  </div>
+                                )}
                               </div>
                             </td>
                             {allFeatures.map((feature, idx) => {
@@ -710,7 +896,7 @@ function PricePoint({ vehicleType = "ICE" }: { vehicleType?: string }) {
                               const isAvailable = v.features.available.includes(feature);
                               return (
                                 <td key={idx}
-                                  className="p-[16px_12px] border-b border-[#f1f5f9] text-center min-w-[100px] border-r border-[#f1f5f9] last:border-r-0"
+                                  className="p-[6px_4px] border-b border-[#f1f5f9] text-center min-w-[90px] border-r border-[#f1f5f9] last:border-r-0"
                                   style={{ backgroundColor: getCatColor(category, 0.08) }}
                                 >
                                   <div className={`inline-flex items-center justify-center p-[6px] rounded-full text-[12px] font-semibold transition-all duration-200 ${isAvailable
@@ -718,11 +904,11 @@ function PricePoint({ vehicleType = "ICE" }: { vehicleType?: string }) {
                                     : "text-[#dc2626]"
                                     }`}>
                                     {v.features.values?.[feature] ? (
-                                      <span className="text-[13px] font-bold text-[#1f2937] px-2">{v.features.values[feature]}</span>
+                                      <span className="text-[11px] font-bold text-[#1f2937] px-1">{v.features.values[feature]}</span>
                                     ) : isAvailable ? (
-                                      <FaCheckCircle className="text-[18px] text-[#22c55e]" />
+                                      <FaCheckCircle className="text-[16px] text-[#22c55e]" />
                                     ) : (
-                                      <FaTimesCircle className="text-[18px] text-[#ef4444]" />
+                                      <FaTimesCircle className="text-[16px] text-[#ef4444]" />
                                     )}
                                   </div>
                                 </td>

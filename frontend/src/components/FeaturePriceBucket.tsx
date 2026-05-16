@@ -3,6 +3,8 @@ import axios from "axios";
 import { FaSearch, FaCar, FaChartBar, FaChevronRight, FaTimesCircle, FaStar, FaCog, FaChevronDown, FaChevronUp } from "react-icons/fa";
 import { MdCategory } from "react-icons/md";
 import { SiTata, SiRenault, SiNissan, SiToyota, SiKia, SiMahindra, SiSkoda, SiVolkswagen, SiJeep, SiHonda, SiHyundai, SiMg, SiSuzuki, SiCitroen } from "react-icons/si";
+import { PiMicrosoftExcelLogoFill } from "react-icons/pi";
+import * as XLSX from "xlsx-js-style/dist/xlsx.bundle.js";
 import BASE_URL from "../util";
 import Loader from "./Loader";
 
@@ -84,8 +86,8 @@ function FeaturePriceBucket({ vehicleType = "ICE" }: { vehicleType?: string }) {
   const [loading, setLoading] = useState<boolean>(false);
   const [segmentsLoading, setSegmentsLoading] = useState<boolean>(true);
 
-  const [expandedCar, setExpandedCar] = useState<number | null>(null);
-  const [activeTab, setActiveTab] = useState<string | null>(null);
+  const [expandedCarKey, setExpandedCarKey] = useState<string | null>(null);
+  const [selectedBuckets, setSelectedBuckets] = useState<Record<string, string>>({});
   const [featureSearch, setFeatureSearch] = useState<string>("");
   const [filterType, setFilterType] = useState<'features' | 'specs' | null>(null);
 
@@ -115,7 +117,6 @@ function FeaturePriceBucket({ vehicleType = "ICE" }: { vehicleType?: string }) {
       vehicle_type: vehicleType
     })
       .then((res) => {
-        // Sort segments alphabetically
         const sortedSegments = [...res.data.segments].sort((a, b) => a.localeCompare(b));
         setSegments(sortedSegments);
         setSegmentsLoading(false);
@@ -134,8 +135,7 @@ function FeaturePriceBucket({ vehicleType = "ICE" }: { vehicleType?: string }) {
 
     setLoading(true);
     setFeaturesData(null);
-    setExpandedCar(null);
-    setActiveTab(null);
+    setExpandedCarKey(null);
     setFeatureSearch("");
 
     axios.post<FeaturesResponse>(`${BASE_URL}/car_feature_comparison`, {
@@ -145,44 +145,209 @@ function FeaturePriceBucket({ vehicleType = "ICE" }: { vehicleType?: string }) {
       segment: selectedSegment
     })
       .then((res) => {
-        setFeaturesData(res.data);
+        // Sort data: Tata cars first, then alphabetical
+        const sortedData = [...res.data.data].sort((a, b) => {
+          const aIsTata = a.company.some(c => c.toLowerCase().includes('tata')) ? 0 : 1;
+          const bIsTata = b.company.some(c => c.toLowerCase().includes('tata')) ? 0 : 1;
+          if (aIsTata !== bIsTata) return aIsTata - bIsTata;
+          return a.car_model.localeCompare(b.car_model);
+        });
+        
+        setFeaturesData({ ...res.data, data: sortedData });
 
-        // Build feature-to-category maps for each car using normalized stable carKey
+        // Initialize all scoped states
         const featToCatMap: Record<string, Record<string, string>> = {};
         const initialCats: Record<string, string[]> = {};
+        const initialVisible: Record<string, string[]> = {};
         const initialTemp: Record<string, string[]> = {};
+        const initialBuckets: Record<string, string> = {};
 
-        res.data.data.forEach((car) => {
+        sortedData.forEach((car) => {
           const oem = (car.company && car.company[0]) || "unknown";
           const carKey = `${car.car_model}_${oem}`.toLowerCase().replace(/\s+/g, '_');
           const map: Record<string, string> = {};
 
-          // Robustly extract categorized_features (check top-level or variants nested structure)
           const categorized = car.categorized_features || car.variants?.[0]?.features?.categorized_features;
 
           if (categorized) {
-            // Flatten into the car object for easier UI access later
-            car.categorized_features = categorized;
-            initialCats[carKey] = Object.keys(categorized);
-            initialTemp[carKey] = Object.values(categorized).flat();
-
+            const cleanCategorized: Record<string, string[]> = {};
             Object.entries(categorized).forEach(([cat, feats]) => {
+              if (cat.toLowerCase() !== "tag" && cat.toLowerCase() !== "tags") {
+                cleanCategorized[cat] = feats;
+              }
+            });
+
+            car.categorized_features = cleanCategorized;
+            const allCleanFeatures = Object.values(cleanCategorized).flat();
+            
+            initialCats[carKey] = Object.keys(cleanCategorized);
+            initialVisible[carKey] = allCleanFeatures;
+            initialTemp[carKey] = allCleanFeatures;
+
+            Object.entries(cleanCategorized).forEach(([cat, feats]) => {
               if (Array.isArray(feats)) {
                 feats.forEach(f => { map[f] = cat; });
               }
             });
+
+            // Set initial active bucket
+            const validBuckets = Object.entries(car.features_by_price)
+              .filter(([, features]) => {
+                 const filtered = features.filter(f => !f.toLowerCase().startsWith("tag:"));
+                 return filtered.length > 0;
+              });
+            if (validBuckets.length > 0) {
+              initialBuckets[carKey] = validBuckets[0][0];
+            }
           }
           featToCatMap[carKey] = map;
         });
+
         setFeatureToCategory(featToCatMap);
         setSelectedCategories(initialCats);
+        setVisibleFeatures(initialVisible);
         setTempFeatures(initialTemp);
+        setSelectedBuckets(initialBuckets);
         setLoading(false);
       })
       .catch((err) => {
         console.error(err);
         setLoading(false);
       });
+  };
+
+  const exportToExcel = () => {
+    if (!featuresData) return;
+
+    const workbook = XLSX.utils.book_new();
+    const rows: any[] = [];
+    const merges: any[] = [];
+
+    // 1. Main Header
+    rows.push([{
+      v: `Car Feature Bucket Analysis: ${selectedSegment}`,
+      s: {
+        font: { bold: true, size: 16, color: { rgb: "1E3A8A" } },
+        alignment: { horizontal: "left", vertical: "center" }
+      }
+    }]);
+    rows.push([]); // Blank line
+
+    // Styling constants
+    const headerStyle = {
+      font: { bold: true, color: { rgb: "FFFFFF" }, sz: 11 },
+      fill: { fgColor: { rgb: "1E40AF" } },
+      alignment: { horizontal: "center", vertical: "center" },
+      border: {
+        top: { style: "thin", color: { rgb: "000000" } },
+        bottom: { style: "thin", color: { rgb: "000000" } },
+        left: { style: "thin", color: { rgb: "000000" } },
+        right: { style: "thin", color: { rgb: "000000" } }
+      }
+    };
+
+    const cellStyle = {
+      font: { sz: 10 },
+      alignment: { horizontal: "center", vertical: "center", wrapText: true },
+      border: {
+        top: { style: "thin", color: { rgb: "E2E8F0" } },
+        bottom: { style: "thin", color: { rgb: "E2E8F0" } },
+        left: { style: "thin", color: { rgb: "E2E8F0" } },
+        right: { style: "thin", color: { rgb: "E2E8F0" } }
+      }
+    };
+
+    const carHeaderStyle = {
+      font: { bold: true, color: { rgb: "FFFFFF" }, sz: 12 },
+      fill: { fgColor: { rgb: "1E3A8A" } },
+      alignment: { horizontal: "center", vertical: "center" },
+      border: {
+        top: { style: "thin", color: { rgb: "000000" } },
+        bottom: { style: "thin", color: { rgb: "000000" } }
+      }
+    };
+
+    const bucketStyle = {
+      ...cellStyle,
+      font: { bold: true, color: { rgb: "1E40AF" } },
+      fill: { fgColor: { rgb: "EFF6FF" } }
+    };
+
+    // Table Header
+    const tableHeader = ["Price Bucket", "Category", "Feature Name"];
+
+    featuresData.data.forEach((car) => {
+      const oem = (car.company && car.company[0]) || "unknown";
+      const carKey = `${car.car_model}_${oem}`.toLowerCase().replace(/\s+/g, '_');
+
+      // Add Car Section Header
+      rows.push([{
+        v: `${oem} ${car.car_model}`.toUpperCase(),
+        s: carHeaderStyle
+      }, { v: "", s: carHeaderStyle }, { v: "", s: carHeaderStyle }]);
+      merges.push({ s: { r: rows.length - 1, c: 0 }, e: { r: rows.length - 1, c: 2 } });
+
+      rows.push(tableHeader.map(h => ({ v: h, s: headerStyle })));
+
+      // Extract all features by bucket
+      Object.entries(car.features_by_price).forEach(([bucket, features]) => {
+        // Use the same filtering logic as getFilteredFeatures
+        let filteredFeatures = features.filter(f => !f.toLowerCase().startsWith("tag:"));
+
+        if (visibleFeatures[carKey]) {
+          const allowed = new Set(visibleFeatures[carKey]);
+          filteredFeatures = filteredFeatures.filter(f => allowed.has(f));
+        }
+
+        if (filterType === 'features') {
+          filteredFeatures = filteredFeatures.filter(f => !f.includes(':'));
+        } else if (filterType === 'specs') {
+          filteredFeatures = filteredFeatures.filter(f => f.includes(':'));
+        }
+        
+        if (filteredFeatures.length === 0) return;
+
+        // Sort features by category then name
+        const sorted = [...filteredFeatures].sort((a, b) => {
+          const catA = featureToCategory[carKey]?.[a] || "Other";
+          const catB = featureToCategory[carKey]?.[b] || "Other";
+          if (catA !== catB) return catA.localeCompare(catB);
+          return a.localeCompare(b);
+        });
+
+        const startRow = rows.length;
+        sorted.forEach((f) => {
+          rows.push([
+            { v: bucket, s: bucketStyle },
+            { v: featureToCategory[carKey]?.[f] || "Other", s: cellStyle },
+            { v: f, s: { ...cellStyle, alignment: { horizontal: "left", vertical: "center", wrapText: true } } }
+          ]);
+        });
+
+        if (sorted.length > 1) {
+          merges.push({
+            s: { r: startRow, c: 0 },
+            e: { r: rows.length - 1, c: 0 }
+          });
+        }
+      });
+
+      rows.push([]); // Space between cars
+      rows.push([]);
+    });
+
+    const worksheet = XLSX.utils.aoa_to_sheet(rows);
+    worksheet["!merges"] = merges;
+    
+    // Auto-width for columns
+    worksheet["!cols"] = [
+      { wch: 15 }, // Bucket
+      { wch: 30 }, // Category
+      { wch: 50 }  // Feature
+    ];
+
+    XLSX.utils.book_append_sheet(workbook, worksheet, "Feature Buckets");
+    XLSX.writeFile(workbook, `Car_Feature_Bucket_${selectedSegment}.xlsx`);
   };
 
   const bucketColors: Record<string, { bg: string; border: string; text: string }> = Object.fromEntries(
@@ -202,30 +367,41 @@ function FeaturePriceBucket({ vehicleType = "ICE" }: { vehicleType?: string }) {
   );
 
   const getTotalFeatures = (car: CarData) => {
-    return Object.values(car.features_by_price).reduce(
-      (sum, features) => sum + features.length,
+    const bucketSum = Object.values(car.features_by_price || {}).reduce(
+      (sum, features) => {
+        const filtered = (features || []).filter(f => !f.toLowerCase().startsWith("tag:"));
+        return sum + filtered.length;
+      },
       0
     );
+    
+    if (bucketSum > 0) return bucketSum;
+
+    // Fallback: if buckets are empty, check categorized_features (useful for cars with missing price data)
+    if (car.categorized_features) {
+      return Object.values(car.categorized_features).reduce(
+        (sum, features) => {
+          const filtered = (features || []).filter(f => !f.toLowerCase().startsWith("tag:"));
+          return sum + filtered.length;
+        },
+        0
+      );
+    }
+    return 0;
   };
 
-  const toggleCar = (car: CarData, carIndex: number) => {
-    if (expandedCar === carIndex) {
-      setExpandedCar(null);
-      setActiveTab(null);
+  const toggleCar = (carKey: string) => {
+    if (expandedCarKey === carKey) {
+      setExpandedCarKey(null);
       setFeatureSearch("");
     } else {
-      setExpandedCar(carIndex);
-      const firstNonEmpty = Object.entries(car.features_by_price).find(
-        ([, features]) => features.length > 0
-      );
-      setActiveTab(firstNonEmpty ? firstNonEmpty[0] : Object.keys(car.features_by_price)[0]);
+      setExpandedCarKey(carKey);
       setFeatureSearch("");
     }
   };
 
-
-  const getFilteredFeatures = (features: string[], carKey: string, applySearch: boolean = true) => {
-    let filtered = features;
+  const getFilteredFeatures = (features: string[], carKey: string, getCat: (f: string) => string, applySearch: boolean = true) => {
+    let filtered = features.filter(f => !f.toLowerCase().startsWith("tag:"));
 
     // Apply Customize Columns Filter (isolated to this car)
     if (visibleFeatures[carKey]) {
@@ -239,25 +415,19 @@ function FeaturePriceBucket({ vehicleType = "ICE" }: { vehicleType?: string }) {
       filtered = filtered.filter(f => f.includes(':'));
     }
 
-    if (!applySearch || !featureSearch.trim()) return filtered;
-    return filtered.filter((f) =>
-      f.toLowerCase().includes(featureSearch.toLowerCase())
-    );
-  };
-
-  useEffect(() => {
-    if (featuresData && expandedCar !== null) {
-      const car = featuresData.data[expandedCar];
-      const oem = (car.company && car.company[0]) || "unknown";
-      const carKey = `${car.car_model}_${oem}`.toLowerCase().replace(/\s+/g, '_');
-
-      const validBuckets = Object.entries(car.features_by_price)
-        .filter(([, features]) => getFilteredFeatures(features, carKey, false).length > 0)
-        .map(([bucket]) => bucket);
-
-      setActiveTab(validBuckets.length > 0 ? validBuckets[0] : null);
+    if (applySearch && featureSearch.trim()) {
+      filtered = filtered.filter((f) =>
+        f.toLowerCase().includes(featureSearch.toLowerCase())
+      );
     }
-  }, [visibleFeatures, filterType, expandedCar, featuresData]);
+
+    return [...filtered].sort((a, b) => {
+      const catA = getCat(a);
+      const catB = getCat(b);
+      if (catA !== catB) return catA.localeCompare(catB);
+      return a.localeCompare(b);
+    });
+  };
 
   return (
     <div className="max-w-[1400px] mx-auto animate-fadeIn">
@@ -303,6 +473,16 @@ function FeaturePriceBucket({ vehicleType = "ICE" }: { vehicleType?: string }) {
           <FaSearch className="text-[18px] transition-transform duration-300 hover:scale-110" />
           Analyze Cars
         </button>
+
+        {featuresData && !loading && (
+          <button
+            className="bg-gradient-to-br from-green-600 to-green-700 text-white border-none p-[12px_28px] rounded-[12px] text-[15px] font-semibold cursor-pointer flex items-center gap-[10px] transition-all duration-300 min-w-[150px] justify-center hover:-translate-y-[2px] hover:shadow-[0_6px_20px_rgba(22,163,74,0.3)] group"
+            onClick={exportToExcel}
+          >
+            <PiMicrosoftExcelLogoFill className="text-[20px] transition-transform duration-300 group-hover:scale-110" />
+            Export to Excel
+          </button>
+        )}
       </div>
 
       {loading && <Loader message="Analyzing features across price ranges..." />}
@@ -311,36 +491,16 @@ function FeaturePriceBucket({ vehicleType = "ICE" }: { vehicleType?: string }) {
         <div className="flex flex-col gap-[30px]">
 
           <div className="flex flex-col gap-5">
-            {[...featuresData.data]
-              .sort((a, b) => {
-                const aIsTata = a.company.some(c => c.toLowerCase().includes('tata')) ? 0 : 1;
-                const bIsTata = b.company.some(c => c.toLowerCase().includes('tata')) ? 0 : 1;
-                return aIsTata - bIsTata;
-              })
-              .map((car, i) => {
+            {featuresData.data.map((car) => {
                 const oem = (car.company && car.company[0]) || "unknown";
                 const carKey = `${car.car_model}_${oem}`.toLowerCase().replace(/\s+/g, '_');
-                const isExpanded = expandedCar === i;
+                const isExpanded = expandedCarKey === carKey;
                 const totalFeatures = getTotalFeatures(car);
-                const globalAllFeatures = new Set(Object.values(car.features_by_price).flat());
-                const allFeaturesRaw = (carKey in visibleFeatures) ? visibleFeatures[carKey] : Array.from(globalAllFeatures);
-                const totalFeaturesForSelected = new Set(
-                  (selectedCategories[carKey] || [])
-                    .filter(cat => cat.toLowerCase() !== "price")
-                    .flatMap(cat => car.categorized_features?.[cat] || [])
-                ).size;
-
-                const getFeatureCategory = (feature: string) => {
-                  const selectedCats = selectedCategories[carKey] || [];
-                  if (selectedCats.length > 0) {
-                    for (const cat of selectedCats) {
-                      if ((car.categorized_features?.[cat] || []).includes(feature)) {
-                        return cat;
-                      }
-                    }
-                  }
-                  return featureToCategory[carKey]?.[feature] || "Other";
-                };
+                
+                const activeBucket = selectedBuckets[carKey];
+                const filteredFeaturesInActiveBucket = activeBucket 
+                  ? getFilteredFeatures(car.features_by_price[activeBucket] || [], carKey, (f) => featureToCategory[carKey]?.[f] || "Other")
+                  : [];
 
                 return (
                   <div
@@ -351,7 +511,7 @@ function FeaturePriceBucket({ vehicleType = "ICE" }: { vehicleType?: string }) {
                     <div
                       className={`flex items-center justify-between p-[20px_24px] cursor-pointer select-none transition-all duration-300 gap-4 bg-gradient-to-br from-white to-[#f8fafc] hover:from-[#f0f9ff] hover:to-[#e0f2fe] ${isExpanded ? 'rounded-t-[20px]' : ''}`}
                       onClick={() => {
-                        toggleCar(car, i);
+                        toggleCar(carKey);
                         setOpenDropdown(prev => ({ ...prev, [carKey]: null }));
                       }}
                     >
@@ -383,7 +543,7 @@ function FeaturePriceBucket({ vehicleType = "ICE" }: { vehicleType?: string }) {
                                   }}
                                 >
                                   {/* <MdCategory className="text-[16px]" /> */}
-                                  <span>Cat: {(selectedCategories[carKey] || []).length === Object.keys(car.categorized_features || {}).length ? "All" : (selectedCategories[carKey] || []).length}</span>
+                                  <span>Category: {(selectedCategories[carKey] || []).length === Object.keys(car.categorized_features || {}).length ? "All" : (selectedCategories[carKey] || []).length}</span>
                                   {openDropdown[carKey] === 'category' ? <FaChevronUp /> : <FaChevronDown />}
                                 </button>
 
@@ -488,7 +648,7 @@ function FeaturePriceBucket({ vehicleType = "ICE" }: { vehicleType?: string }) {
                                   disabled={(selectedCategories[carKey] || []).length === 0}
                                 >
                                   {/* <BsGrid3X3GapFill className="text-[16px]" /> */}
-                                  <span>Features / Specs : {(!visibleFeatures[carKey] || new Set(allFeaturesRaw).size === totalFeaturesForSelected) ? "All" : new Set(allFeaturesRaw).size}</span>
+                                  <span>Features / Specs : {(!visibleFeatures[carKey] || (visibleFeatures[carKey].length === totalFeatures)) ? "All" : visibleFeatures[carKey].length}</span>
                                   {openDropdown[carKey] === 'features' ? <FaChevronUp /> : <FaChevronDown />}
                                 </button>
 
@@ -630,7 +790,7 @@ function FeaturePriceBucket({ vehicleType = "ICE" }: { vehicleType?: string }) {
                           <div className="flex gap-2.5 w-full overflow-x-auto pb-2 custom-scrollbar">
                             {(() => {
                               const validBuckets = Object.entries(car.features_by_price)
-                                .map(([bucket, features]) => ({ bucket, features, filteredFeatures: getFilteredFeatures(features, carKey, false) }))
+                                .map(([bucket, features]) => ({ bucket, features, filteredFeatures: getFilteredFeatures(features, carKey, (f) => featureToCategory[carKey]?.[f] || "Other", false) }))
                                 .filter(({ filteredFeatures }) => filteredFeatures.length > 0);
 
                               if (validBuckets.length === 0) {
@@ -644,12 +804,15 @@ function FeaturePriceBucket({ vehicleType = "ICE" }: { vehicleType?: string }) {
 
                               return validBuckets.map(({ bucket, filteredFeatures }) => {
                                 const colors = bucketColors[bucket] || { bg: "#f1f5f9", border: "#94a3b8", text: "#475569" };
-                                const isActive = activeTab === bucket;
+                                const isActive = activeBucket === bucket;
                                 return (
                                   <button
                                     key={bucket}
-                                    className="flex items-center gap-2 p-[10px_18px] rounded-[12px] border-2 cursor-pointer text-[13px] font-semibold transition-all duration-300 ease-[cubic-bezier(0.4,0,0.2,1)] hover:-translate-y-[2px] hover:shadow-[0_4px_12px_rgba(0,0,0,0.15)] flex-shrink-0"
-                                    onClick={() => { setActiveTab(bucket); setFeatureSearch(""); }}
+                                    className="flex items-center gap-2 p-[10px_18px] rounded-[12px] border-2 cursor-pointer text-[13px] font-semibold transition-all duration-300 ease-[cubic-bezier(0.4,0,0.2,1)] hover:shadow-[0_4px_12px_rgba(0,0,0,0.15)] flex-shrink-0"
+                                    onClick={() => { 
+                                        setSelectedBuckets(prev => ({ ...prev, [carKey]: bucket }));
+                                        setFeatureSearch(""); 
+                                    }}
                                     style={isActive ? { background: colors.border, color: "#fff", borderColor: colors.border } : { background: colors.bg, color: colors.text, borderColor: colors.border }}
                                   >
                                     <span className="font-bold">{bucket}</span>
@@ -662,7 +825,7 @@ function FeaturePriceBucket({ vehicleType = "ICE" }: { vehicleType?: string }) {
                         </div>
 
                         {/* Search Input */}
-                        {activeTab && car.features_by_price[activeTab]?.length > 5 && (
+                        {activeBucket && (car.features_by_price[activeBucket]?.length || 0) > 5 && (
                           <div className="flex items-center gap-2.5 bg-white border-2 border-[#e2e8f0] rounded-[12px] p-[10px_16px] mb-5 transition-all duration-300 focus-within:border-blue-600 focus-within:shadow-[0_0_0_3px_rgba(37,99,235,0.1)] focus-within:-translate-y-[1px]">
                             <FaSearch className="text-[#94a3b8] text-[16px] flex-shrink-0" />
                             <input
@@ -681,50 +844,47 @@ function FeaturePriceBucket({ vehicleType = "ICE" }: { vehicleType?: string }) {
                         )}
 
                         {/* Features Display */}
-                        {activeTab && (
+                        {activeBucket && (
                           <div className="min-height-[60px]">
-                            {car.features_by_price[activeTab]?.length > 0 ? (
-                              <>
-                                <div className="grid grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-2.5 animate-fadeInUp">
-                                  {getFilteredFeatures(car.features_by_price[activeTab], carKey).map((f, j) => {
-                                    const cat = getFeatureCategory(f);
-                                    const catBg = getCatColor(cat, 0.12);
-                                    const catBorder = getCatColor(cat, 0.4);
-                                    return (
-                                      <span
-                                        key={j}
-                                        className="inline-flex items-center gap-1.5 p-[8px_12px] bg-white border-2 rounded-[10px] text-[13px] font-medium text-[#1f2937] transition-all duration-300 ease-[cubic-bezier(0.4,0,0.2,1)] cursor-default hover:-translate-y-[2px] hover:scale-[1.02] hover:shadow-[0_4px_12px_rgba(0,0,0,0.1)] hover:border-blue-300 whitespace-nowrap overflow-hidden text-ellipsis group"
-                                        style={{ borderColor: (bucketColors[activeTab] || { border: "#94a3b8" }).border }}
-                                        title={`${f} (${cat})`}
-                                      >
-                                        <div className="flex flex-col min-w-0">
-                                          <div className="flex items-center gap-1.5">
-                                            {f.includes(":") ? (
-                                              <FaCog className="text-[12px] flex-shrink-0 opacity-70" style={{ color: (bucketColors[activeTab] || { border: "#94a3b8" }).border }} />
-                                            ) : (
-                                              <FaStar className="text-[12px] flex-shrink-0" style={{ color: (bucketColors[activeTab] || { border: "#94a3b8" }).border }} />
-                                            )}
-                                            <span className="flex-1 overflow-hidden text-ellipsis">{f}</span>
+                            {filteredFeaturesInActiveBucket.length > 0 ? (
+                                <div className="max-h-[350px] overflow-y-auto pr-1 custom-scrollbar">
+                                  <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-2.5 animate-fadeInUp">
+                                    {filteredFeaturesInActiveBucket.map((f, j) => {
+                                      const cat = (featureToCategory[carKey]?.[f] || "Other");
+                                      const catBg = getCatColor(cat, 0.12);
+                                      const catBorder = getCatColor(cat, 0.4);
+                                      return (
+                                        <span
+                                          key={j}
+                                          className="inline-flex items-center gap-1.5 p-[8px_12px] bg-white border-2 rounded-[10px] text-[13px] font-medium text-[#1f2937] transition-all duration-300 ease-[cubic-bezier(0.4,0,0.2,1)] cursor-default hover:-translate-y-[2px] hover:scale-[1.02] hover:shadow-[0_4px_12px_rgba(0,0,0,0.1)] hover:border-blue-300 whitespace-nowrap overflow-hidden text-ellipsis group"
+                                          style={{ borderColor: (bucketColors[activeBucket] || { border: "#94a3b8" }).border }}
+                                          title={`${f} (${cat})`}
+                                        >
+                                          <div className="flex flex-col min-w-0">
+                                            <div className="flex items-center gap-1.5">
+                                              {f.includes(":") ? (
+                                                <FaCog className="text-[12px] flex-shrink-0 opacity-70" style={{ color: (bucketColors[activeBucket] || { border: "#94a3b8" }).border }} />
+                                              ) : (
+                                                <FaStar className="text-[12px] flex-shrink-0" style={{ color: (bucketColors[activeBucket] || { border: "#94a3b8" }).border }} />
+                                              )}
+                                              <span className="flex-1 overflow-hidden text-ellipsis">{f}</span>
+                                            </div>
+                                            <div
+                                              className="mt-1 text-[9px] uppercase font-bold px-1.5 py-0.5 rounded-md self-start"
+                                              style={{ backgroundColor: catBg, color: catBorder.replace('0.4', '1'), border: `1px solid ${catBorder}` }}
+                                            >
+                                              {cat}
+                                            </div>
                                           </div>
-                                          <div
-                                            className="mt-1 text-[9px] uppercase font-bold px-1.5 py-0.5 rounded-md self-start"
-                                            style={{ backgroundColor: catBg, color: catBorder.replace('0.4', '1'), border: `1px solid ${catBorder}` }}
-                                          >
-                                            {cat}
-                                          </div>
-                                        </div>
-                                      </span>
-                                    );
-                                  })}
+                                        </span>
+                                      );
+                                    })}
+                                  </div>
                                 </div>
-                                {featureSearch && getFilteredFeatures(car.features_by_price[activeTab], carKey).length === 0 && (
-                                  <p className="text-[#94a3b8] text-[14px] text-center p-[30px] font-italic bg-[#f8fafc] rounded-[12px]">No features matching "{featureSearch}"</p>
-                                )}
-                              </>
                             ) : (
                               <div className="flex flex-col items-center justify-center p-[40px_20px] bg-gradient-to-br from-[#fef2f2] to-[#fee2e2] rounded-[16px] text-[#dc2626] animate-fadeIn">
                                 <FaTimesCircle className="text-[32px] mb-3 opacity-60" />
-                                <p className="m-0 text-[14px] font-semibold">No new features in this price range</p>
+                                <p className="m-0 text-[14px] font-semibold">{featureSearch ? `No features matching "${featureSearch}"` : "No features match the current filters"}</p>
                               </div>
                             )}
                           </div>

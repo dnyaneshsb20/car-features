@@ -942,6 +942,14 @@ class CarComparatorBackend:
         tags.extend(chosen)
         return tags
 
+    def _extract_variant_tag(self, profile: dict) -> Optional[str]:
+        feats = profile.get("features", {})
+        for cat, f_dict in feats.items():
+            for f_name, f_val in f_dict.items():
+                if str(f_name).strip().lower() == "tag" and isinstance(f_val, str) and f_val:
+                    return f_val
+        return None
+
     # ── Core Compare ──────────────────────────────────────────────────────────
 
     def compare(
@@ -1026,6 +1034,7 @@ class CarComparatorBackend:
                 "price_per_feature": p["price_per_feature"],
                 "is_recommended":    (i == winner_idx),
                 "buyer_tags":        self._buyer_tags(p),
+                "variant_tag":       self._extract_variant_tag(p),
             }
             for i, p in enumerate(profiles)
         ]

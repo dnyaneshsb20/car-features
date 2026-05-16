@@ -619,6 +619,7 @@ class MLScoringEngine:
                     "price_per_feature": p["price_per_feature"],
                     "is_recommended":    (i == winner_idx),
                     "buyer_tags":        ml.buyer_tags(p),
+                    "variant_tag":       self_api._extract_variant_tag(p),
                 }
                 for i, p in enumerate(profiles)
             ]

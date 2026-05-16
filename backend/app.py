@@ -257,3 +257,5 @@ async def smart_analyzer(request: Request):
         return JSONResponse(status_code=400, content={"error": str(e)})
     except Exception as e:
         return JSONResponse(status_code=500, content={"error": f"Internal error: {e}"})
+    except Exception as e:
+        return JSONResponse(status_code=500, content={"error": f"Internal error: {e}"})
