@@ -1,0 +1,46 @@
+FUTURE FEATURE PROPOSALS & EXPLANATIONS
+========================================
+
+Below are detailed explanations for the 4 proposed features we could implement next, along with real-time examples of how they would function in the real world.
+
+-------------------------------------------------------------------------
+1. The "TATA Advantage" Tracker
+-------------------------------------------------------------------------
+Explanation:
+While our current "Gap Alerts" tell us where TATA is losing ground, this feature does the exact opposite. It automatically scans the entire database to identify instances where TATA has a clear competitive edge—either by offering premium features that rivals completely lack, or by offering them at a significantly lower starting price.
+
+Real-time Example:
+The backend algorithm scans the compact SUV segment. It identifies that the TATA Nexon offers "Ventilated Front Seats" starting at ₹11.50 Lakhs. It then checks the Nexon's rivals (Brezza, Venue, Sonet) and realizes the Brezza doesn't offer this feature at all, and the Sonet only offers it at ₹13.00 Lakhs. 
+The UI instantly generates a green "Advantage Alert" card. The marketing team sees this card and immediately decides to run an ad campaign stating: "Beat the heat! The most affordable Ventilated Seats in the segment, only with TATA Nexon."
+
+-------------------------------------------------------------------------
+2. Export to PDF / Excel Reports
+-------------------------------------------------------------------------
+Explanation:
+Currently, the rich data and charts only exist on the screen. This feature would add an "Export" functionality to the tabs, allowing users to download the filtered data and visual charts into a highly polished, TATA-branded PDF document or a raw Excel spreadsheet.
+
+Real-time Example:
+A Product Manager is using the "Competitive Gap Alerts" tab. They filter the data to the "TATA Safari" and see the newly built line graph showing that Mahindra XUV700 is undercutting them on ADAS features. The manager clicks "Export to PDF". The application takes a snapshot of the graph and the data tables, packages it into a professional 2-page PDF report with the TATA Motors logo, and downloads it. The manager then emails this PDF directly to the Pricing Strategy Board to justify a price correction.
+
+-------------------------------------------------------------------------
+3. High-Level Executive Dashboard (Home Page)
+-------------------------------------------------------------------------
+Explanation:
+Right now, the application drops the user directly into complex, deep-dive analytical tools. A High-Level Dashboard would act as a landing page that aggregates data from all 5 tabs and presents it as simple, easy-to-read "KPI" (Key Performance Indicator) widgets.
+
+Real-time Example:
+The VP of Product Strategy logs into the app. Instead of having to click through dropdowns, they are greeted by a "Home" screen. They instantly see 3 large widgets:
+- Widget 1: "Total Active Competitor Alerts: 14"
+- Widget 2: "Strongest Market Position: TATA Punch (Score: 85/100)"
+- Widget 3: "Biggest Pricing Threat: Hyundai Creta"
+This gives the VP an instant "pulse check" on TATA's market standing within 5 seconds, before they decide to dig deeper into the specific tabs.
+
+-------------------------------------------------------------------------
+4. Custom ML Weight Tuning UI
+-------------------------------------------------------------------------
+Explanation:
+Currently, the "Feature Importance Weights" (which power the ML scoring and decide which alerts are critical) are hardcoded into the backend code. This feature would build an administrative "Settings" page where non-technical managers can use visual sliders to adjust how important a feature is.
+
+Real-time Example:
+The government announces new safety regulations, making "6 Airbags" a critical selling point for customers. A product manager goes to the new Settings tab, searches for the "6 Airbags" feature, and drags its importance slider from 'Medium (1.0)' to 'Critical (2.0)'. 
+Without needing a software developer to rewrite the backend, the entire application instantly updates. The Model-to-Model comparison scores recalculate, now heavily penalizing any rival car that doesn't offer 6 airbags, and pushing TATA cars with 6 airbags higher up the ranking.

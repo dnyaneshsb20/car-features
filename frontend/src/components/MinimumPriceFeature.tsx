@@ -72,6 +72,10 @@ function MinimumPriceFeature({ vehicleType = "ICE" }: { vehicleType?: string }) 
   const [loading, setLoading] = useState<boolean>(false);
   const [categoriesLoading, setCategoriesLoading] = useState<boolean>(true);
   const [featuresLoading, setFeaturesLoading] = useState<boolean>(false);
+  const [featureValues, setFeatureValues] = useState<string[]>([]);
+  const [selectedFeatureValue, setSelectedFeatureValue] = useState<string>("");
+  const [featureValuesLoading, setFeatureValuesLoading] = useState<boolean>(false);
+  const [dynamicFeaturesWithValues, setDynamicFeaturesWithValues] = useState<string[]>([]);
 
   // Fetch categories
   useEffect(() => {
@@ -94,6 +98,7 @@ function MinimumPriceFeature({ vehicleType = "ICE" }: { vehicleType?: string }) 
         console.error(err);
         setCategoriesLoading(false);
       });
+
   }, [vehicleType]);
 
   // Fetch features
@@ -104,20 +109,55 @@ function MinimumPriceFeature({ vehicleType = "ICE" }: { vehicleType?: string }) 
     }
 
     setFeaturesLoading(true);
-    axios.post<string[]>(`${BASE_URL}/second-dropdown`, {
+    axios.post<{features: string[], features_with_values: string[]}>(`${BASE_URL}/second-dropdown`, {
       type: "category",
       type_name: selectedCategory,
       vehicle_type: vehicleType
     })
       .then(res => {
-        setFeatures(res.data);
+        setFeatures(res.data.features);
+        setDynamicFeaturesWithValues(res.data.features_with_values);
         setFeaturesLoading(false);
       })
       .catch(err => {
         console.error(err);
         setFeaturesLoading(false);
       });
+
   }, [selectedCategory, vehicleType]);
+
+  // Fetch feature values if applicable
+  useEffect(() => {
+    if (!selectedCategory || !selectedFeature) {
+      setFeatureValues([]);
+      setSelectedFeatureValue("");
+      return;
+    }
+
+    if (!dynamicFeaturesWithValues.includes(selectedFeature)) {
+      setFeatureValues([]);
+      setSelectedFeatureValue("");
+      return;
+    }
+
+    setFeatureValuesLoading(true);
+    axios.post<string[]>(`${BASE_URL}/third-dropdown`, {
+      module: "menu4",
+      action: "feature_values",
+      vehicle_type: vehicleType,
+      category: selectedCategory,
+      feature: selectedFeature
+    })
+      .then(res => {
+        setFeatureValues(res.data);
+        setSelectedFeatureValue("");
+        setFeatureValuesLoading(false);
+      })
+      .catch(err => {
+        console.error(err);
+        setFeatureValuesLoading(false);
+      });
+  }, [selectedCategory, selectedFeature, vehicleType]);
 
   function fetchMenu2() {
     if (!selectedCategory || !selectedFeature) {
@@ -125,10 +165,15 @@ function MinimumPriceFeature({ vehicleType = "ICE" }: { vehicleType?: string }) 
       return;
     }
 
+    if (featureValues.length > 0 && !selectedFeatureValue) {
+      alert(`Please select a value for ${selectedFeature}`);
+      return;
+    }
+
     setLoading(true);
     setSearchInfo({
       category: selectedCategory,
-      feature: selectedFeature
+      feature: selectedFeature + (selectedFeatureValue ? ` (${selectedFeatureValue})` : "")
     });
 
     axios.post<Menu4Result>(`${BASE_URL}/search_by_feature`, {
@@ -136,7 +181,8 @@ function MinimumPriceFeature({ vehicleType = "ICE" }: { vehicleType?: string }) 
       action: "logic",
       vehicle_type: vehicleType,
       category: selectedCategory,
-      feature: selectedFeature
+      feature: selectedFeature,
+      feature_value: selectedFeatureValue || null
     })
       .then(res => {
         setMenu4Result(res.data);
@@ -296,6 +342,32 @@ function MinimumPriceFeature({ vehicleType = "ICE" }: { vehicleType?: string }) 
             )}
           </select>
         </div>
+
+        {featureValues.length > 0 && (
+          <div className="flex-1 min-w-[200px] animate-fadeIn">
+            <label className="flex items-center gap-2 text-[14px] font-semibold text-[#555] mb-2 uppercase tracking-[0.5px]">
+              <MdBuild className="text-[18px] text-blue-600" />
+              Select Value
+            </label>
+            <select
+              className="w-full p-[12px_16px] text-[15px] border-2 border-[#e0e0e0] rounded-[12px] bg-white cursor-pointer transition-all duration-300 hover:border-blue-500 focus:outline-none focus:border-blue-500 focus:shadow-[0_0_0_3px_rgba(59,130,246,0.1)] disabled:bg-[#f5f5f5] disabled:cursor-not-allowed disabled:opacity-70"
+              value={selectedFeatureValue}
+              onChange={(e) => setSelectedFeatureValue(e.target.value)}
+              disabled={featureValuesLoading || loading}
+            >
+              {featureValuesLoading ? (
+                <option>Loading values...</option>
+              ) : (
+                <>
+                  <option value="">Choose a value</option>
+                  {featureValues.map((v, i) => (
+                    <option key={i} value={v}>{v}</option>
+                  ))}
+                </>
+              )}
+            </select>
+          </div>
+        )}
 
         <button
           className="bg-gradient-to-br from-blue-600 to-blue-700 text-white border-none p-[12px_28px] rounded-[12px] text-[15px] font-semibold cursor-pointer flex items-center gap-[10px] transition-all duration-300 min-w-[150px] justify-center hover:-translate-y-[2px] hover:shadow-[0_6px_20px_rgba(37,99,235,0.3)] group"

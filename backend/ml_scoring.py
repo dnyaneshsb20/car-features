@@ -46,7 +46,7 @@ from sklearn.metrics import pairwise_distances, silhouette_score
 from sklearn.preprocessing import StandardScaler
 
 if TYPE_CHECKING:
-    from car_comparator_backend import CarComparatorBackend
+    from MarketPositioning import CarComparatorBackend
 
 warnings.filterwarnings("ignore")
 
@@ -465,10 +465,10 @@ class MLScoringEngine:
                 "feature_count": feature_count}
 
     @staticmethod
-    def ppf(feature_count: int, price: Optional[float]) -> Optional[float]:
-        if not price:
+    def fpp(feature_count: int, price: Optional[float]) -> Optional[float]:
+        if not price or not feature_count:
             return None
-        return round(feature_count / price, 2)
+        return round(price / feature_count, 2)
 
     @staticmethod
     def best_dim(cat_scores: dict) -> str:
@@ -600,7 +600,7 @@ class MLScoringEngine:
                 fd     = self_api._d.features.get(p["oem"], {}).get(p["model"], {})
                 new_sc = ml.score(fd, p["variant"], pool=pool_dict)
                 p["scores"]            = new_sc
-                p["price_per_feature"] = ml.ppf(new_sc["feature_count"], p["price_lakh"])
+                p["price_per_feature"] = ml.fpp(new_sc["feature_count"], p["price_lakh"])
                 overalls.append(new_sc["overall"])
 
             winner_idx = overalls.index(max(overalls))

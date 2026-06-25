@@ -4,24 +4,22 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from fastapi.responses import JSONResponse
-from car_service import get_price_ranges_for_segment, get_segments, get_full_data
-from menu4_service import menu4_logic, get_categories, get_features
-from tab3_service import get_segments as tab3_segments
-from tab3_service import get_cars, get_features as tab3_get_features
+from PricePoint import get_price_ranges_for_segment, get_segments, get_full_data
+from MinimumPriceFeature import menu4_logic, get_categories, get_features, get_feature_values
+from FeaturePriceBucket import get_segments as tab3_segments
+from FeaturePriceBucket import get_cars, get_features as tab3_get_features
 from urllib.parse import unquote
 import os
-from car_comparator_backend import CarComparatorBackend
+from MarketPositioning import CarComparatorBackend
+from CompetitiveGap import get_all_alerts
+from VariantSimulator import get_simulator_init, run_simulation, run_simulation_v2
 
 print("APP STARTED")
 app = FastAPI()
 
 # Initialize comparator engine
-ICE_FEATURES_PATH = os.path.join(os.path.dirname(__file__), "Variant_Features_ICE.xlsx")
-EV_FEATURES_PATH = os.path.join(os.path.dirname(__file__), "Variant_Features_EV.xlsx")
-PRICING_PATH = "" # Inlined in features
-
-comparator_ice = CarComparatorBackend(ICE_FEATURES_PATH, PRICING_PATH)
-comparator_ev = CarComparatorBackend(EV_FEATURES_PATH, PRICING_PATH)
+comparator_ice = CarComparatorBackend("ICE")
+comparator_ev = CarComparatorBackend("EV")
 
 try:
     from ml_scoring import MLScoringEngine
@@ -88,6 +86,7 @@ class DispatchRequest(BaseModel):
     vehicle_type: str = "ICE"
     category: Optional[str] = None
     feature: Optional[str] = None
+    feature_value: Optional[str] = None
     segment: Optional[str] = None
     min_price: Optional[float] = None
     max_price: Optional[float] = None
@@ -102,6 +101,36 @@ class SecondDropdownRequest(BaseModel):
     type: str # 'segment', 'category', or 'oem'
     type_name: str
     vehicle_type: str = "ICE"
+
+class SimulatorInitRequest(BaseModel):
+    vehicle_type: str = "ICE"
+    tata_model: str
+    tata_variant: str = ""
+
+class SimulateVariantRequest(BaseModel):
+    vehicle_type: str = "ICE"
+    tata_model: str
+    tata_variant: str = ""
+    rival_oem: str
+    rival_model: str
+    rival_variant: str
+    added_features: list[str] = []
+    removed_features: list[str] = []
+    feature_value_overrides: dict = {}
+    target_price: Optional[float] = None
+
+class SimulateVariantV2Request(BaseModel):
+    vehicle_type: str = "ICE"
+    tata_model: str
+    tata_variant: str = ""
+    rival_oem: str
+    rival_model: str
+    rival_variant: str
+    added_features: list[str] = []
+    removed_features: list[str] = []
+    feature_value_overrides: dict = {}
+    target_price: Optional[float] = None
+    variant_name: str = "My Variant"
 
 # ================= ROUTES ================= #
 
@@ -140,8 +169,67 @@ def second_dropdown(data: SecondDropdownRequest):
         case _:
             return JSONResponse(status_code=400, content={"error": "Invalid type"})
 
+@app.post("/market-alerts")
+def market_alerts(data: DispatchRequest):
+    vehicle_type = data.vehicle_type
+    try:
+        from CompetitiveGap import get_all_alerts
+        alerts = get_all_alerts(vehicle_type)
+        return {"alerts": alerts}
+    except Exception as e:
+        print(f"Error in /market-alerts: {e}")
+        return JSONResponse(status_code=500, content={"error": str(e)})
+
+@app.post("/simulator-init")
+def simulator_init(request: SimulatorInitRequest):
+    try:
+        return get_simulator_init(request.vehicle_type, request.tata_model, request.tata_variant)
+    except Exception as e:
+        print(f"Error in /simulator-init: {e}")
+        return JSONResponse(status_code=500, content={"error": str(e)})
+
+@app.post("/simulate-variant")
+def simulate_variant_endpoint(request: SimulateVariantRequest):
+    try:
+        return run_simulation(
+            request.vehicle_type,
+            request.tata_model,
+            request.tata_variant,
+            request.rival_oem,
+            request.rival_model,
+            request.rival_variant,
+            request.added_features,
+            request.removed_features,
+            request.feature_value_overrides,
+            request.target_price
+        )
+    except Exception as e:
+        print(f"Error in /simulate-variant: {e}")
+        return JSONResponse(status_code=500, content={"error": str(e)})
+
+@app.post("/simulate-variant-v2")
+def simulate_variant_v2_endpoint(request: SimulateVariantV2Request):
+    try:
+        return run_simulation_v2(
+            request.vehicle_type,
+            request.tata_model,
+            request.tata_variant,
+            request.rival_oem,
+            request.rival_model,
+            request.rival_variant,
+            request.added_features,
+            request.removed_features,
+            request.feature_value_overrides,
+            request.target_price,
+            request.variant_name
+        )
+    except Exception as e:
+        print(f"Error in /simulate-variant-v2: {e}")
+        return JSONResponse(status_code=500, content={"error": str(e)})
+
 @app.post("/search_by_segment_price")
 @app.post("/search_by_feature")
+@app.post("/third-dropdown")
 @app.post("/car_feature_comparison")
 def api_dispatch(data: DispatchRequest):
     vehicle_type = data.vehicle_type
@@ -158,7 +246,9 @@ def api_dispatch(data: DispatchRequest):
         case "menu4":
             match data.action:
                 case "logic":
-                    return menu4_logic(data.category, data.feature, vehicle_type)
+                    return menu4_logic(data.category, data.feature, data.feature_value, vehicle_type)
+                case "feature_values":
+                    return get_feature_values(data.category, data.feature, vehicle_type)
         
         case "tab3":
             match data.action:

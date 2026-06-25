@@ -2,12 +2,15 @@ import { useState } from "react";
 import PricePoint from "./components/PricePoint.tsx";
 import MinimumPriceFeature from "./components/MinimumPriceFeature.tsx";
 import { SiTata } from "react-icons/si";
-import { FaRupeeSign, FaTags, FaSearch, FaCar, FaChartLine } from "react-icons/fa";
+import { FaRupeeSign, FaTags, FaSearch, FaCar, FaChartLine, FaBell } from "react-icons/fa";
 import { GiGearHammer } from "react-icons/gi";
 import { BsFillFuelPumpFill } from "react-icons/bs";
 import { FaChargingStation } from "react-icons/fa6";
 import FeaturePriceBucket from "./components/FeaturePriceBucket.tsx";
 import MarketPositioning from "./components/MarketPositioning.tsx";
+import CompetitiveGapAlerts from "./components/CompetitiveGapAlerts.tsx";
+import VariantSimulator from "./components/VariantSimulator.tsx";
+import { FaFlask } from "react-icons/fa";
 
 function App() {
   const [mode, setMode] = useState<string>("price");
@@ -169,6 +172,62 @@ function App() {
             <div className="absolute inset-0 bg-gradient-to-r from-blue-50 to-blue-100 transform scale-x-0 group-hover:scale-x-100 transition-transform duration-300 origin-left"></div>
           )}
         </button>
+
+        {/* BUTTON 5 */}
+        <button
+          onClick={() => setMode("alerts")}
+          className={`group relative px-5 md:px-6 py-2.5 md:py-3 rounded-xl font-semibold text-sm md:text-base transition-all duration-300 transform hover:scale-105 hover:shadow-xl overflow-hidden ${
+            mode === "alerts"
+              ? "bg-gradient-to-r from-blue-600 to-blue-700 text-white shadow-md shadow-blue-500/30"
+              : "bg-white border-2 border-gray-300 text-gray-700 hover:border-blue-400 hover:shadow-md"
+          }`}
+        >
+          <span className="relative z-10 flex items-center gap-2">
+            <FaBell
+              className={`text-lg md:text-xl transition-all duration-300 group-hover:scale-110 ${
+                mode === "alerts" ? "text-white" : "text-blue-600"
+              }`}
+            />
+            Competitive Gap Alerts
+            <GiGearHammer
+              className={`text-sm md:text-base transition-all duration-300 group-hover:translate-x-1 ${
+                mode === "alerts" ? "text-white" : "text-blue-500"
+              }`}
+            />
+          </span>
+
+          {mode !== "alerts" && (
+            <div className="absolute inset-0 bg-gradient-to-r from-blue-50 to-blue-100 transform scale-x-0 group-hover:scale-x-100 transition-transform duration-300 origin-left"></div>
+          )}
+        </button>
+
+        {/* BUTTON 6: Simulator */}
+        <button
+          onClick={() => setMode("simulator")}
+          className={`group relative px-5 md:px-6 py-2.5 md:py-3 rounded-xl font-semibold text-sm md:text-base transition-all duration-300 transform hover:scale-105 hover:shadow-xl overflow-hidden ${
+            mode === "simulator"
+              ? "bg-gradient-to-r from-blue-600 to-blue-700 text-white shadow-md shadow-blue-500/30"
+              : "bg-white border-2 border-gray-300 text-gray-700 hover:border-blue-400 hover:shadow-md"
+          }`}
+        >
+          <span className="relative z-10 flex items-center gap-2">
+            <FaFlask
+              className={`text-lg md:text-xl transition-all duration-300 group-hover:scale-110 ${
+                mode === "simulator" ? "text-white" : "text-blue-600"
+              }`}
+            />
+            Variant Simulator & Planner
+            <GiGearHammer
+              className={`text-sm md:text-base transition-all duration-300 group-hover:translate-x-1 ${
+                mode === "simulator" ? "text-white" : "text-blue-500"
+              }`}
+            />
+          </span>
+
+          {mode !== "simulator" && (
+            <div className="absolute inset-0 bg-gradient-to-r from-blue-50 to-blue-100 transform scale-x-0 group-hover:scale-x-100 transition-transform duration-300 origin-left"></div>
+          )}
+        </button>
         </div>
       </div>
 
@@ -191,6 +250,8 @@ function App() {
         {mode === "feature" && <MinimumPriceFeature vehicleType={vehicleType} />}
         {mode === "tab3" && <FeaturePriceBucket vehicleType={vehicleType} />}
         {mode === "market" && <MarketPositioning vehicleType={vehicleType} />}
+        {mode === "alerts" && <CompetitiveGapAlerts vehicleType={vehicleType} />}
+        {mode === "simulator" && <VariantSimulator vehicleType={vehicleType} />}
       </div>
     </div>
   );

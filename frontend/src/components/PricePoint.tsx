@@ -67,6 +67,7 @@ interface Car {
   car: string;
   oem: string;
   variants: Variant[];
+  categorized_features?: Record<string, string[]>;
 }
 
 interface PriceRange {
@@ -93,6 +94,7 @@ function PricePoint({ vehicleType = "ICE" }: { vehicleType?: string }) {
   const [visibleFeatures, setVisibleFeatures] = useState<Record<string, string[]>>({});
   const [tempFeatures, setTempFeatures] = useState<Record<string, string[]>>({});
   const [selectedCategories, setSelectedCategories] = useState<Record<string, string[]>>({});
+  const [tempCategories, setTempCategories] = useState<Record<string, string[]>>({});
   const [filterSearch, setFilterSearch] = useState<string>("");
   const [catSearch, setCatSearch] = useState<string>("");
   const [segmentsLoading, setSegmentsLoading] = useState<boolean>(true);
@@ -153,6 +155,7 @@ function PricePoint({ vehicleType = "ICE" }: { vehicleType?: string }) {
     setTempFeatures({});
     setOpenDropdown({});
     setSelectedCategories({});
+    setTempCategories({});
     setLoading(true);
 
     const range = dynamicRanges[Number(selectedRange)];
@@ -186,7 +189,18 @@ function PricePoint({ vehicleType = "ICE" }: { vehicleType?: string }) {
           const key = car.car + "_" + car.oem;
 
           // Categorize and sort features alphabetically
-          const categorized = car.variants[0].features.categorized_features || {};
+          const categorized: Record<string, string[]> = {};
+          car.variants.forEach(v => {
+            Object.entries(v.features.categorized_features || {}).forEach(([cat, feats]) => {
+              if (!categorized[cat]) categorized[cat] = [];
+              feats.forEach(f => {
+                if (!categorized[cat].includes(f)) {
+                  categorized[cat].push(f);
+                }
+              });
+            });
+          });
+          car.categorized_features = categorized;
           const sortedAllFeatures: string[] = [];
           const seen = new Set<string>();
 
@@ -237,6 +251,7 @@ function PricePoint({ vehicleType = "ICE" }: { vehicleType?: string }) {
         setVisibleFeatures({});
         setTempFeatures(temp);
         setSelectedCategories(cats);
+        setTempCategories(cats);
         setLoading(false);
       })
       .catch(err => {
@@ -255,15 +270,36 @@ function PricePoint({ vehicleType = "ICE" }: { vehicleType?: string }) {
   const exportToExcel = () => {
     if (cars.length === 0) return;
 
+    const getCleanHex = (hex: string): string => {
+      return hex.replace('#', '').toUpperCase();
+    };
+
+    const getLightTintHex = (hex: string, tintFactor = 0.9): string => {
+      const clean = hex.replace('#', '');
+      const r = parseInt(clean.slice(0, 2), 16);
+      const g = parseInt(clean.slice(2, 4), 16);
+      const b = parseInt(clean.slice(4, 6), 16);
+      
+      const tr = Math.round(r * (1 - tintFactor) + 255 * tintFactor);
+      const tg = Math.round(g * (1 - tintFactor) + 255 * tintFactor);
+      const tb = Math.round(b * (1 - tintFactor) + 255 * tintFactor);
+      
+      return [tr, tg, tb].map(x => x.toString(16).padStart(2, '0')).join('').toUpperCase();
+    };
+
     const wb = XLSX.utils.book_new();
     const allData: any[][] = [];
     const merges: XLSX.Range[] = [];
-    const boldCells = new Set<string>();
+    const cellStyles: Record<string, any> = {};
 
     // Add Main Header
     if (searchInfo) {
       allData.push([`Currently showing ${searchInfo.segment} in ${searchInfo.range}`]);
-      boldCells.add(XLSX.utils.encode_cell({ r: 0, c: 0 }));
+      const headerCellId = XLSX.utils.encode_cell({ r: 0, c: 0 });
+      cellStyles[headerCellId] = {
+        font: { bold: true, sz: 12, color: { rgb: "1E3A8A" } },
+        alignment: { vertical: 'middle', horizontal: 'left' }
+      };
       allData.push([]); // Blank line
     }
 
@@ -284,7 +320,7 @@ function PricePoint({ vehicleType = "ICE" }: { vehicleType?: string }) {
         const selectedCats = selectedCategories[key] || [];
         if (selectedCats.length > 0) {
           for (const cat of selectedCats) {
-            if ((car.variants[0].features.categorized_features[cat] || []).includes(feature)) {
+            if ((car.categorized_features![cat] || []).includes(feature)) {
               return cat;
             }
           }
@@ -301,15 +337,27 @@ function PricePoint({ vehicleType = "ICE" }: { vehicleType?: string }) {
 
       // 1. Car Title Row
       allData.push([`${car.oem} ${car.car}`.toUpperCase()]);
-      boldCells.add(XLSX.utils.encode_cell({ r: currentRow, c: 0 }));
+      const titleCellId = XLSX.utils.encode_cell({ r: currentRow, c: 0 });
+      cellStyles[titleCellId] = {
+        font: { bold: true, sz: 12, color: { rgb: "1E3A8A" } },
+        alignment: { vertical: 'middle', horizontal: 'left' }
+      };
       currentRow++;
 
       // 2. Build Category Header Row and Feature Header Row
       const categoryRow: any[] = ["Variant"];
       const featureRow: any[] = [""];
 
-      boldCells.add(XLSX.utils.encode_cell({ r: currentRow, c: 0 }));
-      boldCells.add(XLSX.utils.encode_cell({ r: currentRow + 1, c: 0 }));
+      // Style variant headers
+      const varHeaderId = XLSX.utils.encode_cell({ r: currentRow, c: 0 });
+      cellStyles[varHeaderId] = {
+        font: { bold: true, sz: 10, color: { rgb: "374151" } },
+        alignment: { vertical: 'middle', horizontal: 'center' }
+      };
+      const emptyHeaderId = XLSX.utils.encode_cell({ r: currentRow + 1, c: 0 });
+      cellStyles[emptyHeaderId] = {
+        alignment: { vertical: 'middle', horizontal: 'center' }
+      };
 
       let currentCol = 1;
       const categoryGroups: { name: string; start: number; end: number }[] = [];
@@ -317,18 +365,34 @@ function PricePoint({ vehicleType = "ICE" }: { vehicleType?: string }) {
 
       allFeatures.forEach((feature) => {
         const cat = getFeatureCategoryInternal(feature);
+        const catColor = DIM_COLORS[cat] || '#1F2937';
         featureRow.push(feature);
-        boldCells.add(XLSX.utils.encode_cell({ r: currentRow + 1, c: currentCol }));
+
+        // Style the feature header cell
+        const featCellId = XLSX.utils.encode_cell({ r: currentRow + 1, c: currentCol });
+        cellStyles[featCellId] = {
+          font: { bold: true, sz: 9, color: { rgb: getCleanHex(catColor) } },
+          fill: { fgColor: { rgb: getLightTintHex(catColor, 0.82) } },
+          alignment: { vertical: 'middle', horizontal: 'center', wrapText: true }
+        };
 
         if (cat !== lastCat) {
           categoryGroups.push({ name: cat, start: currentCol, end: currentCol });
           categoryRow.push(cat);
-          boldCells.add(XLSX.utils.encode_cell({ r: currentRow, c: currentCol }));
           lastCat = cat;
         } else {
           categoryRow.push("");
           categoryGroups[categoryGroups.length - 1].end = currentCol;
         }
+
+        // Apply category fill to all category header cells in the merged group
+        const catCellId = XLSX.utils.encode_cell({ r: currentRow, c: currentCol });
+        cellStyles[catCellId] = {
+          font: { bold: true, sz: 10, color: { rgb: "FFFFFF" } },
+          fill: { fgColor: { rgb: getCleanHex(catColor) } },
+          alignment: { vertical: 'middle', horizontal: 'center' }
+        };
+
         currentCol++;
       });
 
@@ -351,12 +415,42 @@ function PricePoint({ vehicleType = "ICE" }: { vehicleType?: string }) {
       sortedVariants.forEach(v => {
         const variantInfo = `${v.variant}\n(₹ ${v.price} L)${v.features.values?.["Tag"] ? `\n[${v.features.values["Tag"]}]` : ""}`;
         const rowData: any[] = [variantInfo];
-        boldCells.add(XLSX.utils.encode_cell({ r: currentRow, c: 0 }));
 
+        const varCellId = XLSX.utils.encode_cell({ r: currentRow, c: 0 });
+        cellStyles[varCellId] = {
+          font: { bold: true, sz: 10 },
+          alignment: { vertical: 'middle', horizontal: 'center', wrapText: true }
+        };
+
+        let tempColIdx = 1;
         allFeatures.forEach(feature => {
           const isAvailable = v.features.available.includes(feature);
           const val = v.features.values?.[feature];
-          rowData.push(val ? val : (isAvailable ? "✔" : "✘"));
+          const displayVal = val ? val : (isAvailable ? "✔" : "✘");
+          rowData.push(displayVal);
+
+          const cat = getFeatureCategoryInternal(feature);
+          const catColor = DIM_COLORS[cat] || '#1F2937';
+          const valCellId = XLSX.utils.encode_cell({ r: currentRow, c: tempColIdx });
+
+          let fontColor = "374151";
+          let isValueBold = false;
+
+          if (displayVal === "✔") {
+            fontColor = "16A34A";
+            isValueBold = true;
+          } else if (displayVal === "✘") {
+            fontColor = "DC2626";
+            isValueBold = true;
+          }
+
+          cellStyles[valCellId] = {
+            font: { bold: isValueBold, sz: 10, color: { rgb: fontColor } },
+            fill: { fgColor: { rgb: getLightTintHex(catColor, 0.94) } },
+            alignment: { vertical: 'middle', horizontal: 'center' }
+          };
+
+          tempColIdx++;
         });
 
         allData.push(rowData);
@@ -371,15 +465,16 @@ function PricePoint({ vehicleType = "ICE" }: { vehicleType?: string }) {
     const ws = XLSX.utils.aoa_to_sheet(allData);
 
     // Apply Styles to all cells
-    const borderStyle = { style: 'thin', color: { rgb: "000000" } };
+    const borderStyle = { style: 'thin', color: { rgb: "D1D5DB" } };
     for (let cellId in ws) {
       if (cellId[0] === '!') continue;
       const cell = ws[cellId];
-      const isBold = boldCells.has(cellId);
+      const customStyle = cellStyles[cellId] || {};
 
       cell.s = {
-        font: { bold: isBold, sz: 10 },
-        alignment: { vertical: 'middle', horizontal: 'center', wrapText: true },
+        font: { sz: 10, ...customStyle.font },
+        alignment: { vertical: 'middle', horizontal: 'center', wrapText: true, ...customStyle.alignment },
+        ...(customStyle.fill ? { fill: customStyle.fill } : {}),
         border: {
           top: borderStyle,
           bottom: borderStyle,
@@ -519,14 +614,14 @@ function PricePoint({ vehicleType = "ICE" }: { vehicleType?: string }) {
           const totalFeaturesForSelected = new Set(
             (selectedCategories[key] || [])
               .filter(cat => cat.toLowerCase() !== "price")
-              .flatMap(cat => car.variants[0].features.categorized_features[cat] || [])
+              .flatMap(cat => car.categorized_features![cat] || [])
           ).size;
 
           const getFeatureCategory = (feature: string) => {
             const selectedCats = selectedCategories[key] || [];
             if (selectedCats.length > 0) {
               for (const cat of selectedCats) {
-                if ((car.variants[0].features.categorized_features[cat] || []).includes(feature)) {
+                if ((car.categorized_features![cat] || []).includes(feature)) {
                   return cat;
                 }
               }
@@ -609,12 +704,15 @@ function PricePoint({ vehicleType = "ICE" }: { vehicleType?: string }) {
                           : "bg-white border-gray-300 text-gray-700 hover:bg-gray-50"
                           }`}
                         onClick={() => {
+                          if (currentOpen !== 'category') {
+                            setTempCategories(prev => ({...prev, [key]: selectedCategories[key] || []}));
+                          }
                           toggleDropdown(key, 'category');
                           setCatSearch("");
                         }}
                       >
                         {/* <MdCategory className="text-[16px]" /> */}
-                        <span>Category : {(selectedCategories[key] || []).length === Object.keys(car.variants[0].features.categorized_features || {}).filter(c => c.toLowerCase() !== 'price' && c.toLowerCase() !== 'tag').length ? "All" : (selectedCategories[key] || []).length}</span>
+                        <span>Category : {(selectedCategories[key] || []).length === Object.keys(car.categorized_features! || {}).filter(c => c.toLowerCase() !== 'price' && c.toLowerCase() !== 'tag').length ? "All" : (selectedCategories[key] || []).length}</span>
                         {currentOpen === 'category' ? <FaChevronUp /> : <FaChevronDown />}
                       </button>
 
@@ -635,15 +733,15 @@ function PricePoint({ vehicleType = "ICE" }: { vehicleType?: string }) {
                               <button
                                 className="flex-1 text-[11px] font-semibold py-1.5 rounded border border-gray-300 bg-white text-gray-700 hover:bg-gray-50"
                                 onClick={() => {
-                                  const allCats = Object.keys(car.variants[0].features.categorized_features || {}).filter(c => c.toLowerCase() !== 'price' && c.toLowerCase() !== 'tag');
-                                  setSelectedCategories(prev => ({ ...prev, [key]: allCats }));
+                                  const allCats = Object.keys(car.categorized_features! || {}).filter(c => c.toLowerCase() !== 'price' && c.toLowerCase() !== 'tag');
+                                  setTempCategories(prev => ({ ...prev, [key]: allCats }));
                                 }}
                               >
                                 Selct all
                               </button>
                               <button
                                 className="flex-1 text-[11px] font-semibold py-1.5 rounded border border-gray-300 bg-white text-gray-700 hover:bg-gray-50"
-                                onClick={() => setSelectedCategories(prev => ({ ...prev, [key]: [] }))}
+                                onClick={() => setTempCategories(prev => ({ ...prev, [key]: [] }))}
                               >
                                 Deselect all
                               </button>
@@ -651,7 +749,7 @@ function PricePoint({ vehicleType = "ICE" }: { vehicleType?: string }) {
                           </div>
                           <div className="p-2 max-h-[300px] overflow-y-auto">
                             <div className="flex flex-col">
-                              {Object.keys(car.variants[0].features.categorized_features || {})
+                              {Object.keys(car.categorized_features! || {})
                                 .filter(cat => cat.toLowerCase() !== 'price' && cat.toLowerCase() !== 'tag')
                                 .sort()
                                 .filter(cat => cat.toLowerCase().includes(catSearch.toLowerCase()))
@@ -660,10 +758,10 @@ function PricePoint({ vehicleType = "ICE" }: { vehicleType?: string }) {
                                     <input
                                       type="checkbox"
                                       className="w-4 h-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
-                                      checked={(selectedCategories[key] || []).includes(cat)}
+                                      checked={(tempCategories[key] || []).includes(cat)}
                                       onChange={(e) => {
                                         const isChecked = e.target.checked;
-                                        setSelectedCategories(prev => {
+                                        setTempCategories(prev => {
                                           const current = prev[key] || [];
                                           const updated = isChecked ? [...current, cat] : current.filter(c => c !== cat);
                                           return { ...prev, [key]: updated };
@@ -671,7 +769,7 @@ function PricePoint({ vehicleType = "ICE" }: { vehicleType?: string }) {
 
                                         // If deselecting a category, remove its features from the selection
                                         if (!isChecked) {
-                                          const featuresToRemove = new Set(car.variants[0].features.categorized_features[cat] || []);
+                                          const featuresToRemove = new Set(car.categorized_features![cat] || []);
                                           setTempFeatures(prev => ({
                                             ...prev,
                                             [key]: (prev[key] || []).filter(f => !featuresToRemove.has(f))
@@ -693,13 +791,14 @@ function PricePoint({ vehicleType = "ICE" }: { vehicleType?: string }) {
                             <button
                               className="w-full py-2 bg-blue-600 text-white rounded text-[13px] font-bold hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed"
                               onClick={() => {
-                                const currentCats = selectedCategories[key] || [];
-                                const allFeaturesInCats = currentCats.flatMap(cat => car.variants[0].features.categorized_features[cat] || []);
+                                const currentCats = tempCategories[key] || [];
+                                const allFeaturesInCats = currentCats.flatMap(cat => car.categorized_features![cat] || []);
+                                setSelectedCategories(prev => ({ ...prev, [key]: currentCats }));
                                 setVisibleFeatures(prev => ({ ...prev, [key]: allFeaturesInCats }));
                                 setTempFeatures(prev => ({ ...prev, [key]: allFeaturesInCats }));
                                 toggleDropdown(key, 'category');
                               }}
-                              disabled={(selectedCategories[key] || []).length === 0}
+                              disabled={(tempCategories[key] || []).length === 0}
                             >
                               Done
                             </button>
@@ -744,7 +843,7 @@ function PricePoint({ vehicleType = "ICE" }: { vehicleType?: string }) {
                                 className="flex-1 text-[11px] font-semibold py-1.5 rounded border border-gray-300 bg-white text-gray-700 hover:bg-gray-50"
                                 onClick={() => {
                                   const currentCats = selectedCategories[key] || [];
-                                  const feats = currentCats.flatMap(cat => car.variants[0].features.categorized_features[cat] || []);
+                                  const feats = currentCats.flatMap(cat => car.categorized_features![cat] || []);
                                   setTempFeatures(prev => ({ ...prev, [key]: [...new Set([...(prev[key] || []), ...feats])] }));
                                 }}
                               >
@@ -754,7 +853,7 @@ function PricePoint({ vehicleType = "ICE" }: { vehicleType?: string }) {
                                 className="flex-1 text-[11px] font-semibold py-1.5 rounded border border-gray-300 bg-white text-gray-700 hover:bg-gray-50"
                                 onClick={() => {
                                   const currentCats = selectedCategories[key] || [];
-                                  const featsToClear = new Set(currentCats.flatMap(cat => car.variants[0].features.categorized_features[cat] || []));
+                                  const featsToClear = new Set(currentCats.flatMap(cat => car.categorized_features![cat] || []));
                                   setTempFeatures(prev => ({ ...prev, [key]: (prev[key] || []).filter(f => !featsToClear.has(f)) }));
                                 }}
                               >
@@ -766,7 +865,7 @@ function PricePoint({ vehicleType = "ICE" }: { vehicleType?: string }) {
                           <div className="p-2 max-h-[300px] overflow-y-auto">
                             <div className="flex flex-col gap-1">
                               {(selectedCategories[key] || [])
-                                .flatMap(cat => (car.variants[0].features.categorized_features[cat] || []).map(f => ({ feature: f, category: cat })))
+                                .flatMap(cat => (car.categorized_features![cat] || []).map(f => ({ feature: f, category: cat })))
                                 .sort((a, b) => a.category.localeCompare(b.category) || a.feature.localeCompare(b.feature))
                                 .filter(item => item.feature.toLowerCase().includes(filterSearch.toLowerCase()))
                                 .map((item, idx, arr) => {

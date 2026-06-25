@@ -2,11 +2,13 @@ import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import BASE_URL from '../util';
 import { SiTata } from "react-icons/si";
-import { FaCheckCircle, FaTimesCircle, FaInfoCircle, FaChevronDown, FaChevronUp, FaSearch } from "react-icons/fa";
+import { FaCheckCircle, FaTimesCircle, FaInfoCircle, FaChevronDown, FaChevronUp, FaSearch, FaFilePdf } from "react-icons/fa";
 import { MdCategory } from "react-icons/md";
 import { BsGrid3X3GapFill } from "react-icons/bs";
 import { PiMicrosoftExcelLogoFill } from "react-icons/pi";
 import * as XLSX from 'xlsx-js-style';
+import jsPDF from 'jspdf';
+import autoTable from 'jspdf-autotable';
 
 // const TATA_RIVALS: Record<string, string[]> = {
 //   'Punch': ['Exter', 'Kiger', 'Magnite', 'Fronx'],
@@ -56,10 +58,17 @@ interface ScorecardItem {
   variant_tag?: string;
 }
 
-interface FeatureTableRow {
+export interface SOPData {
+  hasFeature: boolean;
+  sopType?: 'S' | 'O' | 'P' | null;
+  sopPrice?: number | null;
+  packName?: string | null;
+}
+
+export interface FeatureTableRow {
   category: string;
   feature: string;
-  values: boolean[];
+  values: (SOPData | boolean | string)[];
   winner_index: number | null;
 }
 
@@ -79,6 +88,43 @@ interface PriceRangeData {
     max: number;
   }
 }
+
+/** Extract boolean "has feature" from SOPData objects or plain boolean/string values */
+const getFeatureTruth = (v: SOPData | boolean | string): boolean => {
+  if (typeof v === 'object' && v !== null && 'hasFeature' in v) {
+    return (v as SOPData).hasFeature;
+  }
+  return !!v;
+};
+
+/** Format SOP price into a human-readable string like ₹50k or ₹1.5L */
+const formatSOPPrice = (rupees: number): string => {
+  if (rupees >= 100000) {
+    const lakhs = rupees / 100000;
+    return `₹${lakhs % 1 === 0 ? lakhs.toFixed(0) : lakhs.toFixed(1)}L`;
+  }
+  return `₹${(rupees / 1000).toFixed(0)}k`;
+};
+
+/** Extract a display string for Excel export from a feature value */
+const getFeatureDisplayValue = (v: SOPData | boolean | string): string => {
+  if (typeof v === 'object' && v !== null && 'hasFeature' in v) {
+    const sop = v as SOPData;
+    if (!sop.hasFeature) return 'NO';
+    if (sop.sopType === 'S') return 'Standard';
+    if (sop.sopType === 'P') {
+      const price = sop.sopPrice && sop.sopPrice > 0 ? ` + ${formatSOPPrice(sop.sopPrice)}` : '';
+      return `Standard${price}`;
+    }
+    if (sop.sopType === 'O') {
+      const price = sop.sopPrice && sop.sopPrice > 0 ? ` + ${formatSOPPrice(sop.sopPrice)}` : '';
+      return `Optional${price}`;
+    }
+    return 'YES';
+  }
+  if (typeof v === 'string') return v;
+  return v ? 'YES' : 'NO';
+};
 
 const MarketPositioning = ({ vehicleType = "ICE" }: { vehicleType?: string }) => {
   const [oems, setOems] = useState<string[]>([]);
@@ -102,10 +148,12 @@ const MarketPositioning = ({ vehicleType = "ICE" }: { vehicleType?: string }) =>
 
   const [hideCommon, setHideCommon] = useState<boolean>(false);
   const [showWinner, setShowWinner] = useState<boolean>(true);
-  const [showPPF, setShowPPF] = useState<boolean>(true);
+  const [showFPP, setShowFPP] = useState<boolean>(true);
   const [showScoreNote, setShowScoreNote] = useState<boolean>(false);
   const [showAdvantages, setShowAdvantages] = useState<boolean>(false);
   const [showDisadvantages, setShowDisadvantages] = useState<boolean>(false);
+  const [highlightBenchmark, setHighlightBenchmark] = useState<boolean>(false);
+  const [showSOP, setShowSOP] = useState<boolean>(false);
 
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string>("");
@@ -291,7 +339,7 @@ const MarketPositioning = ({ vehicleType = "ICE" }: { vehicleType?: string }) =>
 
     // --- SECTION B: DETAILED COMPARISON TABLE ---
     rows.push([{ v: "DETAILED FEATURE COMPARISON", s: sectionHeaderStyle }]);
-    
+
     const tableHeader = ["Category", "Feature"];
     result.scorecard.forEach(sc => tableHeader.push(`${sc.oem} ${sc.model} ${sc.variant}`));
     rows.push(tableHeader.map(h => ({ v: h, s: headerStyle })));
@@ -313,11 +361,11 @@ const MarketPositioning = ({ vehicleType = "ICE" }: { vehicleType?: string }) =>
 
     if (hideCommon || showAdvantages || showDisadvantages) {
       filtered_table = filtered_table.filter(row => {
-        const tataHas = !!row.values[0];
+        const tataHas = getFeatureTruth(row.values[0]);
         const others = row.values.slice(1);
-        const allOthersHave = others.length > 0 && others.every(v => !!v);
-        const allOthersLack = others.length > 0 && others.every(v => !v);
-        const allSame = row.values.every(v => !!v === !!row.values[0]);
+        const allOthersHave = others.length > 0 && others.every(v => getFeatureTruth(v));
+        const allOthersLack = others.length > 0 && others.every(v => !getFeatureTruth(v));
+        const allSame = row.values.every(v => getFeatureTruth(v) === getFeatureTruth(row.values[0]));
 
         if (showAdvantages && showDisadvantages) return !allSame;
         if (showAdvantages) return tataHas && allOthersLack;
@@ -344,8 +392,8 @@ const MarketPositioning = ({ vehicleType = "ICE" }: { vehicleType?: string }) =>
             { v: cat, s: categoryStyle },
             { v: rowData.feature, s: cellStyle }
           ];
-          rowData.values.forEach((v: boolean) => {
-            rowArr.push({ v: v ? "YES" : "NO", s: cellStyle });
+          rowData.values.forEach((v: SOPData | boolean | string) => {
+            rowArr.push({ v: getFeatureDisplayValue(v), s: cellStyle });
           });
           rows.push(rowArr);
         });
@@ -373,7 +421,327 @@ const MarketPositioning = ({ vehicleType = "ICE" }: { vehicleType?: string }) =>
     XLSX.writeFile(workbook, `Market_Analysis_${tataModel}.xlsx`);
   };
 
+  const generateBattleCardPDF = () => {
+    if (!result || result.scorecard.length < 2) {
+      alert("Please compare TATA with at least one rival to generate a Battle-Card.");
+      return;
+    }
 
+    const doc = new jsPDF('p', 'pt', 'a4');
+    const pageWidth = doc.internal.pageSize.getWidth();
+
+    const tata = result.scorecard[0];
+    const rival = result.scorecard[1];
+
+    // Professional Color Palette
+    const colors: Record<string, [number, number, number]> = {
+      primary: [0, 102, 204],
+      secondary: [51, 51, 51],
+      accent: [255, 140, 0],
+      success: [0, 153, 102],
+      danger: [220, 53, 69],
+      lightBg: [248, 249, 250],
+      white: [255, 255, 255],
+      textDark: [33, 37, 41],
+      textLight: [108, 117, 126]
+    };
+
+    // Header Decoration
+    const addHeaderDecoration = () => {
+      doc.setFillColor(...colors.primary);
+      doc.rect(0, 0, pageWidth, 6, 'F');
+      doc.setFillColor(...colors.primary);
+      doc.rect(0, 6, pageWidth, 95, 'F');
+      doc.setDrawColor(...colors.accent);
+      doc.setLineWidth(3);
+      doc.line(0, 101, 180, 101);
+    };
+
+    // Header Section - NO TRUNCATION
+    addHeaderDecoration();
+
+    doc.setTextColor(...colors.white);
+    doc.setFontSize(28);
+    doc.setFont("helvetica", "bold");
+    doc.text("BATTLE CARD", 40, 50);
+
+    doc.setFontSize(11);
+    doc.setFont("helvetica", "normal");
+    doc.text("DEALERSHIP COMPETITIVE ANALYSIS", 40, 70);
+
+    // Show full vehicle names - NO DOTS
+    doc.setFontSize(13);
+    doc.setFont("helvetica", "bold");
+
+    // const tataFullName = `${tata.model} ${tata.variant}`;
+    // const rivalFullName = `${rival.oem} ${rival.model} ${rival.variant}`;
+
+    // doc.text(tataFullName, 40, 95);
+
+    // doc.setTextColor(...colors.accent);
+    // doc.setFontSize(13);
+    // doc.text("VS", 280, 95);
+
+    // doc.setTextColor(...colors.white);
+    // doc.setFontSize(13);
+
+    // Handle long rival name - use smaller font if needed
+    // if (rivalFullName.length > 35) {
+    //   doc.setFontSize(11);
+    // }
+    // doc.text(rivalFullName, 320, 95);
+
+    // Scorecard Section
+    let currentY = 125;
+
+    // Section Header
+    doc.setFillColor(...colors.lightBg);
+    doc.rect(40, currentY, pageWidth - 80, 35, 'F');
+    doc.setDrawColor(...colors.primary);
+    doc.setLineWidth(2);
+    doc.line(40, currentY + 35, pageWidth - 40, currentY + 35);
+
+    doc.setTextColor(...colors.primary);
+    doc.setFontSize(16);
+    doc.setFont("helvetica", "bold");
+    doc.text("PERFORMANCE SCORECARD", 50, currentY + 22);
+
+    currentY += 45;
+
+    // Helper to format price - FIXED: No extra 1 before price
+    const formatPrice = (price: any) => {
+      if (price === null || price === undefined) return 'N/A';
+      // Format as "₹12.64 Lakhs" or "₹1,26,400" - clean without leading 1 issue
+      const priceNum = parseFloat(price);
+      if (priceNum > 100) {
+        // If price is in lakhs already (like 126.40)
+        return `Rs. ${priceNum.toFixed(2)} Lakhs`;
+      } else if (priceNum > 10 && priceNum < 100) {
+        // If price is in lakhs
+        return `Rs. ${priceNum.toFixed(2)} Lakhs`;
+      } else {
+        // If price is in actual rupees
+        return `Rs. ${priceNum.toLocaleString('en-IN')}`;
+      }
+    };
+
+    // Helper to determine winner text
+    const getWinnerText = (tataVal: any, rivalVal: any, isPrice = false) => {
+      if (isPrice) {
+        if (tataVal < rivalVal) return 'TATA';
+        if (tataVal > rivalVal) return 'Rival';
+        return 'Tie';
+      }
+      if (tataVal > rivalVal) return 'TATA';
+      if (tataVal < rivalVal) return 'Rival';
+      return 'Tie';
+    };
+
+    // Scorecard Table - FULL TEXT, NO TRUNCATION
+    autoTable(doc, {
+      startY: currentY,
+      head: [['METRIC', `TATA ${tata.model}`, `${rival.oem} ${rival.model}`, 'WINNER']],
+      body: [
+        [
+          'Variant',
+          tata.variant,
+          rival.variant,
+          tata.variant === rival.variant ? 'Tie' : '—'
+        ],
+        [
+          'Price',
+          formatPrice(tata.price_lakh),
+          formatPrice(rival.price_lakh),
+          (tata.price_lakh !== null && rival.price_lakh !== null) ? getWinnerText(tata.price_lakh, rival.price_lakh, true) : '—'
+        ],
+        [
+          'ML Score',
+          `${tata.overall}/100`,
+          `${rival.overall}/100`,
+          getWinnerText(tata.overall, rival.overall, false)
+        ],
+        [
+          'Total Features',
+          tata.feature_count.toString(),
+          rival.feature_count.toString(),
+          getWinnerText(tata.feature_count, rival.feature_count, false)
+        ],
+      ],
+      theme: 'striped',
+      headStyles: {
+        fillColor: colors.primary,
+        textColor: [255, 255, 255],
+        fontStyle: 'bold',
+        halign: 'center',
+        fontSize: 10,
+        cellPadding: 10
+      },
+      bodyStyles: { fontSize: 10, textColor: colors.textDark, cellPadding: 8 },
+      columnStyles: {
+        0: { cellWidth: 90, fontStyle: 'bold', fillColor: colors.lightBg },
+        1: { cellWidth: 150, halign: 'center' },  // Increased width for full text
+        2: { cellWidth: 150, halign: 'center' },  // Increased width for full text
+        3: { cellWidth: 60, halign: 'center', fontStyle: 'bold' }
+      },
+      alternateRowStyles: { fillColor: [245, 245, 245] },
+      margin: { left: 40, right: 40 }
+    });
+
+    currentY = (doc as any).lastAutoTable.finalY + 25;
+
+    // Extract Advantages
+    const tataAdvantages: string[][] = [];
+    const rivalAdvantages: string[][] = [];
+
+    result.feature_table.forEach(row => {
+      const tHas = getFeatureTruth(row.values[0]);
+      const rHas = getFeatureTruth(row.values[1]);
+      if (tHas && !rHas) tataAdvantages.push([row.category, row.feature]);
+      if (!tHas && rHas) rivalAdvantages.push([row.category, row.feature]);
+    });
+
+    // Function to wrap text and calculate row height
+    // @ts-ignore
+    const getWrappedText = (text: any, maxWidth: any) => {
+      return doc.splitTextToSize(text, maxWidth);
+    };
+
+    // TATA Advantages Section - FULL CATEGORY NAMES, NO DOTS
+    if (tataAdvantages.length > 0) {
+      // Check if we need a new page
+      if (currentY > 600) {
+        doc.addPage();
+        currentY = 40;
+      }
+
+      doc.setFillColor(...colors.success);
+      doc.roundedRect(40, currentY, pageWidth - 80, 40, 5, 5, 'F');
+      doc.setTextColor(...colors.white);
+      doc.setFontSize(14);
+      doc.setFont("helvetica", "bold");
+      doc.text(`COMPETITIVE EDGE (${tataAdvantages.length} Exclusive Features)`, 55, currentY + 25);
+
+      currentY += 50;
+
+      // Prepare body with full text (no truncation)
+      const tableBody = tataAdvantages.map(adv => [
+        adv[0],  // Full category name
+        adv[1]   // Full feature name
+      ]);
+
+      autoTable(doc, {
+        startY: currentY,
+        head: [['CATEGORY', 'EXCLUSIVE FEATURE']],
+        body: tableBody,
+        theme: 'plain',
+        headStyles: {
+          fillColor: colors.success,
+          textColor: [255, 255, 255],
+          fontSize: 10,
+          fontStyle: 'bold',
+          cellPadding: 8
+        },
+        bodyStyles: { fontSize: 9, cellPadding: 6 },
+        columnStyles: {
+          0: { cellWidth: 130, fontStyle: 'bold', textColor: colors.success },  // Wider for full category names
+          1: { cellWidth: 'auto' }
+        },
+        margin: { left: 40, right: 40 },
+        alternateRowStyles: { fillColor: [240, 255, 240] }
+      });
+
+      currentY = (doc as any).lastAutoTable.finalY + 25;
+    }
+
+    // Rival Advantages Section (Objection Handling)
+    if (rivalAdvantages.length > 0) {
+      // Page Break Check with better spacing
+      if (currentY > 550) {
+        doc.addPage();
+        currentY = 40;
+      }
+
+      doc.setFillColor(...colors.danger);
+      doc.roundedRect(40, currentY, pageWidth - 80, 40, 5, 5, 'F');
+      doc.setTextColor(...colors.white);
+      doc.setFontSize(14);
+      doc.setFont("helvetica", "bold");
+      doc.text(`OBJECTION HANDLER (${rivalAdvantages.length} Features to Counter)`, 55, currentY + 25);
+
+      currentY += 50;
+
+      // Sales Tip Box
+      doc.setFillColor(...colors.lightBg);
+      doc.roundedRect(40, currentY, pageWidth - 80, 30, 3, 3, 'F');
+      doc.setTextColor(...colors.textLight);
+      doc.setFontSize(9);
+      doc.setFont("helvetica", "italic");
+      doc.text("Sales Tip: Acknowledge these gaps and redirect to TATA's strengths", 55, currentY + 20);
+
+      currentY += 45;
+
+      // Prepare body with FULL CATEGORY NAMES (no truncation)
+      const tableBody = rivalAdvantages.map(adv => [
+        adv[0],  // Full category name
+        adv[1],  // Full feature name
+        "Redirect to TATA"
+      ]);
+
+      autoTable(doc, {
+        startY: currentY,
+        head: [['CATEGORY', `${rival.oem} EXCLUSIVE FEATURE`, 'COUNTER STRATEGY']],
+        body: tableBody,
+        theme: 'grid',
+        headStyles: {
+          fillColor: colors.danger,
+          textColor: [255, 255, 255],
+          fontSize: 9,
+          fontStyle: 'bold',
+          cellPadding: 8
+        },
+        bodyStyles: { fontSize: 8, cellPadding: 6 },
+        columnStyles: {
+          0: { cellWidth: 100 },  // Wider for full category names
+          1: { cellWidth: 200 },
+          2: { cellWidth: 100, fontStyle: 'italic', textColor: colors.primary }
+        },
+        margin: { left: 40, right: 40 },
+        // @ts-ignore - rowHeight is not in UserOptions but keeping for functionality
+        rowHeight: 'auto',  // Auto height for wrapped text
+        alternateRowStyles: { fillColor: [255, 245, 245] }
+      });
+
+      currentY = (doc as any).lastAutoTable.finalY + 20;
+    }
+
+    // Footer with Page Numbers
+    const addFooter = () => {
+      const pageCount = doc.getNumberOfPages();
+      for (let i = 1; i <= pageCount; i++) {
+        doc.setPage(i);
+
+        // Footer line
+        doc.setDrawColor(...colors.primary);
+        doc.setLineWidth(1);
+        doc.line(40, doc.internal.pageSize.getHeight() - 40, pageWidth - 40, doc.internal.pageSize.getHeight() - 40);
+
+        // Footer text
+        doc.setFontSize(8);
+        doc.setTextColor(...colors.textLight);
+        doc.text("Confidential - For Internal Use Only", 40, doc.internal.pageSize.getHeight() - 25);
+
+        // Page numbers
+        doc.text(`Page ${i} of ${pageCount}`, pageWidth - 60, doc.internal.pageSize.getHeight() - 25);
+      }
+    };
+
+    addFooter();
+
+    // Save PDF with clean date stamp
+    const today = new Date();
+    const dateStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+    doc.save(`BattleCard_${tata.model}_vs_${rival.model}_${dateStr}.pdf`);
+  };
 
   const renderTable = () => {
     if (!result) return null;
@@ -397,11 +765,11 @@ const MarketPositioning = ({ vehicleType = "ICE" }: { vehicleType?: string }) =>
 
     if (hideCommon || showAdvantages || showDisadvantages) {
       feature_table = feature_table.filter(row => {
-        const tataHas = !!row.values[0];
+        const tataHas = getFeatureTruth(row.values[0]);
         const others = row.values.slice(1);
-        const allOthersHave = others.length > 0 && others.every(v => !!v);
-        const allOthersLack = others.length > 0 && others.every(v => !v);
-        const allSame = row.values.every(v => !!v === !!row.values[0]);
+        const allOthersHave = others.length > 0 && others.every(v => getFeatureTruth(v));
+        const allOthersLack = others.length > 0 && others.every(v => !getFeatureTruth(v));
+        const allSame = row.values.every(v => getFeatureTruth(v) === getFeatureTruth(row.values[0]));
 
         if (showAdvantages && showDisadvantages) return !allSame;
         if (showAdvantages) return tataHas && allOthersLack;
@@ -642,15 +1010,24 @@ const MarketPositioning = ({ vehicleType = "ICE" }: { vehicleType?: string }) =>
               )}
             </div>
 
-            {/* Export Button Relocated */}
+            {/* Export & Battle-Card Buttons */}
             {result && (
-              <button
-                onClick={exportToExcel}
-                className="bg-gradient-to-br from-green-600 to-green-700 text-white border-none p-[8px_16px] rounded-lg font-semibold text-[13px] cursor-pointer flex items-center gap-[8px] transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[0_6px_20px_rgba(22,163,74,0.3)] group"
-              >
-                <PiMicrosoftExcelLogoFill className="text-[16px] transition-transform duration-300 group-hover:scale-110" />
-                <span>Export to Excel</span>
-              </button>
+              <div className="flex gap-2">
+                <button
+                  onClick={generateBattleCardPDF}
+                  className="bg-gradient-to-br from-red-600 to-red-700 text-white border-none p-[8px_16px] rounded-lg font-semibold text-[13px] cursor-pointer flex items-center gap-[8px] transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[0_6px_20px_rgba(220,38,38,0.3)] group"
+                >
+                  <FaFilePdf className="text-[16px] transition-transform duration-300 group-hover:scale-110" />
+                  <span>Battle-Card (PDF)</span>
+                </button>
+                <button
+                  onClick={exportToExcel}
+                  className="bg-gradient-to-br from-green-600 to-green-700 text-white border-none p-[8px_16px] rounded-lg font-semibold text-[13px] cursor-pointer flex items-center gap-[8px] transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[0_6px_20px_rgba(22,163,74,0.3)] group"
+                >
+                  <PiMicrosoftExcelLogoFill className="text-[16px] transition-transform duration-300 group-hover:scale-110" />
+                  <span>Export to Excel</span>
+                </button>
+              </div>
             )}
           </div>
         </div>
@@ -668,7 +1045,7 @@ const MarketPositioning = ({ vehicleType = "ICE" }: { vehicleType?: string }) =>
                       <div className="text-sm font-bold">{sc.model.replace('TATA ', '')}</div>
                       <div className="text-[10px] opacity-70 font-normal">{sc.variant}</div>
                       <div className="text-[13px] text-blue-600 font-bold mt-1">
-                        {sc.price_lakh ? `₹ ${sc.price_lakh} L` : 'Price N/A'}
+                        {sc.price_lakh ? `₹ ${sc.price_lakh} Lakhs` : 'Price N/A'}
                       </div>
                       {sc.variant_tag && (
                         <div className="mt-2">
@@ -686,9 +1063,9 @@ const MarketPositioning = ({ vehicleType = "ICE" }: { vehicleType?: string }) =>
               </tr>
             </thead>
             <tbody>
-              {/* {showPPF && (
+              {/* {showFPP && (
                 <tr className="animate-fadeIn">
-                  <td className="font-semibold p-3 border-b border-[#f1f5f9] text-[#374151]">Price-per-feature</td>
+                  <td className="font-semibold p-3 border-b border-[#f1f5f9] text-[#374151]">Features-per-price</td>
                   {scorecard.map((sc, i) => {
                     const maxP = Math.max(...scorecard.map(s => s.price_per_feature || 0), 1);
                     const pct = sc.price_per_feature ? Math.round((sc.price_per_feature / maxP) * 100) : 0;
@@ -750,20 +1127,85 @@ const MarketPositioning = ({ vehicleType = "ICE" }: { vehicleType?: string }) =>
                   <tr key={idx} className="transition-all duration-200 hover:bg-gradient-to-r hover:from-[#f0f9ff] hover:to-white animate-row border-l-2" style={{ borderLeftColor: catColor, backgroundColor: `${catColor}10` }}>
                     <td className="p-[6px_12px] border-b border-[#f1f5f9] font-semibold text-[#374151]">{row.feature}</td>
                     {row.values.map((v, i) => {
+                      let cellBgClass = "";
+                      if (highlightBenchmark && i > 0) {
+                        const tataHas = getFeatureTruth(row.values[0]);
+                        const rivalHas = getFeatureTruth(v);
+                        if (tataHas && !rivalHas) {
+                          cellBgClass = "bg-red-50 shadow-[inset_0_0_0_1px_rgba(239,68,68,0.3)]";
+                        } else if (!tataHas && rivalHas) {
+                          cellBgClass = "bg-green-50 shadow-[inset_0_0_0_1px_rgba(34,197,94,0.3)]";
+                        }
+                      }
+
                       return (
-                        <td key={i} className="p-[6px_12px] border-b border-[#f1f5f9] text-center">
-                          <div className={`inline-flex items-center justify-center p-[6px] rounded-full text-[12px] font-semibold transition-all duration-200 ${v
-                            ? "text-[#16a34a]"
-                            : "text-[#dc2626]"
-                            }`}>
-                            {typeof v === 'string' ? (
-                              <span className="text-[12px] font-bold text-[#1f2937] px-1">{v}</span>
-                            ) : v ? (
-                              <FaCheckCircle className="text-[18px] text-[#22c55e]" />
-                            ) : (
-                              <FaTimesCircle className="text-[18px] text-[#ef4444]" />
-                            )}
-                          </div>
+                        <td key={i} className={`p-[6px_12px] border-b border-[#f1f5f9] text-center transition-all duration-300 ${cellBgClass}`}>
+                          {showSOP ? (
+                            <div className="flex justify-center items-center">
+                              {(() => {
+                                let hasFeat = false;
+                                let sopType = null;
+                                let sopPrice = 0;
+                                
+                                if (typeof v === 'object' && v !== null && 'hasFeature' in v) {
+                                  hasFeat = (v as SOPData).hasFeature;
+                                  sopType = (v as SOPData).sopType;
+                                  sopPrice = (v as SOPData).sopPrice || 0;
+                                } else {
+                                  hasFeat = !!v;
+                                  sopType = 'S'; // fallback if no SOPData
+                                }
+
+                                if (!hasFeat) {
+                                  return (
+                                    <span className="inline-block bg-gray-100 text-gray-500 text-[10px] font-bold px-2 py-0.5 rounded shadow-sm border border-gray-200">
+                                      Not available
+                                    </span>
+                                  );
+                                }
+
+                                if (sopType === 'S') {
+                                  return (
+                                    <span className="inline-block bg-[#dcfce7] text-[#166534] text-[10px] font-bold px-2 py-0.5 rounded shadow-sm border border-[#bbf7d0] whitespace-nowrap">
+                                      Standard
+                                    </span>
+                                  );
+                                } else if (sopType === 'P') {
+                                  const priceStr = sopPrice > 0 ? ` + ${formatSOPPrice(sopPrice)}` : '';
+                                  return (
+                                    <span className="inline-block bg-[#f3e8ff] text-[#6b21a8] text-[10px] font-bold px-2 py-0.5 rounded shadow-sm border border-[#e9d5ff] whitespace-nowrap">
+                                      Standard{priceStr}
+                                    </span>
+                                  );
+                                } else if (sopType === 'O') {
+                                  const priceStr = sopPrice > 0 ? ` + ${formatSOPPrice(sopPrice)}` : '';
+                                  return (
+                                    <span className="inline-block bg-[#e0f2fe] text-[#075985] text-[10px] font-bold px-2 py-0.5 rounded shadow-sm border border-[#bae6fd] whitespace-nowrap">
+                                      Optional{priceStr}
+                                    </span>
+                                  );
+                                }
+                                
+                                return null;
+                              })()}
+                            </div>
+                          ) : (
+                            <div className={`inline-flex items-center justify-center p-[6px] rounded-full text-[12px] font-semibold transition-all duration-200 ${(typeof v === 'object' && v !== null && 'hasFeature' in v ? (v as SOPData).hasFeature : !!v) ? "text-[#16a34a]" : "text-[#dc2626]"}`}>
+                              {(() => {
+                                const isAvail = (typeof v === 'object' && v !== null && 'hasFeature' in v) ? (v as SOPData).hasFeature : !!v;
+                                const textVal = (typeof v === 'string') ? v : null;
+                                
+                                if (textVal) {
+                                  return <span className="text-[12px] font-bold text-[#1f2937] px-1">{textVal}</span>;
+                                }
+                                return isAvail ? (
+                                  <FaCheckCircle className="text-[18px] text-[#22c55e]" />
+                                ) : (
+                                  <FaTimesCircle className="text-[18px] text-[#ef4444]" />
+                                );
+                              })()}
+                            </div>
+                          )}
                         </td>
                       );
                     })}
@@ -817,13 +1259,13 @@ const MarketPositioning = ({ vehicleType = "ICE" }: { vehicleType?: string }) =>
                     </div>
                   </div>
                   <div className="text-right">
-                    <div className="text-[18px] font-extrabold text-[#1f2937] mb-1">{sc.price_lakh ? `₹${sc.price_lakh} L` : 'N/A'}</div>
+                    <div className="text-[18px] font-extrabold text-[#1f2937] mb-1">{sc.price_lakh ? `₹ ${sc.price_lakh} Lakhs` : 'N/A'}</div>
                     <div className="text-[10px] text-[#6b7280] leading-tight font-medium">
                       {sc.feature_count} features
-                      {pd && <div className="mt-0.5 opacity-80">₹{pd.min}–{pd.max} L</div>}
+                      {pd && <div className="mt-0.5 opacity-80">₹ {pd.min}–{pd.max} Lakhs</div>}
                     </div>
-                    {showPPF && sc.price_per_feature && (
-                      <div className="text-[9px] font-bold text-[#2563eb] mt-2 bg-blue-50 px-2 py-0.5 rounded-full inline-block border border-blue-100">PPF: {sc.price_per_feature}</div>
+                    {showFPP && sc.price_per_feature && (
+                      <div className="text-[9px] font-bold text-[#2563eb] mt-2 bg-blue-50 px-2 py-0.5 rounded-full inline-block border border-blue-100">FPP: {sc.price_per_feature}</div>
                     )}
                   </div>
                 </div>
@@ -994,10 +1436,16 @@ const MarketPositioning = ({ vehicleType = "ICE" }: { vehicleType?: string }) =>
             <input type="checkbox" className="w-[18px] h-[18px] rounded-[6px] border-2 border-[#cbd5e1] cursor-pointer accent-blue-600 hover:scale-105" checked={showWinner} onChange={(e) => setShowWinner(e.target.checked)} /> Highlight winner
           </label>
           <label className="flex items-center gap-2 cursor-pointer text-[13px] text-[#4b5563] transition-all duration-200 hover:text-blue-600">
-            <input type="checkbox" className="w-[18px] h-[18px] rounded-[6px] border-2 border-[#cbd5e1] cursor-pointer accent-blue-600 hover:scale-105" checked={showPPF} onChange={(e) => setShowPPF(e.target.checked)} /> Show PPF
+            <input type="checkbox" className="w-[18px] h-[18px] rounded-[6px] border-2 border-[#cbd5e1] cursor-pointer accent-blue-600 hover:scale-105" checked={showFPP} onChange={(e) => setShowFPP(e.target.checked)} /> Show FPP
           </label>
           <label className="flex items-center gap-2 cursor-pointer text-[13px] text-[#4b5563] transition-all duration-200 hover:text-blue-600">
             <input type="checkbox" className="w-[18px] h-[18px] rounded-[6px] border-2 border-[#cbd5e1] cursor-pointer accent-blue-600 hover:scale-105" checked={showScoreNote} onChange={(e) => setShowScoreNote(e.target.checked)} /> How scores work
+          </label>
+          <label className={`flex items-center gap-2 cursor-pointer text-[13px] text-[#4b5563] transition-all duration-200 hover:text-blue-600`}>
+            <input type="checkbox" className="w-[18px] h-[18px] rounded-[6px] border-2 border-[#cbd5e1] cursor-pointer accent-blue-600 hover:scale-105" checked={highlightBenchmark} onChange={(e) => setHighlightBenchmark(e.target.checked)} /> Benchmark Highlights
+          </label>
+          <label className={`flex items-center gap-2 cursor-pointer text-[13px] text-[#4b5563] transition-all duration-200 hover:text-blue-600`}>
+            <input type="checkbox" className="w-[18px] h-[18px] rounded-[6px] border-2 border-[#cbd5e1] cursor-pointer accent-blue-600 hover:scale-105" checked={showSOP} onChange={(e) => setShowSOP(e.target.checked)} /> JATO S/O/P Analysis
           </label>
           <label className={`flex items-center gap-2 cursor-pointer text-[13px] text-[#4b5563] transition-all duration-200 hover:text-blue-600 ${showDisadvantages ? 'opacity-50 cursor-not-allowed' : ''}`}>
             <input type="checkbox" className="w-[18px] h-[18px] rounded-[6px] border-2 border-[#cbd5e1] cursor-pointer accent-blue-600 hover:scale-105" checked={showAdvantages} onChange={(e) => setShowAdvantages(e.target.checked)} disabled={showDisadvantages} /> Advantages
