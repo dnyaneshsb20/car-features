@@ -57,17 +57,18 @@ export const ROLE_PERMISSIONS: Record<NonNullable<UserRole>, RolePermissions> =
     sales_marketing_manager: {
       mainSections: ALL_MAIN_SECTIONS,
       ciTabs: ALL_CI_TABS,
+      // siTabs:ALL_SI_TABS,
     },
 
     // ── Product Line Manager → no supplychainintelligence, no marketing-intelligence ─────────────────────────────
     product_line_manager: {
-      mainSections: ["competitiveintelligence", "riskintelligence", "strategicintelligence"],
+      mainSections: ["competitiveintelligence", "riskintelligence"],
       ciTabs: ALL_CI_TABS.filter((tab) => tab !== "marketing-intelligence"),
     },
 
     // ── Purchase & Supply Chain Manager → no competitiveintelligence, no marketing-intelligence, no price-intelligence , no brand-intelligence
     purchase_supply_chain_manager: {
-      mainSections: ["strategicintelligence","riskintelligence","supplychainintelligence"],
+      mainSections: ["riskintelligence","supplychainintelligence"],
       ciTabs: ALL_CI_TABS.filter(
         (tab) => tab !== "marketing-intelligence" && tab !== "price-intelligence" && tab !== "brand-intelligence"
       ),
@@ -76,6 +77,7 @@ export const ROLE_PERMISSIONS: Record<NonNullable<UserRole>, RolePermissions> =
     admin: {
       mainSections: ALL_MAIN_SECTIONS,
       ciTabs: ALL_CI_TABS,
+      // siTabs:ALL_SI_TABS,
     }
   };
 

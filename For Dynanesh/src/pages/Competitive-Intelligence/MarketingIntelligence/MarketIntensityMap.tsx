@@ -44,7 +44,8 @@ import { Accordion, AccordionItem, AccordionTrigger, AccordionContent } from '..
 
 // ─── API BASE URL ─────────────────────────────────────────────────────────────
 // Paste your hosted Render URL here when deploying the backend
-const BASE_URL = "http://127.0.0.1:8000";
+import { API_BASE_URL as BASE_URL } from './MarketingIntelligence';
+// const BASE_URL = "http://127.0.0.1:8000";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 

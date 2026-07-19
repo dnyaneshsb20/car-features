@@ -1,0 +1,202 @@
+TASK: Add one new tab "Digital Laboratory" to the existing TATA Motors dashboard project.
+
+Create exactly TWO new files only.
+Do not touch any existing file except:
+  - One line to register the new tab in the frontend router/tab config
+  - One line to register the new router in main.py (backend)
+
+===============================================================
+EXISTING STACK
+===============================================================
+Frontend : React + TypeScript + Vite + Tailwind CSS
+Backend  : Python + FastAPI
+Database : MySQL (credentials and connection already exist in the project — import and reuse, do not create a new connection)
+
+===============================================================
+IMPORTANT — ADAPT TO EXISTING PROJECT STYLE
+===============================================================
+This tab must feel like it was always part of the dashboard.
+- Use the same font family, font sizes, font weights as the rest of the app
+- Use the same Tailwind color tokens already in the project config
+- Use the same spacing, border radius, shadow, and card style used across other tabs
+- Use the same heading/label/input/button component patterns visible in other tab files
+- Do NOT introduce any new Tailwind config, new CSS variables, new global styles, or new color values
+- Do NOT use inline styles
+- Reuse existing Button, Input, Card, Select components if they exist in the project
+
+===============================================================
+FILE 1 — VariantSimulator.tsx
+===============================================================
+Single file. Handles the complete frontend:
+all components, all state, all API calls, all TypeScript interfaces.
+No separate files, no splitting.
+
+---------------------------------------------------------------
+TYPESCRIPT INTERFACES (define at top of file)
+---------------------------------------------------------------
+- TataModel         { id, name }
+- TataFeature       { feature_name, category, feature_type: 'boolean' | 'value', feature_value, is_in_base }
+- CompetitorModel   { id, name, brand }
+- CompetitorVariant { id, name, price_lakhs }
+- CompetitorFeature { feature_name, category, feature_type: 'boolean' | 'value', feature_value }
+- SimulatePayload   { tata_model_id, competitor_variant_id, custom_features, variant_name, variant_price }
+- SimulateResult    { tata_score, competitor_score }
+
+---------------------------------------------------------------
+SECTION 1 — Progressive Dropdowns
+---------------------------------------------------------------
+Three dropdowns rendered horizontally at the top of the tab:
+  1. Select Tata Model
+  2. Select Competitor Model
+  3. Select Competitor Variant
+
+Rules:
+- On mount: fetch Tata models. Only first dropdown is enabled.
+- Selecting Tata Model → fetch competitor models → enable second dropdown
+- Selecting Competitor Model → fetch competitor variants → enable third dropdown
+- Selecting Competitor Variant → fetch both feature sets → render Section 2
+- Nothing below Section 1 renders until all three are selected
+
+API calls for this section:
+  GET /api/digital-lab/tata-models
+  GET /api/digital-lab/competitor-models
+  GET /api/digital-lab/competitor-variants/{model_id}
+
+---------------------------------------------------------------
+SECTION 2 — Feature Comparison Cards
+---------------------------------------------------------------
+Two equal-width, fixed-height (h-[500px]), overflow-y-scroll cards side by side.
+
+LEFT CARD — Tata (fully editable):
+- Feature list loaded from Top Variant of selected Tata model
+- Features that exist in Base Variant are pre-checked
+- Boolean features   → editable checkbox only
+- Value features     → checkbox + <select> showing available options
+- User can check/uncheck any feature and change values freely
+- This represents the new custom variant being designed
+
+RIGHT CARD — Competitor (strictly read-only):
+- Shows selected competitor variant's features exactly as stored in DB
+- Boolean features   → show ✓ (present) or ✗ (absent), no checkbox
+- Value features     → static text display, no input or select
+- No interaction of any kind
+
+Both cards:
+- Group features by category in this order:
+  Safety, Comfort, Exterior, Interior, Infotainment,
+  Performance, Convenience, Technology
+- Use same category color/badge style used elsewhere in the app
+
+API calls for this section:
+  GET /api/digital-lab/tata-features/{model_id}
+  GET /api/digital-lab/competitor-features/{variant_id}
+
+---------------------------------------------------------------
+SECTION 3 — New Variant Details
+---------------------------------------------------------------
+Rendered below the cards. Two inputs + one button:
+  - New Variant Name  : text input (required)
+  - New Variant Price : number input in ₹ Lakhs (required)
+  - Simulate button   : on click, validate both fields, then POST to simulate endpoint
+
+API call:
+  POST /api/digital-lab/simulate
+  Body:
+  {
+    "tata_model_id": <id>,
+    "competitor_variant_id": <id>,
+    "custom_features": { "ABS": true, "Airbags": "6", "Sunroof": false, ... },
+    "variant_name": "Nexon Smart Plus",
+    "variant_price": 9.8
+  }
+
+---------------------------------------------------------------
+SECTION 4 — Result Cards
+---------------------------------------------------------------
+Rendered only after a successful simulate response.
+Two side-by-side cards, same width as feature cards:
+  LEFT  : New Tata variant name + score (0–100)
+  RIGHT : Competitor variant name + score (0–100)
+  - Clearly highlight the winner
+  - Show score as a number and visually (progress bar or ring — match existing app style)
+
+---------------------------------------------------------------
+GENERAL FRONTEND RULES
+---------------------------------------------------------------
+- All API calls use existing project axios instance or fetch wrapper (do not create a new one)
+- Every API call must have a loading state and an error state shown in UI
+- All interfaces defined at top of file, no inline types anywhere else
+- No component splitting, everything in one file
+
+===============================================================
+FILE 2 — VariantSimulator.py
+===============================================================
+Single file. Handles everything backend:
+FastAPI router, all routes, MySQL queries, business logic, scoring.
+No separate service file, no separate schema file.
+
+---------------------------------------------------------------
+DB CONNECTION
+---------------------------------------------------------------
+Do NOT create a new MySQL connection or credential setup.
+Import and reuse the existing DB connection/pool already present in the project.
+Just find where other route files import the DB and do the same.
+
+---------------------------------------------------------------
+API ROUTES
+---------------------------------------------------------------
+GET  /api/digital-lab/tata-models
+  → Return list of all Tata models from DB
+
+GET  /api/digital-lab/tata-features/{model_id}
+  → Fetch top variant features (highest variant_rank) for the model
+  → Fetch base variant features (lowest variant_rank) for the model
+  → Return all top variant features with a flag is_in_base: true/false for each
+
+GET  /api/digital-lab/competitor-models
+  → Return list of competitor models from DB
+
+GET  /api/digital-lab/competitor-variants/{model_id}
+  → Return competitor variants for given competitor model
+
+GET  /api/digital-lab/competitor-features/{variant_id}
+  → Return all features of the given competitor variant
+
+POST /api/digital-lab/simulate
+  → Accept payload: tata_model_id, competitor_variant_id, custom_features,
+    variant_name, variant_price
+  → Fetch competitor variant features and price from DB
+  → Run scoring logic (see below)
+  → Save simulation record to DB
+  → Return { tata_score, competitor_score }
+
+---------------------------------------------------------------
+SCORING LOGIC
+---------------------------------------------------------------
+IMPORTANT: Use the exact same scoring logic and formula
+that is used in MarketPositioning.py to calculate variant scores.
+Do not invent a new formula. Find it in MarketPositioning.py and
+replicate it here exactly for both the Tata custom variant
+and the competitor variant so results are consistent across tabs.
+
+===============================================================
+HARD RULES — READ BEFORE WRITING ANY CODE
+===============================================================
+1. Exactly two files: VariantSimulator.tsx and VariantSimulator.py
+2. Do not split into smaller files or sub-components
+3. Do not modify any existing file except one line each to register tab and router
+4. Do not add new Tailwind config, new CSS variables, or new global styles
+5. Do not create a new DB connection — import the existing one
+6. Do not create a new axios instance — import the existing one
+7. Use the same scoring logic as MarketPositioning.py, not a new formula
+8. This tab must match the existing app's font, size, theme, and component style
+9. Build one file at a time — do frontend first or backend first, your choice, but not both at once
+
+===============================================================
+HOW TO USE THIS PROMPT
+===============================================================
+1. Paste this entire prompt to the AI
+2. Share the existing MarketPositioning.py file so AI can copy the scoring logic
+3. Share one existing tab .tsx file so AI can match the style and import patterns
+4. Then say: "Build VariantSimulator.tsx" or "Build VariantSimulator.py"
+5. AI will build one file at a time cleanly

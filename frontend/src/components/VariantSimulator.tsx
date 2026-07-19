@@ -1,794 +1,974 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import BASE_URL from '../util';
-import {
-  FaFlask, FaCheckCircle, FaTimesCircle, FaExclamationTriangle, FaCar, FaCogs,
-  FaRupeeSign, FaTrophy, FaChevronDown, FaChevronUp, FaBalanceScale,
-  FaPlay, FaSpinner, FaTag, FaInfoCircle, FaFileDownload, FaLightbulb,
-  FaArrowUp, FaArrowDown, FaMinus,
-  FaCheckSquare, FaRegSquare
-} from "react-icons/fa";
-import { SiTata } from "react-icons/si";
+import { SiTata, SiRenault, SiNissan, SiToyota, SiKia, SiMahindra, SiSkoda, SiVolkswagen, SiJeep, SiHonda, SiHyundai, SiMg, SiSuzuki, SiCitroen } from "react-icons/si";
+import { FaFlask, FaCar, FaExclamationTriangle, FaChartLine, FaSave, FaCheckCircle } from 'react-icons/fa';
+import { MdCompareArrows } from 'react-icons/md';
 
-// ───── INTERFACES ─────
-interface VariantSimulatorProps {
-  vehicleType: string;
+// ─────────────────────────────────────────────────────────────────────────────
+// TypeScript Interfaces
+// ─────────────────────────────────────────────────────────────────────────────
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const OEM_ICONS: { [key: string]: any } = {
+  tata: SiTata,
+  renault: SiRenault,
+  nissan: SiNissan,
+  toyota: SiToyota,
+  kia: SiKia,
+  mahindra: SiMahindra,
+  skoda: SiSkoda,
+  volkswagen: SiVolkswagen,
+  jeep: SiJeep,
+  honda: SiHonda,
+  hyundai: SiHyundai,
+  mg: SiMg,
+  marutisuzuki: SiSuzuki,
+  maruti: SiSuzuki,
+  citroen: SiCitroen,
+};
+
+const getOEMIcon = (brandName?: string) => {
+  if (!brandName) return FaCar;
+  const normalized = brandName.toLowerCase().replace(/\s+/g, '');
+  return OEM_ICONS[normalized] || FaCar;
+};
+
+
+interface TataModel {
+  id: number;
+  name: string;
+  min_price?: number;
+  max_price?: number;
 }
 
-interface FeatureItem {
-  feature: string;
+interface TataFeature {
+  feature_name: string;
   category: string;
-  value: any;
-  has_feature: boolean;
+  feature_type: 'boolean' | 'value';
+  feature_value: boolean | string;
+  is_in_base: boolean;
+  options?: string[];
 }
 
-interface SandboxFeature {
-  feature: string;
-  category: string;
-  weight: number;
-  possible_values: string[];
-}
-
-interface Competitor {
-  oem: string;
-  model: string;
-  variants: string[];
-  base_variant: string;
-  base_price: number | null;
-  prices: Record<string, number>;
-  features: FeatureItem[];
-}
-
-interface SimInitData {
-  tata_model: string;
-  tata_variant: string;
-  tata_base_price: number | null;
-  tata_features: FeatureItem[];
-  competitors: Competitor[];
-  sandbox: SandboxFeature[];
-}
-
-interface CategoryBreakdown {
-  category: string;
-  sim_score: number;
-  rival_score: number;
-  winner: string;
-}
-
-interface ScoreBreakdown {
-  featureScore: number;
-  priceScore: number;
-  segmentFitScore: number;
-  uniquenessScore: number;
-}
-
-interface CompetitorResult {
+interface CompetitorModel {
+  id: number;
   name: string;
   brand: string;
-  price: number | null;
-  score: number;
-  delta: number;
-  youWin: boolean;
 }
 
-interface MarketProjection {
-  shareGain: number;
-  projectedMonthlySales: number;
-  competitiveAdvantage: string;
-  monthlyProjection: number[];
-  topCompetitorName: string;
-  topCompetitorMonthlyProjection: number[];
+interface CompetitorVariant {
+  id: number;
+  name: string;
+  price_lakhs: number | null;
 }
 
-interface Recommendation {
-  type: 'success' | 'warning' | 'info';
-  message: string;
+interface CompetitorFeature {
+  feature_name: string;
+  category: string;
+  feature_type: 'boolean' | 'value';
+  feature_value: boolean | string;
 }
 
-interface SimResult {
-  simulated_score: number;
-  rival_score: number;
-  sim_feature_count: number;
-  rival_feature_count: number;
-  base_price: number | null;
-  rival_price: number | null;
-  effective_price: number | null;
-  sim_price_per_feature: number | null;
-  rival_price_per_feature: number | null;
-  verdict: string;
-  status: 'win' | 'loss' | 'tie';
-  category_breakdown: CategoryBreakdown[];
-  sim_features_present: number;
-  sim_features_absent: number;
-  rival_features_present: number;
-  rival_features_absent: number;
-  // V2 enhanced fields
-  variant_name?: string;
-  total_score?: number;
-  score_breakdown?: ScoreBreakdown;
-  competitor_results?: CompetitorResult[];
-  market_projection?: MarketProjection;
-  recommendations?: Recommendation[];
+interface SimulatePayload {
+  tata_model_id: number;
+  competitor_variant_id: number;
+  custom_features: Record<string, boolean | string>;
+  variant_name: string;
+  variant_price: number;
 }
+
+interface SimulateResult {
+  tata_score: number;
+  tata_category_scores: Record<string, number>;
+  tata_feature_count: number;
+  competitor_score: number;
+  competitor_category_scores: Record<string, number>;
+  competitor_feature_count: number;
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Category ordering + badge colors (matching existing app style)
+// ─────────────────────────────────────────────────────────────────────────────
+
+const CATEGORY_ORDER = [
+  'safety', 'comfort & convenience', 'exterior', 'interior',
+  'entertainment & communication', 'engine & transmission',
+  'advance internet feature', 'adas feature',
+  'fuel & performance', 'suspension, steering & brakes',
+  'dimensions & capacity', 'charging',
+];
 
 const DIM_COLORS: Record<string, string> = {
-  'Safety': '#2171c7',
-  'ADAS Feature': '#e85d04',
-  'Comfort & Convenience': '#1a8c5e',
-  'Advance Internet Feature': '#6e44d4',
-  'Entertainment & Communication': '#c0700a',
-  'Exterior': '#2e7d6e',
-  'Interior': '#6b4a10',
-  'Charging': '#0891b2',
-  'Dimensions & Capacity': '#5a67d8',
-  'Engine & Transmission': '#9c4221',
-  'Fuel & Performance': '#2b6cb0',
-  'Suspension, Steering & Brakes': '#702459'
+  'safety': '#2171c7',
+  'adas feature': '#e85d04',
+  'comfort & convenience': '#1a8c5e',
+  'advance internet feature': '#6e44d4',
+  'entertainment & communication': '#c0700a',
+  'exterior': '#2e7d6e',
+  'interior': '#6b4a10',
+  'charging': '#0891b2',
+  'dimensions & capacity': '#5a67d8',
+  'engine & transmission': '#9c4221',
+  'fuel & performance': '#2b6cb0',
+  'suspension, steering & brakes': '#702459',
 };
 
-// ───── ANIMATED SCORE GAUGE ─────
-const ScoreGauge: React.FC<{ score: number }> = ({ score }) => {
-  const [offset, setOffset] = useState(314);
-  const circumference = 2 * Math.PI * 50; // ~314
+function getCategoryStyle(cat: string): React.CSSProperties {
+  const hex = DIM_COLORS[cat] || '#1f2937';
+  const r = parseInt(hex.slice(1, 3), 16);
+  const g = parseInt(hex.slice(3, 5), 16);
+  const b = parseInt(hex.slice(5, 7), 16);
+  return {
+    backgroundColor: `rgba(${r}, ${g}, ${b}, 0.12)`,
+    color: hex,
+  };
+}
 
+function getCategoryLabel(cat: string): string {
+  return cat
+    .split(' ')
+    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+    .join(' ');
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Format Feature Name
+// ─────────────────────────────────────────────────────────────────────────────
+function formatFeatureName(name: string): string {
+  return name;
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Group features by category respecting CATEGORY_ORDER
+// ─────────────────────────────────────────────────────────────────────────────
+
+function groupByCategory<T extends { category: string }>(
+  features: T[]
+): { category: string; items: T[] }[] {
+  const map = new Map<string, T[]>();
+  for (const f of features) {
+    const existing = map.get(f.category) || [];
+    existing.push(f);
+    map.set(f.category, existing);
+  }
+  const ordered: { category: string; items: T[] }[] = [];
+  for (const cat of CATEGORY_ORDER) {
+    if (map.has(cat)) {
+      ordered.push({ category: cat, items: map.get(cat)! });
+      map.delete(cat);
+    }
+  }
+  // Any remaining categories not in CATEGORY_ORDER
+  for (const [cat, items] of map.entries()) {
+    ordered.push({ category: cat, items });
+  }
+  return ordered;
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Component
+// ─────────────────────────────────────────────────────────────────────────────
+
+const VariantSimulator = ({ vehicleType = 'ICE' }: { vehicleType?: string }) => {
+  // ── Section 1 state: dropdowns ──
+  const [tataModels, setTataModels] = useState<TataModel[]>([]);
+  const [competitorModels, setCompetitorModels] = useState<CompetitorModel[]>([]);
+  const [competitorVariants, setCompetitorVariants] = useState<CompetitorVariant[]>([]);
+
+  const [selectedTataModelId, setSelectedTataModelId] = useState<number | null>(null);
+  const [selectedCompModelId, setSelectedCompModelId] = useState<number | null>(null);
+  const [selectedCompVariantId, setSelectedCompVariantId] = useState<number | null>(null);
+
+  // ── Section 2 state: features ──
+  const [tataFeatures, setTataFeatures] = useState<TataFeature[]>([]);
+  const [compFeatures, setCompFeatures] = useState<CompetitorFeature[]>([]);
+  const [customFeatures, setCustomFeatures] = useState<Record<string, boolean | string>>({});
+  const [initialFeatures, setInitialFeatures] = useState<Record<string, boolean | string>>({});
+
+  // ── Section 3 state: variant details ──
+  const [variantName, setVariantName] = useState<string>('');
+  const [variantPrice, setVariantPrice] = useState<string>('');
+
+  // ── Section 4 state: results ──
+  const [result, setResult] = useState<SimulateResult | null>(null);
+
+  // ── Loading / error states ──
+  const [loadingModels, setLoadingModels] = useState<boolean>(false);
+  const [loadingCompModels, setLoadingCompModels] = useState<boolean>(false);
+  const [loadingCompVariants, setLoadingCompVariants] = useState<boolean>(false);
+  const [loadingFeatures, setLoadingFeatures] = useState<boolean>(false);
+  const [loadingSimulate, setLoadingSimulate] = useState<boolean>(false);
+  const [savingSimulate, setSavingSimulate] = useState<boolean>(false);
+  const [savedSimulate, setSavedSimulate] = useState<boolean>(false);
+  const [error, setError] = useState<string>('');
+
+  const fetchTataModels = async () => {
+    setLoadingModels(true);
+    setError('');
+    resetFromTata();
+    try {
+      const res = await axios.post(`${BASE_URL}/first-dropdown`, { type: 'tata-models', vehicle_type: vehicleType });
+      setTataModels(res.data);
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    } catch (err: any) {
+      setError(err.response?.data?.detail || err.message || 'Failed to load Tata models');
+    } finally {
+      setLoadingModels(false);
+    }
+  };
+
+  // ── Fetch Tata models on mount ──
   useEffect(() => {
-    const target = circumference - (score / 100) * circumference;
-    let start: number | null = null;
-    const startOffset = circumference;
-    const duration = 1500;
-
-    const animate = (timestamp: number) => {
-      if (!start) start = timestamp;
-      const progress = Math.min((timestamp - start) / duration, 1);
-      const eased = 1 - Math.pow(1 - progress, 3); // ease-out cubic
-      setOffset(startOffset - (startOffset - target) * eased);
-      if (progress < 1) requestAnimationFrame(animate);
-    };
-    requestAnimationFrame(animate);
-  }, [score, circumference]);
-
-  const strokeColor = score >= 80 ? '#16a34a' : score >= 60 ? '#ca8a04' : '#dc2626';
-
-  return (
-    <div className="relative w-40 h-40 mx-auto">
-      <svg viewBox="0 0 120 120" className="w-full h-full" role="img" aria-label={`Variant score: ${score} out of 100`}>
-        <circle cx="60" cy="60" r="50" fill="none" stroke="#e5e7eb" strokeWidth="10" />
-        <circle
-          cx="60" cy="60" r="50" fill="none"
-          stroke={strokeColor} strokeWidth="10"
-          strokeDasharray={circumference}
-          strokeDashoffset={offset}
-          strokeLinecap="round"
-          transform="rotate(-90 60 60)"
-          style={{ transition: 'none' }}
-        />
-      </svg>
-      <div className="absolute inset-0 flex flex-col items-center justify-center">
-        <span className="text-4xl font-bold text-gray-800">{score}</span>
-        <span className="text-sm text-gray-400">/100</span>
-      </div>
-    </div>
-  );
-};
-
-// ───── MAIN COMPONENT ─────
-const VariantSimulator: React.FC<VariantSimulatorProps> = ({ vehicleType }) => {
-  // Step 1: TATA selection
-  const [tataModels, setTataModels] = useState<string[]>([]);
-  const [tataModel, setTataModel] = useState('');
-
-  // Step 2: Init data from backend
-  const [initData, setInitData] = useState<SimInitData | null>(null);
-  const [initLoading, setInitLoading] = useState(false);
-
-  // Step 3: Rival selection
-  const [selectedRivalIdx, setSelectedRivalIdx] = useState<number>(0);
-  const [rivalVariant, setRivalVariant] = useState('');
-
-  // Step 4: Feature sandbox state
-  const [checkedFeatures, setCheckedFeatures] = useState<Set<string>>(new Set());
-  const [baseFeatures, setBaseFeatures] = useState<Set<string>>(new Set());
-  const [featureValues, setFeatureValues] = useState<Record<string, string>>({});
-  const [expandedCat, setExpandedCat] = useState<string | null>(null);
-
-  // Step 5: Target price, variant name & simulation
-  const [targetPrice, setTargetPrice] = useState<number | ''>('');
-  const [variantName, setVariantName] = useState('');
-  const [simLoading, setSimLoading] = useState(false);
-  const [simResult, setSimResult] = useState<SimResult | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  // Load TATA models on mount
-  useEffect(() => {
-    axios.post<string[]>(`${BASE_URL}/tata-model`, { module: 'market', action: 'models', vehicle_type: vehicleType })
-      .then(res => setTataModels(res.data)).catch(console.error);
-    setTataModel(''); setInitData(null); setSimResult(null);
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    fetchTataModels();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [vehicleType]);
 
-  // Load init data when model is selected
-  useEffect(() => {
-    let isMounted = true;
-    if (tataModel) {
-      setInitLoading(true);
-      setSimResult(null);
-      axios.post<SimInitData>(`${BASE_URL}/simulator-init`, {
-        vehicle_type: vehicleType,
-        tata_model: tataModel,
-        tata_variant: ''
-      }).then(res => {
-        if (!isMounted) return;
-        setInitData(res.data);
-        const baseFeatSet = new Set<string>();
-        const valMap: Record<string, string> = {};
-        res.data.tata_features.forEach(f => {
-          if (f.has_feature) {
-            baseFeatSet.add(f.feature);
-            if (f.value !== true && f.value !== null) {
-              valMap[f.feature] = String(f.value);
-            }
-          }
-        });
-        setBaseFeatures(new Set(baseFeatSet));
-        setCheckedFeatures(new Set(baseFeatSet));
-        setFeatureValues(valMap);
-        if (res.data.competitors.length > 0) {
-          setSelectedRivalIdx(0);
-          setRivalVariant(res.data.competitors[0].base_variant || '');
+  const fetchCompetitorModels = async (tataModelName: string) => {
+    setLoadingCompModels(true);
+    setError('');
+    resetFromComp();
+    try {
+      const res = await axios.post(`${BASE_URL}/second-dropdown`, { type: 'competitor-models', type_name: tataModelName, vehicle_type: vehicleType });
+      setCompetitorModels(res.data);
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    } catch (err: any) {
+      setError(err.response?.data?.detail || err.message || 'Failed to load competitor models');
+    } finally {
+      setLoadingCompModels(false);
+    }
+  };
+
+  const fetchCompetitorVariants = async (modelId: number) => {
+    setLoadingCompVariants(true);
+    setError('');
+    resetFromVariant();
+    try {
+      const res = await axios.post(`${BASE_URL}/third-dropdown`, { module: 'digital_lab', action: 'competitor-variants', model_id: modelId, vehicle_type: vehicleType });
+      setCompetitorVariants(res.data);
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    } catch (err: any) {
+      setError(err.response?.data?.detail || err.message || 'Failed to load competitor variants');
+    } finally {
+      setLoadingCompVariants(false);
+    }
+  };
+
+  const fetchFeatures = async (tataModelId: number, compVariantId: number) => {
+    setLoadingFeatures(true);
+    setError('');
+    setResult(null);
+    try {
+      const res = await axios.post(`${BASE_URL}/features`, { tata_model_id: tataModelId, comp_variant_id: compVariantId });
+      const tFeats: TataFeature[] = res.data.tata_features;
+      const cFeats: CompetitorFeature[] = res.data.comp_features;
+      setTataFeatures(tFeats);
+      setCompFeatures(cFeats);
+
+      // Initialize custom features: pre-check base features
+      const initial: Record<string, boolean | string> = {};
+      for (const f of tFeats) {
+        const key = `${f.category}|${f.feature_name}`;
+        if (f.is_in_base) {
+          initial[key] = f.feature_value;
+        } else {
+          initial[key] = f.feature_type === 'boolean' ? false : '';
         }
-        const cats = Array.from(new Set(res.data.sandbox.map(f => f.category)));
-        setExpandedCat(cats.length > 0 ? cats[0] : null);
-      }).catch(err => {
-        if (!isMounted) return;
-        console.error(err);
-        setError("Failed to load simulator data. Check backend.");
-      }).finally(() => {
-        if (isMounted) setInitLoading(false);
-      });
-    } else {
-      setInitData(null);
+      }
+      setCustomFeatures(initial);
+      setInitialFeatures({ ...initial }); // snapshot for change-detection
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    } catch (err: any) {
+      setError(err.response?.data?.detail || err.message || 'Failed to load features');
+    } finally {
+      setLoadingFeatures(false);
     }
-    return () => { isMounted = false; };
-  }, [tataModel, vehicleType]);
+  };
 
-  // Auto-set rival variant when competitor changes
-  useEffect(() => {
-    if (initData && initData.competitors[selectedRivalIdx]) {
-      setRivalVariant(initData.competitors[selectedRivalIdx].base_variant || '');
-      setSimResult(null);
+  // ── Reset helpers ──
+  function resetFromTata() {
+    setSelectedTataModelId(null);
+    setCompetitorModels([]);
+    setSelectedCompModelId(null);
+    setCompetitorVariants([]);
+    setSelectedCompVariantId(null);
+    setTataFeatures([]);
+    setCompFeatures([]);
+    setCustomFeatures({});
+    setInitialFeatures({});
+    setVariantName('');
+    setVariantPrice('');
+    setResult(null);
+  };
+
+  function resetFromComp() {
+    setSelectedCompModelId(null);
+    setCompetitorVariants([]);
+    setSelectedCompVariantId(null);
+    setTataFeatures([]);
+    setCompFeatures([]);
+    setCustomFeatures({});
+    setInitialFeatures({});
+    setVariantName('');
+    setVariantPrice('');
+    setResult(null);
+  };
+
+  function resetFromVariant() {
+    setSelectedCompVariantId(null);
+    setTataFeatures([]);
+    setCompFeatures([]);
+    setCustomFeatures({});
+    setInitialFeatures({});
+    setVariantName('');
+    setVariantPrice('');
+    setResult(null);
+  };
+
+  // ── Handlers ──
+  const handleTataModelChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
+    const val = e.target.value;
+    if (!val) {
+      resetFromTata();
+      return;
     }
-  }, [selectedRivalIdx, initData]);
-
-  const toggleFeature = (feat: string) => {
-    const next = new Set(checkedFeatures);
-    if (next.has(feat)) next.delete(feat); else next.add(feat);
-    setCheckedFeatures(next);
+    const id = parseInt(val);
+    setSelectedTataModelId(id);
+    resetFromComp();
+    const selectedModel = tataModels.find(m => m.id === id);
+    if (selectedModel) {
+      fetchCompetitorModels(selectedModel.name);
+    }
   };
 
-  const setFeatureValue = (feat: string, val: string) => {
-    setFeatureValues(prev => ({ ...prev, [feat]: val }));
+  const handleCompModelChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
+    const val = e.target.value;
+    if (!val) {
+      resetFromComp();
+      return;
+    }
+    const id = parseInt(val);
+    setSelectedCompModelId(id);
+    resetFromVariant();
+    fetchCompetitorVariants(id);
   };
 
-  const toggleCategory = (cat: string) => {
-    setExpandedCat(prev => prev === cat ? null : cat);
+  const handleCompVariantChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
+    const val = e.target.value;
+    if (!val) {
+      resetFromVariant();
+      return;
+    }
+    const id = parseInt(val);
+    setSelectedCompVariantId(id);
+    if (selectedTataModelId) {
+      fetchFeatures(selectedTataModelId, id);
+    }
   };
 
-  const handleResetSandbox = () => {
-    setCheckedFeatures(new Set(baseFeatures));
+  const handleFeatureToggle = (featCategory: string, featureName: string, checked: boolean) => {
+    const key = `${featCategory}|${featureName}`;
+    setCustomFeatures((prev) => {
+      const feat = tataFeatures.find((f) => f.feature_name === featureName && f.category === featCategory);
+      if (feat && feat.feature_type === 'value') {
+        return { ...prev, [key]: checked ? (feat.feature_value || (feat.options?.[0] || '')) : '' };
+      }
+      return { ...prev, [key]: checked };
+    });
+  };
+
+  const handleFeatureValueChange = (featCategory: string, featureName: string, value: string) => {
+    const key = `${featCategory}|${featureName}`;
+    setCustomFeatures((prev) => ({ ...prev, [key]: value }));
   };
 
   const handleSimulate = async () => {
-    if (!initData || !initData.competitors[selectedRivalIdx]) return;
-    const rival = initData.competitors[selectedRivalIdx];
-    setError(null); setSimLoading(true);
+    if (!variantName.trim()) {
+      setError('Please enter a variant name');
+      return;
+    }
+    if (!variantPrice || parseFloat(variantPrice) <= 0) {
+      setError('Please enter a valid price');
+      return;
+    }
+    if (!selectedTataModelId || !selectedCompVariantId) return;
 
-    const addedFeatures = Array.from(checkedFeatures).filter(f => !baseFeatures.has(f));
-    const removedFeatures = Array.from(baseFeatures).filter(f => !checkedFeatures.has(f));
+    setLoadingSimulate(true);
+    setError('');
+    setResult(null);
+
+    // Reset saved state
+    setSavedSimulate(false);
+
+    const payload: SimulatePayload = {
+      tata_model_id: selectedTataModelId,
+      competitor_variant_id: selectedCompVariantId,
+      custom_features: customFeatures,
+      variant_name: variantName.trim(),
+      variant_price: parseFloat(variantPrice),
+    };
 
     try {
-      const res = await axios.post<SimResult>(`${BASE_URL}/simulate-variant-v2`, {
-        vehicle_type: vehicleType,
-        tata_model: tataModel,
-        tata_variant: initData.tata_variant,
-        rival_oem: rival.oem,
-        rival_model: rival.model,
-        rival_variant: rivalVariant,
-        added_features: addedFeatures,
-        removed_features: removedFeatures,
-        feature_value_overrides: featureValues,
-        target_price: targetPrice || null,
-        variant_name: variantName || `${tataModel} Prototype`
-      });
-      setSimResult(res.data);
+      const res = await axios.post(`${BASE_URL}/simulate`, payload);
+      setResult(res.data);
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     } catch (err: any) {
-      setError(err.response?.data?.error || "Simulation failed.");
+      setError(err.response?.data?.detail || err.message || 'Simulation failed');
     } finally {
-      setSimLoading(false);
+      setLoadingSimulate(false);
     }
   };
 
-  // Group sandbox features by category
-  const groupedSandbox = useMemo(() => {
-    if (!initData) return {};
-    const groups: Record<string, SandboxFeature[]> = {};
-    initData.sandbox.forEach(f => {
-      if (!groups[f.category]) groups[f.category] = [];
-      groups[f.category].push(f);
-    });
-    return groups;
-  }, [initData]);
+  // ── Derived data ──
+  const selectedTataModel = tataModels.find((m) => m.id === selectedTataModelId);
+  const selectedCompVariant = competitorVariants.find((v) => v.id === selectedCompVariantId);
+  const selectedCompModel = competitorModels.find((m) => m.id === selectedCompModelId);
+  const allSelected = selectedTataModelId && selectedCompModelId && selectedCompVariantId;
+  const tataGrouped = groupByCategory(tataFeatures);
+  const compGrouped = groupByCategory(compFeatures);
 
-  const selectedRival = initData?.competitors[selectedRivalIdx];
+  const handleSaveVariant = async () => {
+    if (!result || !selectedTataModelId || !selectedCompVariantId) return;
 
-  const getCatColorSafe = (cat: string) => {
-    const norm = Object.keys(DIM_COLORS).find(k => k.toLowerCase() === cat.toLowerCase());
-    return norm ? DIM_COLORS[norm] : '#3B82F6';
+    try {
+      setSavingSimulate(true);
+      setError('');
+
+      const savePayload = {
+        tata_model_id: selectedTataModelId,
+        competitor_variant_id: selectedCompVariantId,
+        variant_name: variantName || 'Custom Variant',
+        variant_price: Number(variantPrice),
+        tata_score: result.tata_score,
+        competitor_score: result.competitor_score,
+      };
+
+      const res = await axios.post(`${BASE_URL}/save`, savePayload);
+      if (res.data.success) {
+        setSavedSimulate(true);
+      }
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    } catch (err: any) {
+      console.error('Error saving variant:', err);
+      setError('Failed to save variant.');
+    } finally {
+      setSavingSimulate(false);
+    }
   };
 
-  const handleExportReport = () => {
-    if (!simResult) return;
-    const data = JSON.stringify(simResult, null, 2);
-    const blob = new Blob([data], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url; a.download = `simulation_report_${variantName || 'variant'}.json`; a.click();
-    URL.revokeObjectURL(url);
-  };
-
-  // ───── SCORE COLOR HELPER ─────
-  const getScoreColor = (val: number, max: number) => {
-    const pct = val / max;
-    if (pct >= 0.75) return 'text-green-600 font-semibold';
-    if (pct >= 0.5) return 'text-yellow-600 font-semibold';
-    return 'text-red-500 font-semibold';
-  };
-
-  // ───── RENDER ─────
   return (
-    <div className="bg-white rounded-[20px] overflow-hidden shadow-[0_4px_15px_rgba(0,0,0,0.08)] animate-fadeInUp flex flex-col">
+    <div className="bg-white rounded-[20px] overflow-hidden shadow-[0_4px_15px_rgba(0,0,0,0.08)] transition-all duration-300 animate-fadeInUp h-fit p-6 relative">
+      {/* HEADER */}
+      <div className="flex flex-col mb-4 gap-2 border-b border-gray-100 pb-3 relative">
+        <h2 className="text-2xl font-bold text-gray-800 flex items-center gap-3">
+          <FaFlask className="text-blue-500" />
+          Digital Laboratory
+        </h2>
+        <p className="text-gray-500 text-[15px]">
+          Design a custom Tata variant by toggling features, then simulate its competitive score against any rival.
+        </p>
+      </div>
 
-      {/* ═══════ HEADER ═══════ */}
-      <div className="bg-white border-b border-gray-100 p-6 flex items-center justify-between flex-wrap gap-4">
-        <div>
-          <h2 className="text-2xl font-bold flex items-center gap-3 text-gray-800">
-            <FaFlask className="text-blue-500" />
-            "What-If" Variant Simulator & Planner
-          </h2>
-          <p className="text-gray-500 mt-1 text-sm">Design a virtual variant and test it against the competition before it goes to production.</p>
-        </div>
-        <div className="flex items-center gap-3">
-          <button onClick={handleExportReport}
-            disabled={!simResult}
-            className={`flex items-center gap-2 px-4 py-2 border border-gray-300 rounded-lg text-sm font-semibold transition-colors ${simResult ? 'text-gray-600 hover:bg-gray-50' : 'opacity-50 cursor-not-allowed text-gray-400'}`}
-            aria-label="Export report">
-            <FaFileDownload /> Export Report
+      {/* ERROR */}
+      {error && (
+        <div className="bg-red-50 text-red-600 p-4 rounded-xl border border-red-200 flex items-center gap-3 mb-6">
+          <FaExclamationTriangle className="text-xl shrink-0" />
+          {error}
+          <button
+            onClick={() => setError('')}
+            className="ml-auto text-red-400 hover:text-red-600 font-bold text-lg"
+          >
+            ×
           </button>
         </div>
-      </div>
-
-      {error && (
-        <div className="bg-red-50 text-red-600 p-3 flex items-center gap-2 text-sm border-b border-red-200">
-          <FaExclamationTriangle /> {error}
-        </div>
       )}
 
-      {/* ═══════ STEP 1: SELECT TATA MODEL ═══════ */}
-      <div className="p-5 border-b border-gray-100 bg-gradient-to-r from-blue-50/50 to-white">
-        <div className="flex items-center gap-3 mb-3">
-          <span className="bg-blue-600 text-white text-xs font-bold w-6 h-6 rounded-full flex items-center justify-center">1</span>
-          <FaCar className="text-blue-500" />
-          <h3 className="font-bold text-gray-800 text-sm">Select TATA Base Model</h3>
-        </div>
-        <div className="flex gap-4 flex-wrap">
-          <select value={tataModel} onChange={e => setTataModel(e.target.value)}
-            className="flex-1 min-w-[200px] p-3 border-2 border-gray-200 rounded-xl focus:border-blue-500 outline-none font-medium text-gray-700">
-            <option value="">-- Select TATA Model --</option>
-            {tataModels.map(m => <option key={m} value={m}>{m}</option>)}
+      {/* ═══════════════════════════════════════════════════════════════════
+          SECTION 1 — Progressive Dropdowns
+          ═══════════════════════════════════════════════════════════════════ */}
+      <div className="bg-gradient-to-br from-white to-[#f8f9fa] rounded-[20px] p-[25px] flex gap-5 flex-wrap items-end shadow-[0_4px_15px_rgba(0,0,0,0.08)] transition-all duration-300 hover:-translate-y-[3px] hover:shadow-[0_8px_25px_rgba(0,0,0,0.12)]">
+        {/* Tata Model */}
+        <div className="flex-1 min-w-[200px]">
+          <label className="flex items-center gap-2 text-[14px] font-semibold text-[#555] mb-2 uppercase tracking-[0.5px]">
+            <SiTata className="text-[18px] text-blue-600" />
+            Select Tata Model
+          </label>
+          <select
+            value={selectedTataModelId ?? ''}
+            onChange={handleTataModelChange}
+            disabled={loadingModels}
+            className="w-full p-[12px_16px] text-[15px] border-2 border-[#e0e0e0] rounded-[12px] bg-white cursor-pointer transition-all duration-300 hover:border-blue-500 focus:outline-none focus:border-blue-500 focus:shadow-[0_0_0_3px_rgba(59,130,246,0.1)] disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            <option value="">
+              {loadingModels ? 'Loading...' : '— Select Tata Model —'}
+            </option>
+            {tataModels.map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.name}
+              </option>
+            ))}
           </select>
-          {tataModel && initData?.tata_variant && (
-            <div className="flex items-center gap-2 bg-blue-50 text-blue-800 px-4 py-2 rounded-xl font-bold text-sm border border-blue-100">
-              <FaInfoCircle /> Auto-Selected Base: {initData.tata_variant}
-            </div>
-          )}
-          {tataModel && initData?.tata_base_price && (
-            <div className="flex items-center gap-2 bg-blue-100 text-blue-800 px-4 py-2 rounded-xl font-bold text-sm">
-              <FaRupeeSign /> Base Price: Rs.{initData.tata_base_price} Lakhs
-            </div>
-          )}
+        </div>
+
+        {/* Competitor Model */}
+        <div className="flex-1 min-w-[200px]">
+          <label className="flex items-center gap-2 text-[14px] font-semibold text-[#555] mb-2 uppercase tracking-[0.5px]">
+            <FaCar className="text-[18px] text-blue-600" />
+            Select Competitor Model
+          </label>
+          <select
+            value={selectedCompModelId ?? ''}
+            onChange={handleCompModelChange}
+            disabled={!selectedTataModelId || loadingCompModels}
+            className="w-full p-[12px_16px] text-[15px] border-2 border-[#e0e0e0] rounded-[12px] bg-white cursor-pointer transition-all duration-300 hover:border-blue-500 focus:outline-none focus:border-blue-500 focus:shadow-[0_0_0_3px_rgba(59,130,246,0.1)] disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            <option value="">
+              {loadingCompModels ? 'Loading...' : '— Select Competitor Model —'}
+            </option>
+            {competitorModels.map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.brand} — {m.name}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        {/* Competitor Variant */}
+        <div className="flex-1 min-w-[200px]">
+          <label className="flex items-center gap-2 text-[14px] font-semibold text-[#555] mb-2 uppercase tracking-[0.5px]">
+            <MdCompareArrows className="text-[18px] text-blue-600" />
+            Select Competitor Variant
+          </label>
+          <select
+            value={selectedCompVariantId ?? ''}
+            onChange={handleCompVariantChange}
+            disabled={!selectedCompModelId || loadingCompVariants}
+            className="w-full p-[12px_16px] text-[15px] border-2 border-[#e0e0e0] rounded-[12px] bg-white cursor-pointer transition-all duration-300 hover:border-blue-500 focus:outline-none focus:border-blue-500 focus:shadow-[0_0_0_3px_rgba(59,130,246,0.1)] disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            <option value="">
+              {loadingCompVariants ? 'Loading...' : '— Select Competitor Variant —'}
+            </option>
+            {competitorVariants.map((v) => (
+              <option key={v.id} value={v.id}>
+                {v.name} {v.price_lakhs != null ? `(₹${v.price_lakhs} L)` : ''}
+              </option>
+            ))}
+          </select>
         </div>
       </div>
 
-      {/* LOADING STATE */}
-      {initLoading && (
-        <div className="flex justify-center items-center h-40 flex-col flex-1">
-          <SiTata className="animate-spin text-5xl text-blue-600 mb-3" />
-          <p className="text-gray-500 font-semibold">Loading competitor data & features...</p>
+      {/* Loading features */}
+      {loadingFeatures && (
+        <div className="flex justify-center items-center h-64 flex-col mt-8">
+          <SiTata className="text-6xl text-blue-600 animate-[spin_2s_linear_infinite] mb-4" />
+          <p className="text-gray-500 font-semibold animate-pulse">Loading features...</p>
         </div>
       )}
 
-      {/* ═══════ MAIN CONTENT: TWO-PANEL LAYOUT ═══════ */}
-      {tataModel && initData && !initLoading && (
-        <div className="flex flex-col lg:flex-row flex-1 min-h-0">
-
-          {/* ═══════ LEFT PANEL: CONFIGURATOR ═══════ */}
-          <div className="lg:w-1/2 w-full p-5 border-r border-gray-100 bg-gray-50/30 flex flex-col gap-4 overflow-y-auto" style={{ maxHeight: '900px', scrollbarWidth: 'thin' }}>
-
-            {/* STEP 2: COMPETITOR SELECTION */}
-            <div>
-              <div className="flex items-center gap-3 mb-3">
-                <span className="bg-blue-600 text-white text-xs font-bold w-6 h-6 rounded-full flex items-center justify-center">2</span>
-                <FaBalanceScale className="text-blue-500" />
-                <h3 className="font-bold text-gray-800 text-sm">Select Primary Competitor</h3>
-                <span className="text-xs text-blue-600 font-bold ml-auto">({initData.competitors.length} mapped)</span>
+      {/* ═══════════════════════════════════════════════════════════════════
+          SECTION 2 — Feature Comparison Cards
+          ═══════════════════════════════════════════════════════════════════ */}
+      {allSelected && !loadingFeatures && tataFeatures.length > 0 && (
+        <>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8 mt-8">
+            {/* LEFT CARD — Tata (editable) */}
+            <div className="bg-white border-2 border-blue-200 rounded-2xl shadow-sm flex flex-col">
+              <div className="bg-gradient-to-r from-blue-600 to-blue-700 text-white px-6 py-4 rounded-t-2xl flex items-center gap-3">
+                <SiTata className="text-2xl" />
+                <div>
+                  <h3 className="font-bold text-lg">
+                    TATA {selectedTataModel?.name || ''} {selectedTataModel?.min_price && selectedTataModel?.max_price ? `[₹${Number(selectedTataModel.min_price).toFixed(2)}L - ${Number(selectedTataModel.max_price).toFixed(2)}L]` : ''} — Custom Variant
+                  </h3>
+                  <p className="text-blue-100 text-xs">Toggle features to design your variant</p>
+                </div>
               </div>
-              <div className="flex gap-2 flex-wrap">
-                {initData.competitors.map((comp, idx) => (
-                  <button key={idx}
-                    onClick={() => setSelectedRivalIdx(idx)}
-                    className={`px-3 py-2 rounded-lg font-semibold text-xs transition-all border-2 ${idx === selectedRivalIdx
-                        ? 'bg-blue-600 text-white border-blue-600 shadow-md'
-                        : 'bg-white text-gray-700 border-gray-200 hover:border-blue-300'
-                      }`}>
-                    {comp.model}
-                    {comp.base_price && <span className="ml-1 opacity-70">Rs.{comp.base_price}L</span>}
-                  </button>
+              <div className="h-[500px] overflow-y-auto p-5">
+                {tataGrouped.map((group) => (
+                  <div key={group.category} className="mb-5">
+                    <span
+                      className="inline-block px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider mb-3"
+                      style={getCategoryStyle(group.category)}
+                    >
+                      {getCategoryLabel(group.category)}
+                    </span>
+                    <div className="space-y-2">
+                      {group.items.map((feat) => {
+                        const key = `${feat.category}|${feat.feature_name}`;
+                        const isChecked = !!customFeatures[key];
+                        return (
+                          <div
+                            key={key}
+                            className="flex items-center gap-3 py-2 px-3 rounded-lg hover:bg-blue-50 transition-colors"
+                          >
+                            <input
+                              type="checkbox"
+                              checked={isChecked}
+                              onChange={(e) =>
+                                handleFeatureToggle(feat.category, feat.feature_name, e.target.checked)
+                              }
+                              className="w-4 h-4 text-blue-600 rounded border-gray-300 focus:ring-blue-500 cursor-pointer shrink-0"
+                            />
+                            <span className="text-sm text-gray-800 flex-1">
+                              {formatFeatureName(feat.feature_name)}
+                            </span>
+                            {/* Single-option value features: always-visible static badge */}
+                            {feat.feature_type === 'value' &&
+                              feat.options &&
+                              feat.options.length === 1 && (
+                                <span className="text-xs text-gray-500 bg-gray-100 px-3 py-1 rounded-full whitespace-nowrap border border-gray-200">
+                                  {isChecked
+                                    ? (typeof customFeatures[key] === 'string' && customFeatures[key] ? customFeatures[key] : feat.options[0])
+                                    : (typeof feat.feature_value === 'string' && feat.feature_value ? feat.feature_value : feat.options[0])}
+                                </span>
+                              )}
+                            {/* Multi-option value features: dropdown only when checked */}
+                            {feat.feature_type === 'value' &&
+                              isChecked &&
+                              feat.options &&
+                              feat.options.length > 1 && (
+                                <select
+                                  value={
+                                    typeof customFeatures[key] === 'string'
+                                      ? (customFeatures[key] as string)
+                                      : ''
+                                  }
+                                  onChange={(e) =>
+                                    handleFeatureValueChange(feat.category, feat.feature_name, e.target.value)
+                                  }
+                                  className="text-xs border border-gray-300 rounded-lg px-2 py-1 bg-white focus:outline-none focus:border-blue-500 max-w-[180px]"
+                                >
+                                  {feat.options.map((opt) => (
+                                    <option key={opt} value={opt}>
+                                      {opt}
+                                    </option>
+                                  ))}
+                                </select>
+                              )}
+
+                            {feat.is_in_base && (
+                              <span className="text-[10px] font-bold text-green-600 bg-green-50 px-2 py-0.5 rounded-full shrink-0">
+                                BASE
+                              </span>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
                 ))}
               </div>
-              {selectedRival && (
-                <div className="mt-2 flex items-center gap-3">
-                  <span className="text-xs text-gray-500 font-medium">Variant:</span>
-                  <select value={rivalVariant} onChange={e => { setRivalVariant(e.target.value); setSimResult(null); }}
-                    className="p-1.5 border-2 border-gray-200 rounded-lg text-xs font-medium focus:border-blue-400 outline-none text-gray-700">
-                    {selectedRival.variants.map(v => (
-                      <option key={v} value={v}>{v} {selectedRival.prices[v] ? `(Rs.${selectedRival.prices[v]}L)` : ''}</option>
-                    ))}
-                  </select>
-                </div>
-              )}
             </div>
 
-            {/* STEP 3: FEATURE SANDBOX */}
-            <div>
-              <div className="flex items-center justify-between mb-2">
-                <div className="flex items-center gap-3">
-                  <span className="bg-blue-600 text-white text-xs font-bold w-6 h-6 rounded-full flex items-center justify-center">3</span>
-                  <FaCogs className="text-blue-500" />
-                  <h3 className="font-bold text-gray-800 text-sm">Feature Sandbox</h3>
-                  <span className="text-xs text-gray-500 ml-1 font-medium">
-                    {checkedFeatures.size} selected
-                    {checkedFeatures.size - baseFeatures.size > 0 ? ` · +${checkedFeatures.size - baseFeatures.size} added` : ''}
-                    {Array.from(baseFeatures).filter(f => !checkedFeatures.has(f)).length > 0 ? ` · -${Array.from(baseFeatures).filter(f => !checkedFeatures.has(f)).length} removed` : ''}
-                  </span>
+            {/* RIGHT CARD — Competitor (read-only) */}
+            <div className="bg-white border-2 border-gray-200 rounded-2xl shadow-sm flex flex-col">
+              <div className="bg-gradient-to-r from-gray-700 to-gray-800 text-white px-6 py-4 rounded-t-2xl flex items-center gap-3">
+                {React.createElement(getOEMIcon(selectedCompModel?.brand), { className: "text-2xl" })}
+                <div>
+                  <h3 className="font-bold text-lg">
+                    {selectedCompVariant?.name || 'Competitor'} {selectedCompVariant?.price_lakhs ? `[₹${Number(selectedCompVariant.price_lakhs).toFixed(2)}L]` : ''}
+                  </h3>
+                  <p className="text-gray-300 text-xs">Read-only — features as stored in database</p>
                 </div>
-                <button
-                  onClick={handleResetSandbox}
-                  disabled={!(checkedFeatures.size !== baseFeatures.size || Array.from(checkedFeatures).some(f => !baseFeatures.has(f)))}
-                  className={`text-xs font-bold px-3 py-1 rounded-lg transition-colors border ${(checkedFeatures.size !== baseFeatures.size || Array.from(checkedFeatures).some(f => !baseFeatures.has(f)))
-                      ? 'text-red-600 bg-red-50 hover:bg-red-100 border-red-200'
-                      : 'text-gray-400 bg-gray-100 border-gray-200 cursor-not-allowed opacity-60'
-                    }`}>
-                  Reset
-                </button>
               </div>
-              <p className="text-xs text-gray-400 mb-2 font-medium">Check/uncheck features for your prototype variant.</p>
-
-              <div className="max-h-[350px] overflow-y-auto pr-1" style={{ scrollbarWidth: 'thin' }}>
-                {Object.entries(groupedSandbox).map(([cat, features]) => {
-                  const hex = getCatColorSafe(cat);
-                  const r = parseInt(hex.slice(1, 3), 16);
-                  const g = parseInt(hex.slice(3, 5), 16);
-                  const b = parseInt(hex.slice(5, 7), 16);
-                  const catBg = `rgba(${r}, ${g}, ${b}, 0.1)`;
-                  return (
-                    <div key={cat} className="mb-1.5">
-                      <button onClick={() => toggleCategory(cat)}
-                        style={{ backgroundColor: catBg, color: hex }}
-                        className="w-full flex items-center justify-between px-3 py-2 rounded-lg font-bold text-xs transition-colors border border-transparent hover:border-gray-200">
-                        <span>{cat.toUpperCase()} ({features.length})</span>
-                        {expandedCat === cat ? <FaChevronUp className="text-xs" /> : <FaChevronDown className="text-xs" />}
-                      </button>
-                      {expandedCat === cat && (
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-1 py-1.5 px-0.5">
-                          {features.map(f => {
-                            const isBase = baseFeatures.has(f.feature);
-                            const isChecked = checkedFeatures.has(f.feature);
-                            const wasAdded = isChecked && !isBase;
-                            const wasRemoved = !isChecked && isBase;
-                            return (
-                              <div key={f.feature}
-                                className={`flex items-center gap-1.5 px-2 py-1.5 rounded-lg border transition-colors cursor-pointer text-xs ${wasAdded ? 'bg-green-50 border-green-300' :
-                                    wasRemoved ? 'bg-red-50 border-red-200 opacity-60' :
-                                      isChecked ? 'bg-blue-50 border-blue-200 shadow-sm' :
-                                        'bg-white border-gray-200 hover:border-gray-300'
-                                  }`}
-                                onClick={() => toggleFeature(f.feature)}>
-                                {isChecked ? <FaCheckSquare className="text-blue-600 text-sm flex-shrink-0" /> : <FaRegSquare className="text-gray-300 text-sm flex-shrink-0" />}
-                                <span className={`flex-1 truncate ${isChecked ? 'text-gray-800 font-semibold' : 'text-gray-500 font-medium'}`} title={f.feature}>
-                                  {f.feature}
-                                </span>
-                                {isBase && isChecked && <span className="text-[9px] bg-blue-200 text-blue-800 px-1 py-0.5 rounded font-bold flex-shrink-0">BASE</span>}
-                                {wasAdded && <span className="text-[9px] bg-green-200 text-green-800 px-1 py-0.5 rounded font-bold flex-shrink-0">+NEW</span>}
-                                {wasRemoved && <span className="text-[9px] bg-red-200 text-red-800 px-1 py-0.5 rounded font-bold flex-shrink-0">REMOVED</span>}
-                                {f.possible_values.length > 0 && isChecked && (
-                                  <select
-                                    value={featureValues[f.feature] || ''}
-                                    onChange={e => { e.stopPropagation(); setFeatureValue(f.feature, e.target.value); }}
-                                    onClick={e => e.stopPropagation()}
-                                    className="text-[10px] border border-gray-300 rounded px-1 py-0.5 bg-white flex-shrink-0 max-w-[70px] shadow-sm font-medium text-gray-700 outline-none focus:border-blue-500">
-                                    <option value="">--</option>
-                                    {f.possible_values.map(v => <option key={v} value={v}>{v}</option>)}
-                                  </select>
-                                )}
-                              </div>
-                            );
-                          })}
-                        </div>
-                      )}
+              <div className="h-[500px] overflow-y-auto p-5">
+                {compGrouped.map((group) => (
+                  <div key={group.category} className="mb-5">
+                    <span
+                      className="inline-block px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider mb-3"
+                      style={getCategoryStyle(group.category)}
+                    >
+                      {getCategoryLabel(group.category)}
+                    </span>
+                    <div className="space-y-2">
+                      {group.items.map((feat) => {
+                        const val = feat.feature_value;
+                        const present = typeof val === 'string' ? !!val : val;
+                        return (
+                          <div
+                            key={feat.feature_name}
+                            className="flex items-center gap-3 py-2 px-3 rounded-lg"
+                          >
+                            <span
+                              className={`text-lg shrink-0 ${
+                                present ? 'text-green-500' : 'text-red-400'
+                              }`}
+                            >
+                              {present ? '✓' : '✗'}
+                            </span>
+                            <span className="text-sm text-gray-800 flex-1">
+                              {formatFeatureName(feat.feature_name)}
+                            </span>
+                            {feat.feature_type === 'value' && typeof val === 'string' && val && (
+                              <span className="text-xs text-gray-500 bg-gray-100 px-2 py-0.5 rounded-lg">
+                                {val}
+                              </span>
+                            )}
+                          </div>
+                        );
+                      })}
                     </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {/* ═══════════════════════════════════════════════════════════════════
+              SECTION 3 — New Variant Details
+              ═══════════════════════════════════════════════════════════════════ */}
+          <div className="bg-gradient-to-br from-white to-[#f8f9fa] rounded-[20px] p-[25px] shadow-[0_4px_15px_rgba(0,0,0,0.08)] transition-all duration-300 hover:-translate-y-[3px] hover:shadow-[0_8px_25px_rgba(0,0,0,0.12)] mb-8">
+            <h3 className="text-lg font-bold text-gray-800 mb-4 flex items-center gap-2">
+              <FaFlask className="text-blue-500" />
+              New Variant Details
+            </h3>
+            <div className="flex gap-5 flex-wrap items-end">
+              <div className="flex-1 min-w-[200px]">
+                <label className="flex items-center gap-2 text-[14px] font-semibold text-[#555] mb-2 uppercase tracking-[0.5px]">
+                  Variant Name
+                </label>
+                <input
+                  type="text"
+                  value={variantName}
+                  onChange={(e) => setVariantName(e.target.value)}
+                  placeholder={selectedTataModel ? `e.g. ${selectedTataModel.name} Smart` : 'e.g. Model Smart Plus'}
+                  className="w-full p-[12px_16px] text-[15px] border-2 border-[#e0e0e0] rounded-[12px] bg-white transition-all duration-300 hover:border-blue-500 focus:outline-none focus:border-blue-500 focus:shadow-[0_0_0_3px_rgba(59,130,246,0.1)]"
+                />
+              </div>
+              <div className="flex-1 min-w-[200px]">
+                <label className="flex items-center gap-2 text-[14px] font-semibold text-[#555] mb-2 uppercase tracking-[0.5px]">
+                  Price (₹ Lakhs)
+                </label>
+                <input
+                  type="number"
+                  value={variantPrice}
+                  onChange={(e) => setVariantPrice(e.target.value)}
+                  placeholder="e.g. 9.8"
+                  min="0"
+                  step="0.01"
+                  className="w-full p-[12px_16px] text-[15px] border-2 border-[#e0e0e0] rounded-[12px] bg-white transition-all duration-300 hover:border-blue-500 focus:outline-none focus:border-blue-500 focus:shadow-[0_0_0_3px_rgba(59,130,246,0.1)]"
+                />
+              </div>
+              <button
+                onClick={handleSimulate}
+                disabled={(() => {
+                  if (loadingSimulate) return true;
+                  if (!variantName.trim() || !variantPrice || parseFloat(variantPrice) <= 0) return true;
+                  // Block if no feature was changed from the base snapshot
+                  const hasChanged = Object.keys(customFeatures).some(
+                    (k) => customFeatures[k] !== initialFeatures[k]
                   );
-                })}
-              </div>
+                  return !hasChanged;
+                })()}
+                title={(() => {
+                  if (!variantName.trim()) return 'Enter a variant name first';
+                  if (!variantPrice || parseFloat(variantPrice) <= 0) return 'Enter a valid price first';
+                  const hasChanged = Object.keys(customFeatures).some(
+                    (k) => customFeatures[k] !== initialFeatures[k]
+                  );
+                  if (!hasChanged) return 'Toggle at least one feature to create a custom variant';
+                  return '';
+                })()}
+                className="px-8 py-3 rounded-xl font-bold text-base transition-all duration-300 transform hover:scale-105 hover:shadow-xl bg-gradient-to-r from-blue-600 to-blue-700 text-white shadow-md shadow-blue-500/30 disabled:opacity-50 disabled:cursor-not-allowed disabled:transform-none disabled:hover:scale-100 disabled:hover:shadow-md"
+              >
+                {loadingSimulate ? (
+                  <span className="flex items-center gap-2">
+                    <SiTata className="animate-spin" /> Simulating...
+                  </span>
+                ) : (
+                  'Simulate'
+                )}
+              </button>
+            </div>
+          </div>
+        </>
+      )}
+
+      {/* ═══════════════════════════════════════════════════════════════════
+          SECTION 4 — Result Cards
+          ═══════════════════════════════════════════════════════════════════ */}
+      {result && (
+        <>
+          <div className="bg-gradient-to-br from-[#eff6ff] to-[#dbeafe] border-l-4 border-blue-600 p-[15px_20px] rounded-[12px] mb-[30px] flex items-center justify-between animate-slideDown shadow-sm">
+            {/* Left Side */}
+            <div className="flex items-center gap-[15px]">
+              <FaChartLine className="text-[28px] text-blue-600" />
+              <h3 className="m-0 text-[18px] text-[#333] font-medium">
+                Currently comparing{" "}
+                <span className="text-blue-600 font-bold">
+                  {variantName || 'Custom Variant'}
+                </span>{" "}
+                vs{" "}
+                <span className="text-blue-600 font-bold">
+                  {selectedCompVariant?.name || 'Competitor Variant'}
+                </span>
+              </h3>
             </div>
 
-            {/* STEP 4: TARGET PRICE */}
-            <div>
-              <div className="flex items-center gap-3 mb-2">
-                <span className="bg-blue-600 text-white text-xs font-bold w-6 h-6 rounded-full flex items-center justify-center">4</span>
-                <FaRupeeSign className="text-blue-500" />
-                <h3 className="font-bold text-gray-800 text-sm">Set Target Ex-Showroom Price</h3>
-              </div>
-              <div className="flex items-center border border-gray-300 rounded-lg overflow-hidden focus-within:ring-2 focus-within:ring-blue-500">
-                <span className="px-3 py-2 bg-gray-50 text-gray-500 text-sm border-r border-gray-300">Rs.</span>
-                <input type="number" value={targetPrice}
-                  onChange={e => setTargetPrice(e.target.value ? parseFloat(e.target.value) : '')}
-                  className="flex-1 px-3 py-2 outline-none text-sm text-gray-800 font-bold" placeholder="e.g. 10.5" step="0.1" />
-                <span className="px-3 py-2 bg-gray-50 text-gray-500 text-sm border-l border-gray-300">Lakhs</span>
-              </div>
-              {initData.tata_base_price && (
-                <p className="text-xs text-gray-400 mt-1">Base variant price: Rs.{initData.tata_base_price}L</p>
-              )}
-            </div>
-
-            {/* STEP 5: VARIANT NAME */}
-            <div>
-              <div className="flex items-center gap-3 mb-2">
-                <span className="bg-blue-600 text-white text-xs font-bold w-6 h-6 rounded-full flex items-center justify-center">5</span>
-                <FaTag className="text-blue-500" />
-                <h3 className="font-bold text-gray-800 text-sm">Name Your Variant</h3>
-              </div>
-              <input type="text" value={variantName}
-                onChange={e => setVariantName(e.target.value)}
-                maxLength={40}
-                className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                placeholder={`e.g. ${tataModel} Smart Plus`} />
-              <p className="text-xs text-gray-400 text-right mt-1">{variantName.length} / 40</p>
-            </div>
-
-            {/* RUN SIMULATION BUTTON */}
-            <button onClick={handleSimulate} disabled={simLoading || !selectedRival}
-              className="w-full py-3 rounded-xl font-bold text-sm bg-blue-600 text-white hover:bg-blue-700 transition-all shadow-[0_4px_10px_rgba(37,99,235,0.2)] hover:shadow-[0_6px_15px_rgba(37,99,235,0.3)] flex justify-center items-center gap-2 disabled:opacity-50 disabled:shadow-none">
-              {simLoading ? (
-                <><FaSpinner className="animate-spin text-lg" /> Calculating...</>
+            {/* Right Side */}
+            <button
+              className={`border-none p-[8px_18px] rounded-[8px] text-[14px] font-semibold cursor-pointer flex items-center gap-[8px] transition-all duration-300 min-w-[120px] justify-center group ${
+                savedSimulate
+                  ? 'bg-gradient-to-br from-gray-500 to-gray-600 text-white cursor-not-allowed shadow-none'
+                  : 'bg-gradient-to-br from-blue-600 to-blue-700 text-white hover:-translate-y-[2px] hover:shadow-[0_6px_20px_rgba(37,99,235,0.3)]'
+              }`}
+              onClick={handleSaveVariant}
+              disabled={savingSimulate || savedSimulate}
+            >
+              {savingSimulate ? (
+                <span className="flex items-center gap-2">
+                  <FaSave className="animate-spin text-[18px]" /> Saving...
+                </span>
+              ) : savedSimulate ? (
+                <>
+                  <FaCheckCircle className="text-[18px]" /> Saved to DB
+                </>
               ) : (
-                <><FaPlay className="text-sm" /> Run Simulation</>
+                <>
+                  <FaSave className="text-[18px] transition-transform duration-300 group-hover:scale-110" /> Save Variant
+                </>
               )}
             </button>
           </div>
 
-          {/* ═══════ RIGHT PANEL: RESULTS ═══════ */}
-          <div className="lg:w-1/2 w-full p-6 bg-white flex flex-col gap-6 overflow-y-auto" style={{ maxHeight: '900px', scrollbarWidth: 'thin' }}>
-
-            {/* Loading skeleton */}
-            {simLoading && (
-              <div className="flex flex-col gap-4 animate-pulse">
-                <div className="h-40 w-40 rounded-full bg-gray-200 mx-auto"></div>
-                <div className="h-4 bg-gray-200 rounded w-3/4 mx-auto"></div>
-                <div className="h-32 bg-gray-200 rounded"></div>
-                <div className="h-48 bg-gray-200 rounded"></div>
-              </div>
-            )}
-
-            {/* Empty state */}
-            {!simResult && !simLoading && (
-              <div className="flex-1 flex flex-col items-center justify-center text-center py-20">
-                <FaFlask className="text-7xl text-gray-200 mb-4" />
-                <h3 className="text-lg font-semibold text-gray-300 mb-2">No Simulation Run Yet</h3>
-                <p className="text-sm text-gray-300 max-w-xs">Configure your variant on the left and click Run Simulation to see competitive analysis here.</p>
-              </div>
-            )}
-
-            {/* ═══════ SIMULATION RESULTS ═══════ */}
-            {simResult && !simLoading && (
-              <div className="flex flex-col gap-6 animate-fadeIn">
-
-                {/* Verdict Banner */}
-                <div className={`flex items-center justify-center gap-2 py-3 rounded-xl font-bold text-base uppercase tracking-wide border shadow-sm ${simResult.status === 'win' ? 'bg-green-50 text-green-700 border-green-200' :
-                    simResult.status === 'loss' ? 'bg-red-50 text-red-700 border-red-200' :
-                      'bg-yellow-50 text-yellow-700 border-yellow-200'
-                  }`}>
-                  {simResult.status === 'win' && <FaTrophy className="text-xl" />}
-                  {simResult.status === 'loss' && <FaExclamationTriangle className="text-xl" />}
-                  {simResult.status === 'tie' && <FaBalanceScale className="text-xl" />}
-                  {simResult.verdict}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          {/* Tata Score */}
+          <div
+            className={`bg-[#f8fafc] rounded-[16px] p-[18px] border transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[0_6px_20px_rgba(0,0,0,0.08)] ${
+              result.tata_score >= result.competitor_score
+                ? 'border-2 border-blue-600 bg-gradient-to-br from-[#eff6ff] to-white'
+                : 'border-[#e2e8f0]'
+            }`}
+          >
+            <div className="flex justify-between items-start mb-4">
+              <div className="flex-1 min-w-0">
+                <div className="h-7 mb-2">
+                  {result.tata_score >= result.competitor_score && (
+                    <div className="inline-block bg-gradient-to-r from-[#dbeafe] to-[#bfdbfe] text-[#1e40af] text-[10px] font-bold p-[4px_10px] rounded-[20px] shadow-sm">
+                      ★ Advantage
+                    </div>
+                  )}
                 </div>
-
-                {/* ── 1. SCORE GAUGE + BREAKDOWN ── */}
-                {simResult.total_score !== undefined && simResult.score_breakdown && (
-                  <div className="bg-white rounded-xl border border-gray-100 p-5 shadow-sm">
-                    <ScoreGauge score={simResult.total_score} />
-                    <p className="text-center text-sm text-gray-500 mt-2 mb-5">Simulated Variant Score</p>
-
-                    <table className="w-full text-sm border-collapse">
-                      <thead>
-                        <tr className="text-xs text-gray-400 uppercase">
-                          <th className="text-left py-1 font-semibold">Score Dimension</th>
-                          <th className="text-center py-1 font-semibold">Your Score</th>
-                          <th className="text-center py-1 font-semibold">Max</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {[
-                          { label: 'Feature Completeness', val: simResult.score_breakdown.featureScore, max: 40 },
-                          { label: 'Price Competitiveness', val: simResult.score_breakdown.priceScore, max: 30 },
-                          { label: 'Segment Fit', val: simResult.score_breakdown.segmentFitScore, max: 20 },
-                          { label: 'Uniqueness Factor', val: simResult.score_breakdown.uniquenessScore, max: 10 },
-                        ].map(row => (
-                          <tr key={row.label} className="border-t border-gray-100">
-                            <td className="py-1.5 text-gray-700 font-medium">{row.label}</td>
-                            <td className={`py-1.5 text-center ${getScoreColor(row.val, row.max)}`}>{row.val}</td>
-                            <td className="py-1.5 text-center text-gray-400">{row.max}</td>
-                          </tr>
-                        ))}
-                        <tr className="border-t-2 border-gray-300 font-bold">
-                          <td className="py-2 text-gray-800">Total</td>
-                          <td className="py-2 text-center text-gray-800">{simResult.total_score}</td>
-                          <td className="py-2 text-center text-gray-400">100</td>
-                        </tr>
-                      </tbody>
-                    </table>
-                  </div>
-                )}
-
-                {/* ── LEGACY SCORE CARDS (sim vs rival) ── */}
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="bg-white rounded-xl p-4 border-2 border-blue-100 shadow-sm relative overflow-hidden">
-                    <div className="absolute top-0 right-0 w-16 h-16 bg-blue-50 rounded-bl-full -z-10"></div>
-                    <div className="text-xs text-blue-600 font-bold mb-1 uppercase tracking-wider">Your Prototype</div>
-                    <div className="text-3xl font-black text-gray-800">{simResult.simulated_score}</div>
-                    <div className="text-xs text-gray-500 mt-1 font-medium">{simResult.sim_feature_count} features</div>
-                    {simResult.effective_price && <div className="text-sm font-bold text-gray-700 mt-1">Rs.{simResult.effective_price}L</div>}
-                  </div>
-                  <div className="bg-white rounded-xl p-4 border-2 border-red-100 shadow-sm relative overflow-hidden">
-                    <div className="absolute top-0 right-0 w-16 h-16 bg-red-50 rounded-bl-full -z-10"></div>
-                    <div className="text-xs text-red-500 font-bold mb-1 uppercase tracking-wider">Rival ({selectedRival?.model})</div>
-                    <div className="text-3xl font-black text-gray-800">{simResult.rival_score}</div>
-                    <div className="text-xs text-gray-500 mt-1 font-medium">{simResult.rival_feature_count} features</div>
-                    {simResult.rival_price && <div className="text-sm font-bold text-gray-700 mt-1">Rs.{simResult.rival_price}L</div>}
-                  </div>
+                <div className="text-[12px] text-[#6b7280] mb-1 truncate">
+                  Tata {selectedTataModel?.name || 'Custom'}
                 </div>
-
-                {/* ── 2. COMPETITOR COMPARISON TABLE + CHART ── */}
-                {simResult.competitor_results && simResult.competitor_results.length > 0 && (
-                  <div className="bg-white rounded-xl border border-gray-100 p-5 shadow-sm">
-                    <div className="flex items-center gap-2 mb-4">
-                      <FaBalanceScale className="text-blue-600" />
-                      <h3 className="font-semibold text-gray-700">Head-to-Head Comparison</h3>
-                    </div>
-
-                    <div className="overflow-auto max-h-[220px]">
-                      <table className="w-full text-xs border-collapse relative">
-                        <thead className="sticky top-0 bg-white z-10 shadow-[0_1px_2px_0_rgba(0,0,0,0.05)]">
-                          <tr className="text-gray-400 uppercase border-b border-gray-200">
-                            <th className="text-left py-2 font-semibold">Variant</th>
-                            <th className="text-center py-2 font-semibold">Price</th>
-                            <th className="text-center py-2 font-semibold">Score</th>
-                            <th className="text-center py-2 font-semibold">vs. Yours</th>
-                            <th className="text-center py-2 font-semibold">Status</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {/* Your variant row */}
-                          <tr className="bg-blue-50 border-b border-gray-100 font-semibold">
-                            <td className="py-2 px-1 text-blue-800">{simResult.variant_name || variantName || 'Your Variant'}</td>
-                            <td className="py-2 text-center text-blue-800">{simResult.effective_price ? `Rs.${simResult.effective_price}L` : 'N/A'}</td>
-                            <td className="py-2 text-center text-blue-800">{simResult.total_score}</td>
-                            <td className="py-2 text-center text-gray-400">—</td>
-                            <td className="py-2 text-center text-gray-400">—</td>
-                          </tr>
-                          {simResult.competitor_results.map((c, i) => (
-                            <tr key={i} className="border-b border-gray-100 hover:bg-gray-50">
-                              <td className="py-2 px-1 text-gray-700 font-medium">{c.name}</td>
-                              <td className="py-2 text-center text-gray-600">{c.price ? `Rs.${c.price}L` : 'N/A'}</td>
-                              <td className="py-2 text-center text-gray-600">{c.score}</td>
-                              <td className="py-2 text-center">
-                                {c.delta > 0 ? (
-                                  <span className="text-green-600 font-semibold flex items-center justify-center gap-1"><FaArrowUp className="text-[10px]" /> +{c.delta}</span>
-                                ) : c.delta < 0 ? (
-                                  <span className="text-red-500 font-semibold flex items-center justify-center gap-1"><FaArrowDown className="text-[10px]" /> {c.delta}</span>
-                                ) : (
-                                  <span className="text-gray-400 flex items-center justify-center gap-1"><FaMinus className="text-[10px]" /> Tied</span>
-                                )}
-                              </td>
-                              <td className="py-2 text-center">
-                                {c.youWin ? (
-                                  <span className="text-green-600 flex items-center justify-center gap-1"><FaCheckCircle className="text-[10px]" /> You Win</span>
-                                ) : (
-                                  <span className="text-red-500 flex items-center justify-center gap-1"><FaTimesCircle className="text-[10px]" /> They Lead</span>
-                                )}
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  </div>
-                )}
-
-
-
-                {/* ── CATEGORY BREAKDOWN ── */}
-                <div className="bg-white rounded-xl border border-gray-100 p-5 shadow-sm">
-                  <h4 className="text-xs text-gray-500 uppercase tracking-wider font-bold mb-3 border-b border-gray-100 pb-2">
-                    Category Breakdown (vs. {selectedRival?.model})
-                  </h4>
-                  <div className="space-y-2">
-                    {simResult.category_breakdown.map(cb => {
-                      const total = Math.max(cb.sim_score + cb.rival_score, 1);
-                      const simPct = (cb.sim_score / total) * 100;
-                      return (
-                        <div key={cb.category} className="bg-gray-50 rounded-lg p-2.5 border border-gray-100">
-                          <div className="flex justify-between text-xs mb-1.5">
-                            <span className="text-gray-700 font-bold uppercase">{cb.category}</span>
-                            <span className={`font-bold ${cb.winner === 'prototype' ? 'text-green-600' : cb.winner === 'rival' ? 'text-red-600' : 'text-yellow-600'}`}>
-                              {cb.sim_score} vs {cb.rival_score}
-                            </span>
-                          </div>
-                          <div className="h-2 bg-gray-200 rounded-full overflow-hidden flex">
-                            <div className="bg-blue-500 h-full transition-all duration-500" style={{ width: `${simPct}%` }}></div>
-                            <div className="bg-red-400 h-full transition-all duration-500" style={{ width: `${100 - simPct}%` }}></div>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
+                <div className="text-[16px] font-bold text-[#1f2937] mb-1 leading-tight truncate">
+                  {variantName || 'Custom Variant'}
                 </div>
-
-                {/* ── 4. PLANNER INSIGHTS ── */}
-                {simResult.recommendations && simResult.recommendations.length > 0 && (
-                  <div className="bg-white rounded-xl border border-gray-100 p-5 shadow-sm">
-                    <div className="flex items-center gap-2 mb-4">
-                      <FaLightbulb className="text-yellow-500" />
-                      <h3 className="font-semibold text-gray-700">Planner Insights</h3>
-                    </div>
-                    <div className="flex flex-col gap-3">
-                      {simResult.recommendations.map((rec, i) => (
-                        <div key={i} className={`flex items-start gap-3 p-3 rounded-r-lg border-l-4 ${rec.type === 'success' ? 'bg-green-50 border-green-500' :
-                            rec.type === 'warning' ? 'bg-yellow-50 border-yellow-500' :
-                              'bg-blue-50 border-blue-500'
-                          }`}>
-                          {rec.type === 'success' && <FaCheckCircle className="text-green-500 mt-0.5 flex-shrink-0" />}
-                          {rec.type === 'warning' && <FaExclamationTriangle className="text-yellow-500 mt-0.5 flex-shrink-0" />}
-                          {rec.type === 'info' && <FaInfoCircle className="text-blue-500 mt-0.5 flex-shrink-0" />}
-                          <p className={`text-sm ${rec.type === 'success' ? 'text-green-800' :
-                              rec.type === 'warning' ? 'text-yellow-800' :
-                                'text-blue-800'
-                            }`}>{rec.message}</p>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
+                <div className="flex items-baseline gap-1 mt-2">
+                  <span className="text-[32px] font-extrabold text-[#1f2937]">{result.tata_score}</span>
+                  <span className="text-[12px] text-[#94a3b8] font-bold">/100</span>
+                </div>
               </div>
-            )}
+              <div className="text-right">
+                <div className="text-[18px] font-extrabold text-[#1f2937] mb-1">
+                  {variantPrice ? `₹ ${variantPrice} Lakhs` : 'N/A'}
+                </div>
+                <div className="text-[10px] text-[#6b7280] leading-tight font-medium">
+                  {result.tata_feature_count} features
+                </div>
+              </div>
+            </div>
+
+            <div className="flex flex-col gap-3 mb-4">
+              {Object.keys(result.tata_category_scores || {})
+                .filter(dim => dim !== 'Charging' || vehicleType === 'EV')
+                .sort((a, b) => {
+                  const aInDim = a.toLowerCase() in DIM_COLORS;
+                  const bInDim = b.toLowerCase() in DIM_COLORS;
+                  if (aInDim && !bInDim) return -1;
+                  if (!aInDim && bInDim) return 1;
+                  return a.localeCompare(b);
+                })
+                .map((dim) => {
+                  const dimLower = dim.toLowerCase();
+                  const clr = DIM_COLORS[dimLower] || '#64748b';
+                  const val = result.tata_category_scores[dim] ?? 0;
+                  return (
+                    <div key={dim} className="flex items-center gap-3">
+                      <span className="text-[10px] font-bold text-[#6b7280] w-[130px] whitespace-nowrap truncate" title={dim}>{dim}</span>
+                      <div className="flex-1 h-1.5 bg-[#e2e8f0] rounded-[999px] overflow-hidden">
+                        <div
+                          className="h-full rounded-[999px] transition-all duration-600 ease-[cubic-bezier(0.4,0,0.2,1)]"
+                          style={{ width: `${val}%`, backgroundColor: clr }}
+                        ></div>
+                      </div>
+                      <span className="text-[10px] font-semibold text-[#94a3b8] w-[30px] text-right">{val}</span>
+                    </div>
+                  );
+                })}
+            </div>
+          </div>
+
+          {/* Competitor Score */}
+          <div
+            className={`bg-[#f8fafc] rounded-[16px] p-[18px] border transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[0_6px_20px_rgba(0,0,0,0.08)] ${
+              result.competitor_score > result.tata_score
+                ? 'border-2 border-blue-600 bg-gradient-to-br from-[#eff6ff] to-white'
+                : 'border-[#e2e8f0]'
+            }`}
+          >
+            <div className="flex justify-between items-start mb-4">
+              <div className="flex-1 min-w-0">
+                <div className="h-7 mb-2">
+                  {result.competitor_score > result.tata_score && (
+                    <div className="inline-block bg-gradient-to-r from-[#dbeafe] to-[#bfdbfe] text-[#1e40af] text-[10px] font-bold p-[4px_10px] rounded-[20px] shadow-sm">
+                      ★ Advantage
+                    </div>
+                  )}
+                </div>
+                <div className="text-[12px] text-[#6b7280] mb-1 truncate">
+                  {selectedCompModel?.brand} {selectedCompModel?.name}
+                </div>
+                <div className="text-[16px] font-bold text-[#1f2937] mb-1 leading-tight truncate">
+                  {selectedCompVariant?.name || 'Competitor Variant'}
+                </div>
+                <div className="flex items-baseline gap-1 mt-2">
+                  <span className="text-[32px] font-extrabold text-[#1f2937]">{result.competitor_score}</span>
+                  <span className="text-[12px] text-[#94a3b8] font-bold">/100</span>
+                </div>
+              </div>
+              <div className="text-right">
+                <div className="text-[18px] font-extrabold text-[#1f2937] mb-1">
+                  {selectedCompVariant?.price_lakhs ? `₹ ${selectedCompVariant.price_lakhs} Lakhs` : 'N/A'}
+                </div>
+                <div className="text-[10px] text-[#6b7280] leading-tight font-medium">
+                  {result.competitor_feature_count} features
+                </div>
+              </div>
+            </div>
+
+            <div className="flex flex-col gap-3 mb-4">
+              {Object.keys(result.competitor_category_scores || {})
+                .filter(dim => dim !== 'Charging' || vehicleType === 'EV')
+                .sort((a, b) => {
+                  const aInDim = a.toLowerCase() in DIM_COLORS;
+                  const bInDim = b.toLowerCase() in DIM_COLORS;
+                  if (aInDim && !bInDim) return -1;
+                  if (!aInDim && bInDim) return 1;
+                  return a.localeCompare(b);
+                })
+                .map((dim) => {
+                  const dimLower = dim.toLowerCase();
+                  const clr = DIM_COLORS[dimLower] || '#64748b';
+                  const val = result.competitor_category_scores[dim] ?? 0;
+                  return (
+                    <div key={dim} className="flex items-center gap-3">
+                      <span className="text-[10px] font-bold text-[#6b7280] w-[130px] whitespace-nowrap truncate" title={dim}>{dim}</span>
+                      <div className="flex-1 h-1.5 bg-[#e2e8f0] rounded-[999px] overflow-hidden">
+                        <div
+                          className="h-full rounded-[999px] transition-all duration-600 ease-[cubic-bezier(0.4,0,0.2,1)]"
+                          style={{ width: `${val}%`, backgroundColor: clr }}
+                        ></div>
+                      </div>
+                      <span className="text-[10px] font-semibold text-[#94a3b8] w-[30px] text-right">{val}</span>
+                    </div>
+                  );
+                })}
+            </div>
           </div>
         </div>
-      )}
-
-      {/* Empty state when nothing is selected */}
-      {!initData && !initLoading && (
-        <div className="flex flex-col items-center justify-center py-20 opacity-50 bg-gray-50/50">
-          <SiTata className="text-6xl text-blue-300 mb-4" />
-          <p className="text-gray-500 font-medium text-lg">Select a TATA Model above to start building your prototype.</p>
-        </div>
+        </>
       )}
     </div>
   );

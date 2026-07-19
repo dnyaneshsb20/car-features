@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import BASE_URL from '../util';
-import { FaBell, FaExclamationTriangle, FaCheckCircle, FaCar, FaSearch, FaChartBar, FaTimes, FaInfoCircle } from "react-icons/fa";
+import {FaExclamationTriangle, FaCheckCircle, FaCar, FaSearch } from "react-icons/fa";
 import { MdCategory } from "react-icons/md";
 import { BsLightningFill } from "react-icons/bs";
 import { SiTata } from "react-icons/si";
@@ -15,7 +15,7 @@ import {
   Tooltip,
   Legend
 } from 'chart.js';
-import { Line } from 'react-chartjs-2';
+
 
 ChartJS.register(
   CategoryScale,
@@ -37,6 +37,7 @@ interface Alert {
   category: string;
   rival_price: number;
   tata_price: number | null;
+  tata_price_range: { min: number; max: number; currency: string } | null;
   gap: number | null;
   weight: number;
 }
@@ -49,6 +50,7 @@ interface GroupedAlert {
     [tataModel: string]: {
       tata_variant: string | null;
       tata_price: number | null;
+      tata_price_range: { min: number; max: number; currency: string } | null;
       rivals: {
         rival_oem: string;
         rival_model: string;
@@ -70,7 +72,6 @@ const CompetitiveGapAlerts = ({ vehicleType = "ICE" }: { vehicleType?: string })
   const [selectedModel, setSelectedModel] = useState<string>("All");
   const [selectedCategory, setSelectedCategory] = useState<string>("All");
   const [selectedFeature, setSelectedFeature] = useState<string>("All");
-  const [showAnalysis, setShowAnalysis] = useState<boolean>(false);
 
   useEffect(() => {
     fetchAlerts();
@@ -169,62 +170,6 @@ const CompetitiveGapAlerts = ({ vehicleType = "ICE" }: { vehicleType?: string })
     });
   }
 
-  const lineChartData = {
-    labels: chartLabels,
-    datasets: chartDatasets
-  };
-
-  const lineChartOptions = {
-    responsive: true,
-    maintainAspectRatio: false,
-    plugins: {
-      legend: {
-        position: 'top' as const,
-        labels: {
-          usePointStyle: true,
-          padding: 20,
-          font: { family: "'Inter', sans-serif", weight: 'bold' as const }
-        }
-      },
-      tooltip: {
-        backgroundColor: 'rgba(17, 24, 39, 0.9)',
-        titleFont: { size: 14 },
-        bodyFont: { size: 13, weight: 'bold' as const },
-        padding: 12,
-        cornerRadius: 8,
-        callbacks: {
-          label: function(context: any) {
-            let label = context.dataset.label || '';
-            if (label) { label += ': '; }
-            if (context.parsed.y !== null) {
-              label += `₹${context.parsed.y.toFixed(2)} Lakhs`;
-            }
-            return label;
-          }
-        }
-      }
-    },
-    scales: {
-      y: {
-        title: { display: true, text: 'Price (₹ Lakhs)', font: { weight: 'bold' as const } },
-        grid: { color: '#F3F4F6' }
-      },
-      x: {
-        grid: { display: false },
-        ticks: {
-          autoSkip: false,
-          maxRotation: 45,
-          minRotation: 45,
-          font: { size: 11 },
-          callback: function(value: any, index: number) {
-            const label = chartLabels[index];
-            return label.length > 25 ? label.substring(0, 25) + '...' : label;
-          }
-        }
-      }
-    }
-  };
-
   // Grouping by Feature
   const groupedFeaturesMap = new Map<string, GroupedAlert>();
 
@@ -244,6 +189,7 @@ const CompetitiveGapAlerts = ({ vehicleType = "ICE" }: { vehicleType?: string })
       group.tataModels[alert.tata_model] = {
         tata_variant: alert.tata_variant,
         tata_price: alert.tata_price,
+        tata_price_range: alert.tata_price_range,
         rivals: []
       };
     }
@@ -264,17 +210,13 @@ const CompetitiveGapAlerts = ({ vehicleType = "ICE" }: { vehicleType?: string })
   filteredAlerts.forEach(alert => {
     chartDataMap[alert.tata_model] = (chartDataMap[alert.tata_model] || 0) + 1;
   });
-  const chartData = Object.keys(chartDataMap).map(model => ({
-    name: model,
-    Gaps: chartDataMap[model]
-  })).sort((a, b) => b.Gaps - a.Gaps);
 
   return (
-    <div className="bg-white rounded-[20px] overflow-hidden shadow-[0_4px_15px_rgba(0,0,0,0.08)] transition-all duration-300 animate-fadeInUp min-h-[600px] p-6 relative">
+    <div className="bg-white rounded-[20px] overflow-hidden shadow-[0_4px_15px_rgba(0,0,0,0.08)] transition-all duration-300 animate-fadeInUp h-fit p-6 relative">
       
       {/* HEADER SECTION */}
       <div className="flex flex-col mb-8 gap-4 border-b border-gray-100 pb-4 relative">
-        <div className="flex justify-between items-start">
+        {/* <div className="flex justify-between items-start">
           <div>
             <h2 className="text-2xl font-bold text-gray-800 flex items-center gap-3">
               <FaBell className="text-blue-500" />
@@ -284,30 +226,10 @@ const CompetitiveGapAlerts = ({ vehicleType = "ICE" }: { vehicleType?: string })
               Automated intelligence tracking where competitors offer premium features at lower price points.
             </p>
           </div>
-          
-          {/* Analysis Button - Exact Top Right */}
-          <button
-            onClick={() => setShowAnalysis(!showAnalysis)}
-            className={`flex items-center gap-2 px-5 py-2.5 rounded-xl font-bold text-sm shadow-md transition-all duration-300 transform hover:scale-105 ${
-              showAnalysis 
-                ? "bg-red-50 text-red-600 border border-red-200 hover:bg-red-100" 
-                : "bg-gradient-to-r from-blue-600 to-indigo-600 text-white hover:shadow-lg hover:from-blue-700 hover:to-indigo-700"
-            }`}
-          >
-            {showAnalysis ? (
-              <>
-                <FaTimes /> Close Analysis
-              </>
-            ) : (
-              <>
-                <FaChartBar /> Analysis
-              </>
-            )}
-          </button>
-        </div>
+        </div> */}
         
         {/* FILTERS */}
-        {alerts.length > 0 && !showAnalysis && (
+        {alerts.length > 0 && (
           <div className="bg-gradient-to-br from-white to-[#f8f9fa] rounded-[20px] p-[25px] mt-4 flex gap-5 flex-wrap items-end shadow-[0_4px_15px_rgba(0,0,0,0.08)] transition-all duration-300 hover:-translate-y-[3px] hover:shadow-[0_8px_25px_rgba(0,0,0,0.12)]">
             <div className="flex-1 min-w-[200px]">
               <label className="flex items-center gap-2 text-[14px] font-semibold text-[#555] mb-2 uppercase tracking-[0.5px]">
@@ -358,35 +280,7 @@ const CompetitiveGapAlerts = ({ vehicleType = "ICE" }: { vehicleType?: string })
         )}
       </div>
 
-      {/* ANALYSIS VIEW */}
-      {showAnalysis && (
-        <div className="mb-10 bg-gray-50 rounded-2xl p-6 border border-gray-200 shadow-inner animate-fadeIn">
-          <h3 className="text-xl font-bold text-gray-800 mb-2 flex items-center gap-2">
-            <FaChartBar className="text-blue-500" /> 
-            Feature Pricing Trends
-          </h3>
-          
-          {selectedModel === "All" ? (
-            <div className="flex flex-col items-center justify-center h-[300px] bg-white rounded-xl border border-blue-100 p-8 text-center shadow-sm">
-              <FaInfoCircle className="text-5xl text-blue-400 mb-4 animate-bounce" />
-              <h4 className="text-lg font-bold text-gray-800 mb-2">Select a TATA Model to View Trends</h4>
-              <p className="text-gray-500 max-w-md">
-                To view a detailed line graph of pricing "ups and downs" across specific features, please select a specific TATA Model from the dropdown below.
-              </p>
-            </div>
-          ) : chartLabels.length > 0 ? (
-            <div className="w-full bg-white rounded-xl border border-gray-200 p-4 shadow-sm mt-4 overflow-x-auto">
-              <div className="h-[500px]" style={{ minWidth: `${Math.max(1000, chartLabels.length * 80)}px` }}>
-                <Line data={lineChartData} options={lineChartOptions} />
-              </div>
-            </div>
-          ) : (
-            <div className="flex flex-col items-center justify-center h-[300px] bg-white rounded-xl border border-gray-200 p-8 text-center mt-4">
-              <p className="text-gray-500 font-bold">No feature gaps found for TATA {selectedModel}.</p>
-            </div>
-          )}
-        </div>
-      )}
+
 
       {/* MAIN CONTENT */}
       {loading ? (
@@ -408,16 +302,15 @@ const CompetitiveGapAlerts = ({ vehicleType = "ICE" }: { vehicleType?: string })
           </p>
         </div>
       ) : (
-        !showAnalysis && (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             {groupedAlerts.map((group, idx) => (
-              <div key={idx} className="bg-white border-2 border-blue-100 rounded-2xl p-6 shadow-sm hover:shadow-md transition-shadow relative group/card flex flex-col h-full">
+              <div key={idx} className="bg-white border-2 border-blue-100 rounded-2xl p-6 shadow-sm hover:shadow-md transition-shadow relative group/card flex flex-col h-full max-h-[450px]">
                 <div className="absolute top-0 right-0 bg-red-500 text-white text-[10px] font-bold px-3 py-1 rounded-bl-xl tracking-wider uppercase shadow-sm">
                   Rival Alert
                 </div>
                 
                 {/* Feature Header */}
-                <div className="flex items-center gap-4 mb-6 mt-2 border-b border-gray-100 pb-4">
+                <div className="flex items-center gap-4 mb-6 mt-2 border-b border-gray-100 pb-4 shrink-0">
                   <div className="w-12 h-12 rounded-xl bg-blue-50 flex items-center justify-center shadow-inner text-blue-600 shrink-0">
                     <BsLightningFill className="text-2xl" />
                   </div>
@@ -428,22 +321,31 @@ const CompetitiveGapAlerts = ({ vehicleType = "ICE" }: { vehicleType?: string })
                 </div>
 
                 {/* TATA Models */}
-                <div className="flex flex-col gap-5 flex-grow">
+                <div className="flex flex-col gap-5 flex-grow overflow-y-auto pr-2">
                   {Object.entries(group.tataModels).map(([tataModel, details], modelIdx) => (
                     <div key={modelIdx} className="bg-gray-50 rounded-xl p-4 border border-gray-200">
                       
-                      <div className="flex justify-between items-start mb-3">
-                        <div className="font-extrabold text-gray-900 text-sm tracking-wide">
-                          TATA {tataModel.toUpperCase()}
+                      <div className="flex justify-between items-end mb-3">
+                        <div className="font-extrabold text-gray-900 text-sm tracking-wide flex items-center gap-2">
+                          <span>TATA {tataModel.toUpperCase()}</span>
                           {details.tata_variant && (
-                            <span className="text-blue-700 ml-1">[{details.tata_variant}]</span>
+                            <span className="text-blue-700">[{details.tata_variant}]</span>
                           )}
+                          {details.tata_price !== null ? (
+                            <span className="text-gray-500 font-medium">
+                              [Starts at ₹{details.tata_price.toFixed(2)}L]
+                            </span>
+                          ) : details.tata_price_range ? (
+                            <span className="text-gray-500 font-medium">
+                              [₹{Number(details.tata_price_range.min).toFixed(2)}L - {Number(details.tata_price_range.max).toFixed(2)}L]
+                            </span>
+                          ) : null}
                         </div>
-                        <div className="text-xs font-bold">
+                        <div className="text-xs font-bold text-right">
                           {details.tata_price === null ? (
-                            <span className="text-red-500 bg-red-50 px-2 py-1 rounded">Missing</span>
+                            <span className="text-red-500 bg-red-50 px-2 py-1 rounded inline-block">Missing</span>
                           ) : (
-                            <span className="text-gray-500">Starts at ₹{details.tata_price.toFixed(2)}L</span>
+                            <span className="text-red-500 bg-red-50 px-2 py-1 rounded inline-block">High Price</span>
                           )}
                         </div>
                       </div>
@@ -475,7 +377,6 @@ const CompetitiveGapAlerts = ({ vehicleType = "ICE" }: { vehicleType?: string })
               </div>
             ))}
           </div>
-        )
       )}
     </div>
   );

@@ -1,15 +1,57 @@
-import React from "react";
+import React, { useEffect, useRef, Suspense } from "react";
+import { Outlet } from "react-router-dom";
+import StrategicSidebar from "./Strategic Intelligence/StrategicSidebar";
+
+const TabLoader = () => (
+  <div className="flex-1 h-full flex items-center justify-center">
+    <div className="text-center space-y-4">
+      <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-blue-500 mx-auto" />
+      <div className="space-y-1">
+        <p className="text-sm font-medium text-gray-700">Loading module...</p>
+        <p className="text-xs text-muted-foreground">
+          Please wait while the page loads
+        </p>
+      </div>
+    </div>
+  </div>
+);
 
 const StrategicIntelligence: React.FC = () => {
+  const contentRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const contentElement = contentRef.current;
+    if (!contentElement) return;
+
+    const handleScroll = () => {
+      const scrollTop = contentElement.scrollTop;
+      window.dispatchEvent(
+        new CustomEvent("contentScroll", { detail: { scrollTop } })
+      );
+    };
+
+    contentElement.addEventListener("scroll", handleScroll);
+    return () => contentElement.removeEventListener("scroll", handleScroll);
+  }, []);
+
   return (
-    <div className="p-4 md:p-6 lg:p-6 min-h-[60vh] flex items-center justify-center">
-      <div className="text-center space-y-8">
-        <h2 className="text-4xl font-bold bg-gradient-to-r from-blue-600 to-green-500 bg-clip-text text-transparent p-1">
-          Coming Soon
-        </h2>
-        <p className="text-muted-foreground text-lg">
-          Strategic Intelligence feature is under development
-        </p>
+    <div className="flex h-[calc(100vh-140px)] overflow-hidden">
+      {/* Sidebar — always visible */}
+      <div className="flex-shrink-0 h-full border-r border-gray-200 bg-white">
+        <StrategicSidebar />
+      </div>
+
+      {/* Content Area */}
+      <div
+        ref={contentRef}
+        data-content-scroll
+        className="flex-1 h-full overflow-y-auto overflow-x-hidden bg-gray-50"
+      >
+        <Suspense fallback={<TabLoader />}>
+          <div className="w-full">
+            <Outlet />
+          </div>
+        </Suspense>
       </div>
     </div>
   );

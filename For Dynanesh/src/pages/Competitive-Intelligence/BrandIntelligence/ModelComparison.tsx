@@ -1,20 +1,22 @@
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
-import XLSX from 'xlsx-js-style';
-import {
-  Badge,
-  CheckCircle,
-  MinusCircle,
-  Info,
-  Search,
-  ChevronDown,
-  ChevronUp,
-  LayoutGrid,
-  Layers,
-  FileSpreadsheet
-} from "lucide-react";
 const BASE_URL: string = "http://127.0.0.1:8000";
-// const BASE_URL: string = "https://groin-corrode-overall.ngrok-free.dev";
+import { Car, CheckCircle, XCircle, Info, ChevronDown, ChevronUp, Search, FileText, FileSpreadsheet, Grid3x3, LayoutGrid } from "lucide-react";
+import * as XLSX from 'xlsx-js-style';
+import jsPDF from 'jspdf';
+import autoTable from 'jspdf-autotable';
+
+// const TATA_RIVALS: Record<string, string[]> = {
+//   'Punch': ['Exter', 'Kiger', 'Magnite', 'Fronx'],
+//   'Nexon': ['Venue', 'Brezza', 'Sonet', '3Xo'],
+//   'Harrier': ['Hector Plus', 'Creta', 'Seltos', 'Xuv700'],
+//   'Safari': ['Hector Plus', 'Alcazar', 'Xuv700'],
+//   'Sierra': ['Creta', 'Kushaq', 'Taigun'],
+//   'Altroz': ['Baleno', 'I20'],
+//   'Tiago': ['Celerio', 'Swift'],
+//   'Tigor': ['Dzire', 'Aura']
+// };
+
 const DIM_COLORS: Record<string, string> = {
   'Safety': '#2171c7',
   'ADAS Feature': '#e85d04',
@@ -29,6 +31,7 @@ const DIM_COLORS: Record<string, string> = {
   'Fuel & Performance': '#2b6cb0',
   'Suspension, Steering & Brakes': '#702459'
 };
+
 const getCatColor = (cat: string, opacity = 0.08) => {
   const hex = DIM_COLORS[cat] || '#1f2937';
   const r = parseInt(hex.slice(1, 3), 16);
@@ -36,6 +39,7 @@ const getCatColor = (cat: string, opacity = 0.08) => {
   const b = parseInt(hex.slice(5, 7), 16);
   return `rgba(${r}, ${g}, ${b}, ${opacity})`;
 };
+
 interface ScorecardItem {
   model: string;
   variant: string;
@@ -49,26 +53,32 @@ interface ScorecardItem {
   is_recommended?: boolean;
   variant_tag?: string;
 }
-interface FeatureTableRow {
+
+export interface SOPData {
+  hasFeature: boolean;
+  rawValue?: string | number | boolean | null;
+  sopType?: 'S' | 'O' | 'P' | null;
+  sopPrice?: number | null;
+  packName?: string | null;
+}
+
+export interface FeatureTableRow {
   category: string;
   feature: string;
-  values: (boolean | string)[];
+  values: (SOPData | boolean | string)[];
   winner_index: number | null;
 }
+
 interface Recommendation {
   reason: string;
 }
+
 interface CompareResult {
   scorecard: ScorecardItem[];
   feature_table: FeatureTableRow[];
   recommendation: Recommendation;
 }
-interface MlInfo {
-  enabled: boolean;
-  scoring?: string;
-  lasso_r2?: number;
-  buyer_segments?: number;
-}
+
 interface PriceRangeData {
   price_range?: {
     min: number;
@@ -77,36 +87,87 @@ interface PriceRangeData {
 }
 
 /** Extract boolean "has feature" from SOPData objects or plain boolean/string values */
-const getFeatureTruth = (v: any): boolean => {
+const getFeatureTruth = (v: SOPData | boolean | string): boolean => {
   if (typeof v === 'object' && v !== null && 'hasFeature' in v) {
-    return v.hasFeature;
+    return (v as SOPData).hasFeature;
   }
   return !!v;
 };
-const ModelComparison = ({ vehicleType = "ICE" }: { vehicleType?: string }) => {
+
+/** Format SOP price into a human-readable string like ₹50k or ₹1.5L */
+const formatSOPPrice = (rupees: number): string => {
+  if (rupees >= 100000) {
+    const lakhs = rupees / 100000;
+    return `₹${lakhs % 1 === 0 ? lakhs.toFixed(0) : lakhs.toFixed(1)}L`;
+  }
+  return `₹${(rupees / 1000).toFixed(0)}k`;
+};
+
+/** Extract a display string for Excel export from a feature value */
+const getFeatureDisplayValue = (v: SOPData | boolean | string, useSOP = false): string => {
+  if (typeof v === 'object' && v !== null && 'hasFeature' in v) {
+    const sop = v as SOPData;
+    if (!sop.hasFeature) return useSOP ? 'Not Available' : 'NO';
+
+    // When SOP mode is ON: check sopType FIRST (same priority as table rendering)
+    if (useSOP && sop.sopType) {
+      const label = sop.sopType === 'S' ? 'Standard' : sop.sopType === 'O' ? 'Optional' : 'Pack';
+      const price = sop.sopPrice && sop.sopPrice > 0 ? ` + ${formatSOPPrice(sop.sopPrice)}` : '';
+      return `${label}${price}`;
+    }
+
+    // When SOP mode is OFF: show rawValue if it's a meaningful non-boolean value (e.g. "7 airbags", "Driver")
+    if (sop.rawValue !== null && sop.rawValue !== undefined) {
+      const rawStr = String(sop.rawValue).trim();
+      if (rawStr !== '' && !['yes', 'no', 'true', 'false'].includes(rawStr.toLowerCase())) {
+        return rawStr;
+      }
+    }
+    return sop.hasFeature ? 'YES' : 'NO';
+  }
+  if (typeof v === 'string') {
+    const str = v.trim();
+    if (!['yes', 'no', 'true', 'false', ''].includes(str.toLowerCase())) return str;
+    if (useSOP) return ['yes', 'true'].includes(str.toLowerCase()) ? 'YES' : 'Not Available';
+    return str;
+  }
+  if (useSOP) return v ? 'YES' : 'Not Available';
+  return v ? 'YES' : 'NO';
+};
+
+interface MarketPositioningProps {
+  vehicleType?: string;
+}
+
+export const ModelComparison = ({ vehicleType = "ICE" }: MarketPositioningProps) => {
   const [oems, setOems] = useState<string[]>([]);
   const [tataModels, setTataModels] = useState<string[]>([]);
-  const [mlInfo, setMlInfo] = useState<MlInfo | null>(null);
-  const [showMlPanel, setShowMlPanel] = useState<boolean>(false);
+
   const [tataModel, setTataModel] = useState<string>("");
   const [tataVariants, setTataVariants] = useState<string[]>([]);
   const [tataVariant, setTataVariant] = useState<string>("");
+
   const [r1Oem, setR1Oem] = useState<string>("");
   const [r1Models, setR1Models] = useState<string[]>([]);
   const [r1Model, setR1Model] = useState<string>("");
   const [r1Variants, setR1Variants] = useState<string[]>([]);
   const [r1Variant, setR1Variant] = useState<string>("");
+
   const [r2Oem, setR2Oem] = useState<string>("");
   const [r2Models, setR2Models] = useState<string[]>([]);
   const [r2Model, setR2Model] = useState<string>("");
   const [r2Variants, setR2Variants] = useState<string[]>([]);
   const [r2Variant, setR2Variant] = useState<string>("");
+
   const [hideCommon, setHideCommon] = useState<boolean>(false);
   const [showWinner, setShowWinner] = useState<boolean>(true);
   const [showFPP, setShowFPP] = useState<boolean>(true);
   const [showScoreNote, setShowScoreNote] = useState<boolean>(false);
   const [showAdvantages, setShowAdvantages] = useState<boolean>(false);
   const [showDisadvantages, setShowDisadvantages] = useState<boolean>(false);
+  const [highlightBenchmark, setHighlightBenchmark] = useState<boolean>(false);
+  const [showSOP, setShowSOP] = useState<boolean>(false);
+
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string>("");
   const [result, setResult] = useState<CompareResult | null>(null);
@@ -118,9 +179,11 @@ const ModelComparison = ({ vehicleType = "ICE" }: { vehicleType?: string }) => {
   const [tempFeatures, setTempFeatures] = useState<string[]>([]);
   const [catSearch, setCatSearch] = useState("");
   const [filterSearch, setFilterSearch] = useState("");
+
   const toggleDropdown = (type: 'category' | 'features') => {
     setOpenDropdown(prev => prev === type ? null : type);
   };
+
   useEffect(() => {
     setTataModel("");
     setTataVariant("");
@@ -134,49 +197,55 @@ const ModelComparison = ({ vehicleType = "ICE" }: { vehicleType?: string }) => {
     setResult(null);
     fetchInitialData();
   }, [vehicleType]);
+
   const fetchInitialData = async () => {
     try {
-      const [oemRes, tataRes, mlRes] = await Promise.all([
-        axios.post(`${BASE_URL}/oem-one`, { module: 'market', action: 'oems', vehicle_type: vehicleType }),
-        axios.post(`${BASE_URL}/tata-model`, { module: 'market', action: 'models', vehicle_type: vehicleType }),
-        axios.post(`${BASE_URL}/ml-info-fetch`, { module: 'market', action: 'ml_info', vehicle_type: vehicleType }).catch(() => ({ data: { enabled: false } }))
+      const [oemRes, tataRes] = await Promise.all([
+        axios.post<string[]>(`${BASE_URL}/oem-one`, { module: 'market', action: 'oems', vehicle_type: vehicleType }),
+        axios.post<string[]>(`${BASE_URL}/tata-model`, { module: 'market', action: 'models', vehicle_type: vehicleType }),
       ]);
       setOems(oemRes.data);
       setTataModels(tataRes.data);
-      setMlInfo(mlRes.data);
     } catch (err: any) {
       setError("Failed to load initial data");
     }
   };
+
+  // --- Rival 1 helpers ---
   const getR1Models = async (oem: string) => {
     if (!oem) return [];
-    const res = await axios.post(`${BASE_URL}/oem-one-model`, { module: 'market', action: 'models', oem, vehicle_type: vehicleType });
+    const res = await axios.post<string[]>(`${BASE_URL}/oem-one-model`, { module: 'market', action: 'models', oem, vehicle_type: vehicleType });
     return res.data;
   };
   const getR1Variants = async (oem: string, model: string) => {
     if (!oem || !model) return [];
-    const res = await axios.post(`${BASE_URL}/oem-one-variant`, { module: 'market', action: 'variants', oem, model, vehicle_type: vehicleType });
+    const res = await axios.post<string[]>(`${BASE_URL}/oem-one-variant`, { module: 'market', action: 'variants', oem, model, vehicle_type: vehicleType });
     return res.data;
   };
+
+  // --- Rival 2 helpers ---
   const getR2Models = async (oem: string) => {
     if (!oem) return [];
-    const res = await axios.post(`${BASE_URL}/oem-two-model`, { module: 'market', action: 'models', oem, vehicle_type: vehicleType });
+    const res = await axios.post<string[]>(`${BASE_URL}/oem-two-model`, { module: 'market', action: 'models', oem, vehicle_type: vehicleType });
     return res.data;
   };
   const getR2Variants = async (oem: string, model: string) => {
     if (!oem || !model) return [];
-    const res = await axios.post(`${BASE_URL}/oem-two-variant`, { module: 'market', action: 'variants', oem, model, vehicle_type: vehicleType });
+    const res = await axios.post<string[]>(`${BASE_URL}/oem-two-variant`, { module: 'market', action: 'variants', oem, model, vehicle_type: vehicleType });
     return res.data;
   };
+
   const handleTataModelChange = async (e: React.ChangeEvent<HTMLSelectElement>) => {
     const model = e.target.value;
     setTataModel(model);
     setTataVariant("");
     setTataVariants([]);
     if (!model) return;
-    const res = await axios.post(`${BASE_URL}/tata-variant`, { module: 'market', action: 'variants', model, vehicle_type: vehicleType });
+
+    const res = await axios.post<string[]>(`${BASE_URL}/tata-variant`, { module: 'market', action: 'variants', model, vehicle_type: vehicleType });
     setTataVariants(res.data);
   };
+
   const handleCompare = async () => {
     if (!tataModel || !tataVariant || !r1Model || !r1Variant) return;
     setLoading(true);
@@ -193,11 +262,14 @@ const ModelComparison = ({ vehicleType = "ICE" }: { vehicleType?: string }) => {
         body.rival2_model = r2Model;
         body.rival2_variant = r2Variant;
       }
-      const res = await axios.post(`${BASE_URL}/smart-model-to-model-analyzer`, { ...body, vehicle_type: vehicleType });
+
+      const res = await axios.post<CompareResult & { price_data?: PriceRangeData[] }>(`${BASE_URL}/smart-model-to-model-analyzer`, { ...body, vehicle_type: vehicleType });
       setResult(res.data);
       setPriceData(res.data.price_data || []);
-      const allFeats = res.data.feature_table.map((f: any) => f.feature);
-      const allCats = Array.from(new Set(res.data.feature_table.map((f: any) => f.category))) as string[];
+
+      // Initialize filter states
+      const allFeats = res.data.feature_table.map(f => f.feature);
+      const allCats = Array.from(new Set(res.data.feature_table.map(f => f.category)));
       setVisibleFeatures(allFeats);
       setTempFeatures(allFeats);
       setVisibleCategories(allCats);
@@ -208,29 +280,64 @@ const ModelComparison = ({ vehicleType = "ICE" }: { vehicleType?: string }) => {
       setLoading(false);
     }
   };
+
   const isReady = tataModel && tataVariant && r1Model && r1Variant;
+
   const exportToExcel = () => {
     if (!result) return;
+
     const workbook = XLSX.utils.book_new();
     const rows: any[] = [];
     const merges: any[] = [];
-    rows.push([{ v: `Market Positioning Analysis: ${tataModel} vs Rivals`, s: { font: { bold: true, size: 16 }, alignment: { horizontal: "left" } } }]);
-    rows.push([]);
+
+    // 1. Main Header
+    rows.push([`Market Positioning Analysis: ${tataModel} vs Rivals`]);
+    rows.push([]); // Blank line
+
+    // Styling constants
     const headerStyle = {
-      font: { bold: true, color: { rgb: "FFFFFF" }, sz: 11 },
+      font: { bold: true, color: { rgb: "FFFFFF" } },
       fill: { fgColor: { rgb: "1E40AF" } },
       alignment: { horizontal: "center", vertical: "center" },
-      border: { top: { style: "thin", color: { rgb: "000000" } }, bottom: { style: "thin", color: { rgb: "000000" } }, left: { style: "thin", color: { rgb: "000000" } }, right: { style: "thin", color: { rgb: "000000" } } }
+      border: {
+        top: { style: "thin", color: { rgb: "000000" } },
+        bottom: { style: "thin", color: { rgb: "000000" } },
+        left: { style: "thin", color: { rgb: "000000" } },
+        right: { style: "thin", color: { rgb: "000000" } }
+      }
     };
+
     const cellStyle = {
       alignment: { horizontal: "center", vertical: "center", wrapText: true },
-      border: { top: { style: "thin", color: { rgb: "E2E8F0" } }, bottom: { style: "thin", color: { rgb: "E2E8F0" } }, left: { style: "thin", color: { rgb: "E2E8F0" } }, right: { style: "thin", color: { rgb: "E2E8F0" } } }
+      border: {
+        top: { style: "thin", color: { rgb: "000000" } },
+        bottom: { style: "thin", color: { rgb: "000000" } },
+        left: { style: "thin", color: { rgb: "000000" } },
+        right: { style: "thin", color: { rgb: "000000" } }
+      }
     };
-    const sectionHeaderStyle = { font: { bold: true, size: 12 }, alignment: { horizontal: "left" } };
-    const categoryStyle = { ...cellStyle, font: { bold: true } };
+
+    const sectionHeaderStyle = {
+      font: { bold: true, size: 12 },
+      alignment: { horizontal: "left" }
+    };
+
+    const categoryStyle = {
+      font: { bold: true },
+      alignment: { horizontal: "center", vertical: "center" },
+      border: {
+        top: { style: "thin", color: { rgb: "000000" } },
+        bottom: { style: "thin", color: { rgb: "000000" } },
+        left: { style: "thin", color: { rgb: "000000" } },
+        right: { style: "thin", color: { rgb: "000000" } }
+      }
+    };
+
+    // --- SECTION A: SCORECARD SUMMARY ---
     rows.push([{ v: "SCORECARD SUMMARY", s: sectionHeaderStyle }]);
     const scorecardHeader = ["Model", "Variant", "Overall Score", "Price (Lakh)"];
     rows.push(scorecardHeader.map(h => ({ v: h, s: headerStyle })));
+
     result.scorecard.forEach(sc => {
       rows.push([
         { v: sc.model, s: cellStyle },
@@ -239,18 +346,24 @@ const ModelComparison = ({ vehicleType = "ICE" }: { vehicleType?: string }) => {
         { v: sc.price_lakh || "N/A", s: cellStyle }
       ]);
     });
+
+    rows.push([]); // Gap
     rows.push([]);
-    rows.push([]);
+
+    // --- SECTION B: DETAILED COMPARISON TABLE ---
     rows.push([{ v: "DETAILED FEATURE COMPARISON", s: sectionHeaderStyle }]);
 
     const tableHeader = ["Category", "Feature"];
     result.scorecard.forEach(sc => tableHeader.push(`${sc.oem} ${sc.model} ${sc.variant}`));
     rows.push(tableHeader.map(h => ({ v: h, s: headerStyle })));
+
+    // Apply Filters (Same logic as renderTable)
     let filtered_table = [...result.feature_table].sort((a, b) => {
       const catCompare = a.category.localeCompare(b.category);
       if (catCompare !== 0) return catCompare;
       return a.feature.localeCompare(b.feature);
     });
+
     if (visibleFeatures && visibleCategories) {
       const allowedFeats = new Set(visibleFeatures);
       const allowedCats = new Set(visibleCategories);
@@ -258,6 +371,7 @@ const ModelComparison = ({ vehicleType = "ICE" }: { vehicleType?: string }) => {
         allowedFeats.has(row.feature) && allowedCats.has(row.category)
       );
     }
+
     if (hideCommon || showAdvantages || showDisadvantages) {
       filtered_table = filtered_table.filter(row => {
         const tataHas = getFeatureTruth(row.values[0]);
@@ -265,6 +379,7 @@ const ModelComparison = ({ vehicleType = "ICE" }: { vehicleType?: string }) => {
         const allOthersHave = others.length > 0 && others.every(v => getFeatureTruth(v));
         const allOthersLack = others.length > 0 && others.every(v => !getFeatureTruth(v));
         const allSame = row.values.every(v => getFeatureTruth(v) === getFeatureTruth(row.values[0]));
+
         if (showAdvantages && showDisadvantages) return !allSame;
         if (showAdvantages) return tataHas && allOthersLack;
         if (showDisadvantages) return !tataHas && allOthersHave;
@@ -272,11 +387,15 @@ const ModelComparison = ({ vehicleType = "ICE" }: { vehicleType?: string }) => {
         return true;
       });
     }
+
+    // Prepare feature table data with category grouping
     const catGroups: Record<string, any[]> = {};
     filtered_table.forEach(row => {
       if (!catGroups[row.category]) catGroups[row.category] = [];
       catGroups[row.category].push(row);
     });
+
+    // Add category-grouped rows
     Object.entries(catGroups)
       .sort(([a], [b]) => a.localeCompare(b))
       .forEach(([cat, rowsData]) => {
@@ -286,38 +405,377 @@ const ModelComparison = ({ vehicleType = "ICE" }: { vehicleType?: string }) => {
             { v: cat, s: categoryStyle },
             { v: rowData.feature, s: cellStyle }
           ];
-          rowData.values.forEach((v: any) => {
-            rowArr.push({ v: typeof v === 'string' ? v : (getFeatureTruth(v) ? "YES" : "NO"), s: cellStyle });
+          rowData.values.forEach((v: SOPData | boolean | string) => {
+            rowArr.push({ v: getFeatureDisplayValue(v, showSOP), s: cellStyle });
           });
           rows.push(rowArr);
         });
+
         if (rowsData.length > 1) {
-          merges.push({ s: { r: startRow, c: 0 }, e: { r: startRow + rowsData.length - 1, c: 0 } });
+          merges.push({
+            s: { r: startRow, c: 0 },
+            e: { r: startRow + rowsData.length - 1, c: 0 }
+          });
         }
       });
+
     const worksheet = XLSX.utils.aoa_to_sheet(rows);
     worksheet["!merges"] = merges;
+
+    // Auto-width for columns
     worksheet["!cols"] = [{ wch: 25 }, { wch: 35 }, ...result.scorecard.map(() => ({ wch: 20 }))];
 
+    // Style A1 separately
     if (worksheet["A1"]) {
       worksheet["A1"].s = { font: { bold: true, size: 16 }, alignment: { horizontal: "left" } };
     }
+
     XLSX.utils.book_append_sheet(workbook, worksheet, "Analysis");
     XLSX.writeFile(workbook, `Market_Analysis_${tataModel}.xlsx`);
   };
+
+  const generateBattleCardPDF = () => {
+    if (!result || result.scorecard.length < 2) {
+      alert("Please compare TATA with at least one rival to generate a Battle-Card.");
+      return;
+    }
+
+    const doc = new jsPDF('p', 'pt', 'a4');
+    const pageWidth = doc.internal.pageSize.getWidth();
+
+    const tata = result.scorecard[0];
+    const rival = result.scorecard[1];
+
+    // Professional Color Palette
+    const colors: Record<string, [number, number, number]> = {
+      primary: [0, 102, 204],
+      secondary: [51, 51, 51],
+      accent: [255, 140, 0],
+      success: [0, 153, 102],
+      danger: [220, 53, 69],
+      lightBg: [248, 249, 250],
+      white: [255, 255, 255],
+      textDark: [33, 37, 41],
+      textLight: [108, 117, 126]
+    };
+
+    // Header Decoration
+    const addHeaderDecoration = () => {
+      doc.setFillColor(...colors.primary);
+      doc.rect(0, 0, pageWidth, 6, 'F');
+      doc.setFillColor(...colors.primary);
+      doc.rect(0, 6, pageWidth, 95, 'F');
+      doc.setDrawColor(...colors.accent);
+      doc.setLineWidth(3);
+      doc.line(0, 101, 180, 101);
+    };
+
+    // Header Section - NO TRUNCATION
+    addHeaderDecoration();
+
+    doc.setTextColor(...colors.white);
+    doc.setFontSize(28);
+    doc.setFont("helvetica", "bold");
+    doc.text("BATTLE CARD", 40, 50);
+
+    doc.setFontSize(11);
+    doc.setFont("helvetica", "normal");
+    doc.text("DEALERSHIP COMPETITIVE ANALYSIS", 40, 70);
+
+    // Show full vehicle names - NO DOTS
+    doc.setFontSize(13);
+    doc.setFont("helvetica", "bold");
+
+    // const tataFullName = `${tata.model} ${tata.variant}`;
+    // const rivalFullName = `${rival.oem} ${rival.model} ${rival.variant}`;
+
+    // doc.text(tataFullName, 40, 95);
+
+    // doc.setTextColor(...colors.accent);
+    // doc.setFontSize(13);
+    // doc.text("VS", 280, 95);
+
+    // doc.setTextColor(...colors.white);
+    // doc.setFontSize(13);
+
+    // Handle long rival name - use smaller font if needed
+    // if (rivalFullName.length > 35) {
+    //   doc.setFontSize(11);
+    // }
+    // doc.text(rivalFullName, 320, 95);
+
+    // Scorecard Section
+    let currentY = 125;
+
+    // Section Header
+    doc.setFillColor(...colors.lightBg);
+    doc.rect(40, currentY, pageWidth - 80, 35, 'F');
+    doc.setDrawColor(...colors.primary);
+    doc.setLineWidth(2);
+    doc.line(40, currentY + 35, pageWidth - 40, currentY + 35);
+
+    doc.setTextColor(...colors.primary);
+    doc.setFontSize(16);
+    doc.setFont("helvetica", "bold");
+    doc.text("PERFORMANCE SCORECARD", 50, currentY + 22);
+
+    currentY += 45;
+
+    // Helper to format price - FIXED: No extra 1 before price
+    const formatPrice = (price: any) => {
+      if (price === null || price === undefined) return 'N/A';
+      // Format as "₹12.64 Lakhs" or "₹1,26,400" - clean without leading 1 issue
+      const priceNum = parseFloat(price);
+      if (priceNum > 100) {
+        // If price is in lakhs already (like 126.40)
+        return `Rs. ${priceNum.toFixed(2)} Lakhs`;
+      } else if (priceNum > 10 && priceNum < 100) {
+        // If price is in lakhs
+        return `Rs. ${priceNum.toFixed(2)} Lakhs`;
+      } else {
+        // If price is in actual rupees
+        return `Rs. ${priceNum.toLocaleString('en-IN')}`;
+      }
+    };
+
+    // Helper to determine winner text
+    const getWinnerText = (tataVal: any, rivalVal: any, isPrice = false) => {
+      if (isPrice) {
+        if (tataVal < rivalVal) return 'TATA';
+        if (tataVal > rivalVal) return 'Rival';
+        return 'Tie';
+      }
+      if (tataVal > rivalVal) return 'TATA';
+      if (tataVal < rivalVal) return 'Rival';
+      return 'Tie';
+    };
+
+    // Scorecard Table - FULL TEXT, NO TRUNCATION
+    autoTable(doc, {
+      startY: currentY,
+      head: [['METRIC', `TATA ${tata.model}`, `${rival.oem} ${rival.model}`, 'WINNER']],
+      body: [
+        [
+          'Variant',
+          tata.variant,
+          rival.variant,
+          tata.variant === rival.variant ? 'Tie' : '—'
+        ],
+        [
+          'Price',
+          formatPrice(tata.price_lakh),
+          formatPrice(rival.price_lakh),
+          (tata.price_lakh !== null && rival.price_lakh !== null) ? getWinnerText(tata.price_lakh, rival.price_lakh, true) : '—'
+        ],
+        [
+          'ML Score',
+          `${tata.overall}/100`,
+          `${rival.overall}/100`,
+          getWinnerText(tata.overall, rival.overall, false)
+        ],
+        [
+          'Total Features',
+          tata.feature_count.toString(),
+          rival.feature_count.toString(),
+          getWinnerText(tata.feature_count, rival.feature_count, false)
+        ],
+      ],
+      theme: 'striped',
+      headStyles: {
+        fillColor: colors.primary,
+        textColor: [255, 255, 255],
+        fontStyle: 'bold',
+        halign: 'center',
+        fontSize: 10,
+        cellPadding: 10
+      },
+      bodyStyles: { fontSize: 10, textColor: colors.textDark, cellPadding: 8 },
+      columnStyles: {
+        0: { cellWidth: 90, fontStyle: 'bold', fillColor: colors.lightBg },
+        1: { cellWidth: 150, halign: 'center' },  // Increased width for full text
+        2: { cellWidth: 150, halign: 'center' },  // Increased width for full text
+        3: { cellWidth: 60, halign: 'center', fontStyle: 'bold' }
+      },
+      alternateRowStyles: { fillColor: [245, 245, 245] },
+      margin: { left: 40, right: 40 }
+    });
+
+    currentY = (doc as any).lastAutoTable.finalY + 25;
+
+    // Extract Advantages
+    const tataAdvantages: string[][] = [];
+    const rivalAdvantages: string[][] = [];
+
+    result.feature_table.forEach(row => {
+      const tHas = getFeatureTruth(row.values[0]);
+      const rHas = getFeatureTruth(row.values[1]);
+      if (tHas && !rHas) tataAdvantages.push([row.category, row.feature]);
+      if (!tHas && rHas) rivalAdvantages.push([row.category, row.feature]);
+    });
+
+    // Function to wrap text and calculate row height
+    // @ts-ignore
+    const getWrappedText = (text: any, maxWidth: any) => {
+      return doc.splitTextToSize(text, maxWidth);
+    };
+
+    // TATA Advantages Section - FULL CATEGORY NAMES, NO DOTS
+    if (tataAdvantages.length > 0) {
+      // Check if we need a new page
+      if (currentY > 600) {
+        doc.addPage();
+        currentY = 40;
+      }
+
+      doc.setFillColor(...colors.success);
+      doc.roundedRect(40, currentY, pageWidth - 80, 40, 5, 5, 'F');
+      doc.setTextColor(...colors.white);
+      doc.setFontSize(14);
+      doc.setFont("helvetica", "bold");
+      doc.text(`COMPETITIVE EDGE (${tataAdvantages.length} Exclusive Features)`, 55, currentY + 25);
+
+      currentY += 50;
+
+      // Prepare body with full text (no truncation)
+      const tableBody = tataAdvantages.map(adv => [
+        adv[0],  // Full category name
+        adv[1]   // Full feature name
+      ]);
+
+      autoTable(doc, {
+        startY: currentY,
+        head: [['CATEGORY', 'EXCLUSIVE FEATURE']],
+        body: tableBody,
+        theme: 'plain',
+        headStyles: {
+          fillColor: colors.success,
+          textColor: [255, 255, 255],
+          fontSize: 10,
+          fontStyle: 'bold',
+          cellPadding: 8
+        },
+        bodyStyles: { fontSize: 9, cellPadding: 6 },
+        columnStyles: {
+          0: { cellWidth: 130, fontStyle: 'bold', textColor: colors.success },  // Wider for full category names
+          1: { cellWidth: 'auto' }
+        },
+        margin: { left: 40, right: 40 },
+        alternateRowStyles: { fillColor: [240, 255, 240] }
+      });
+
+      currentY = (doc as any).lastAutoTable.finalY + 25;
+    }
+
+    // Rival Advantages Section (Objection Handling)
+    if (rivalAdvantages.length > 0) {
+      // Page Break Check with better spacing
+      if (currentY > 550) {
+        doc.addPage();
+        currentY = 40;
+      }
+
+      doc.setFillColor(...colors.danger);
+      doc.roundedRect(40, currentY, pageWidth - 80, 40, 5, 5, 'F');
+      doc.setTextColor(...colors.white);
+      doc.setFontSize(14);
+      doc.setFont("helvetica", "bold");
+      doc.text(`OBJECTION HANDLER (${rivalAdvantages.length} Features to Counter)`, 55, currentY + 25);
+
+      currentY += 50;
+
+      // Sales Tip Box
+      doc.setFillColor(...colors.lightBg);
+      doc.roundedRect(40, currentY, pageWidth - 80, 30, 3, 3, 'F');
+      doc.setTextColor(...colors.textLight);
+      doc.setFontSize(9);
+      doc.setFont("helvetica", "italic");
+      doc.text("Sales Tip: Acknowledge these gaps and redirect to TATA's strengths", 55, currentY + 20);
+
+      currentY += 45;
+
+      // Prepare body with FULL CATEGORY NAMES (no truncation)
+      const tableBody = rivalAdvantages.map(adv => [
+        adv[0],  // Full category name
+        adv[1],  // Full feature name
+        "Redirect to TATA"
+      ]);
+
+      autoTable(doc, {
+        startY: currentY,
+        head: [['CATEGORY', `${rival.oem} EXCLUSIVE FEATURE`, 'COUNTER STRATEGY']],
+        body: tableBody,
+        theme: 'grid',
+        headStyles: {
+          fillColor: colors.danger,
+          textColor: [255, 255, 255],
+          fontSize: 9,
+          fontStyle: 'bold',
+          cellPadding: 8
+        },
+        bodyStyles: { fontSize: 8, cellPadding: 6 },
+        columnStyles: {
+          0: { cellWidth: 100 },  // Wider for full category names
+          1: { cellWidth: 200 },
+          2: { cellWidth: 100, fontStyle: 'italic', textColor: colors.primary }
+        },
+        margin: { left: 40, right: 40 },
+        // @ts-ignore - rowHeight is not in UserOptions but keeping for functionality
+        rowHeight: 'auto',  // Auto height for wrapped text
+        alternateRowStyles: { fillColor: [255, 245, 245] }
+      });
+
+      currentY = (doc as any).lastAutoTable.finalY + 20;
+    }
+
+    // Footer with Page Numbers
+    const addFooter = () => {
+      const pageCount = doc.getNumberOfPages();
+      for (let i = 1; i <= pageCount; i++) {
+        doc.setPage(i);
+
+        // Footer line
+        doc.setDrawColor(...colors.primary);
+        doc.setLineWidth(1);
+        doc.line(40, doc.internal.pageSize.getHeight() - 40, pageWidth - 40, doc.internal.pageSize.getHeight() - 40);
+
+        // Footer text
+        doc.setFontSize(8);
+        doc.setTextColor(...colors.textLight);
+        doc.text("Confidential - For Internal Use Only", 40, doc.internal.pageSize.getHeight() - 25);
+
+        // Page numbers
+        doc.text(`Page ${i} of ${pageCount}`, pageWidth - 60, doc.internal.pageSize.getHeight() - 25);
+      }
+    };
+
+    addFooter();
+
+    // Save PDF with clean date stamp
+    const today = new Date();
+    const dateStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+    doc.save(`BattleCard_${tata.model}_vs_${rival.model}_${dateStr}.pdf`);
+  };
+
   const renderTable = () => {
     if (!result) return null;
     let { scorecard, feature_table: raw_table } = result;
+
+    // Sort feature table alphabetically by category and feature name
     let feature_table = [...raw_table].sort((a, b) => {
       const catCompare = a.category.localeCompare(b.category);
       if (catCompare !== 0) return catCompare;
       return a.feature.localeCompare(b.feature);
     });
+
+    // Apply Advanced Feature Filter
     if (visibleFeatures && visibleCategories) {
       const allowedFeats = new Set(visibleFeatures);
       const allowedCats = new Set(visibleCategories);
-      feature_table = feature_table.filter(row => allowedFeats.has(row.feature) && allowedCats.has(row.category));
+      feature_table = feature_table.filter(row =>
+        allowedFeats.has(row.feature) && allowedCats.has(row.category)
+      );
     }
+
     if (hideCommon || showAdvantages || showDisadvantages) {
       feature_table = feature_table.filter(row => {
         const tataHas = getFeatureTruth(row.values[0]);
@@ -325,137 +783,191 @@ const ModelComparison = ({ vehicleType = "ICE" }: { vehicleType?: string }) => {
         const allOthersHave = others.length > 0 && others.every(v => getFeatureTruth(v));
         const allOthersLack = others.length > 0 && others.every(v => !getFeatureTruth(v));
         const allSame = row.values.every(v => getFeatureTruth(v) === getFeatureTruth(row.values[0]));
+
         if (showAdvantages && showDisadvantages) return !allSame;
         if (showAdvantages) return tataHas && allOthersLack;
         if (showDisadvantages) return !tataHas && allOthersHave;
         if (hideCommon) return !allSame;
+
         return true;
       });
     }
+
     const categories = Array.from(new Set(result.feature_table.map(r => r.category))).sort();
     const categorizedFeatures: Record<string, string[]> = {};
     result.feature_table.forEach(r => {
       if (!categorizedFeatures[r.category]) categorizedFeatures[r.category] = [];
       categorizedFeatures[r.category].push(r.feature);
     });
-    const totalFeaturesForSelected = selectedCategories.flatMap(cat => categorizedFeatures[cat] || []).length;
+    const totalFeaturesForSelected = selectedCategories
+      .flatMap(cat => categorizedFeatures[cat] || []).length;
+
     return (
-      <div className="bg-white rounded-[20px] overflow-hidden shadow-[0_4px_15px_rgba(0,0,0,0.08)] transition-all duration-300 hover:shadow-[0_8px_25px_rgba(0,0,0,0.12)] animate-fadeInUp min-h-[500px]">
-        <div className="p-3 border-b border-[#f1f5f9] flex justify-between items-center bg-gradient-to-r from-white to-[#f8fafc] flex-wrap gap-4">
-          <h3 className="text-[14px] font-bold text-[#1f2937] flex items-center gap-2 m-0">
-            <LayoutGrid className="w-4 h-4 text-blue-600" />
+      <div className="bg-white rounded-[8px] overflow-hidden shadow-[0_4px_15px_rgba(0,0,0,0.08)] transition-all duration-300 hover:shadow-[0_8px_25px_rgba(0,0,0,0.12)] animate-fadeInUp min-h-[400px]">
+        <div className="p-4 border-b border-[#f1f5f9] flex justify-between items-center bg-gradient-to-r from-white to-[#f8fafc] flex-wrap gap-4">
+          <h3 className="text-[10px] font-bold text-[#1f2937] flex items-center gap-2 m-0">
+            <Grid3x3 className="text-blue-600" />
             Comparison Table
           </h3>
-          <div className="flex items-center gap-2 flex-wrap">
+
+          <div className="flex items-center gap-2">
+            {/* Dropdown 1: Category Selection */}
             <div className="relative">
               <button
-                className={`flex items-center gap-1.5 p-[6px_12px] border rounded-[8px] text-[12px] font-medium cursor-pointer transition-all ${openDropdown === 'category' ? "bg-blue-600 border-blue-600 text-white shadow-sm" : "bg-white border-gray-300 text-gray-700 hover:bg-gray-50"}`}
-                onClick={() => { toggleDropdown('category'); setCatSearch(""); }}
+                className={`flex items-center gap-2 p-[4px_10px] border rounded-lg text-[10px] font-medium cursor-pointer transition-all ${openDropdown === 'category'
+                  ? "bg-blue-600 border-blue-600 text-white shadow-sm"
+                  : "bg-white border-gray-300 text-gray-700 hover:bg-gray-50"
+                  }`}
+                onClick={() => {
+                  toggleDropdown('category');
+                  setCatSearch("");
+                }}
               >
+                {/* <LayoutGrid className="text-[10px]" /> */}
                 <span>Category: {selectedCategories.length === categories.length ? "All" : selectedCategories.length}</span>
-                {openDropdown === 'category' ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
+                {openDropdown === 'category' ? <ChevronUp /> : <ChevronDown />}
               </button>
+
               {openDropdown === 'category' && (
-                <div className="absolute right-0 top-full mt-1 w-[280px] bg-white rounded-[8px] shadow-lg z-[9999] border border-gray-300 overflow-hidden" onClick={(e) => e.stopPropagation()}>
-                  <div className="p-2 bg-gray-50 border-b border-gray-200">
+                <div className="absolute right-0 top-full mt-1 w-[300px] bg-white rounded-lg shadow-lg z-[9999] border border-gray-300 flex flex-col max-h-[300px] overflow-hidden" onClick={(e) => e.stopPropagation()}>
+                  <div className="shrink-0 p-2 bg-gray-50 border-b border-gray-200">
                     <div className="relative mb-2">
-                      <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400 w-3 h-3" />
+                      <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-xs" />
                       <input
                         type="text"
                         placeholder="Search categories..."
-                        className="w-full pl-8 pr-2 py-1.5 bg-white border border-gray-300 rounded-[6px] text-[12px] outline-none focus:border-blue-500"
+                        className="w-full pl-9 pr-3 py-1.5 bg-white border border-gray-300 rounded text-[10px] outline-none focus:border-blue-500"
                         value={catSearch}
                         onChange={(e) => setCatSearch(e.target.value)}
                       />
                     </div>
                     <div className="flex gap-2">
                       <button
-                        className="flex-1 text-[10px] font-semibold py-1.5 rounded-[6px] border border-gray-300 bg-white text-gray-700 hover:bg-gray-50"
-                        onClick={() => { setSelectedCategories(categories); setTempFeatures(result!.feature_table.map(f => f.feature)); }}
-                      >Select all</button>
+                        className="flex-1 text-[10px] font-semibold py-1.5 rounded border border-gray-300 bg-white text-gray-700 hover:bg-gray-50"
+                        onClick={() => {
+                          setSelectedCategories(categories);
+                          const allFeats = result.feature_table.map(f => f.feature);
+                          setTempFeatures(allFeats);
+                        }}
+                      >
+                        Select all
+                      </button>
                       <button
-                        className="flex-1 text-[10px] font-semibold py-1.5 rounded-[6px] border border-gray-300 bg-white text-gray-700 hover:bg-gray-50"
-                        onClick={() => { setSelectedCategories([]); setTempFeatures([]); }}
-                      >Deselect all</button>
+                        className="flex-1 text-[10px] font-semibold py-1.5 rounded border border-gray-300 bg-white text-gray-700 hover:bg-gray-50"
+                        onClick={() => {
+                          setSelectedCategories([]);
+                          setTempFeatures([]);
+                        }}
+                      >
+                        Deselect all
+                      </button>
                     </div>
                   </div>
-                  <div className="p-1.5 max-h-[250px] overflow-y-auto">
+                  <div className="flex-1 overflow-y-auto min-h-0 p-2">
                     <div className="flex flex-col">
-                      {categories.filter(cat => cat.toLowerCase().includes(catSearch.toLowerCase())).map(cat => (
-                        <label key={cat} className="flex items-center gap-2 p-1.5 rounded-[6px] hover:bg-gray-50 cursor-pointer group">
-                          <input
-                            type="checkbox"
-                            className="w-3.5 h-3.5 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
-                            checked={selectedCategories.includes(cat)}
-                            onChange={(e) => {
-                              const isChecked = e.target.checked;
-                              setSelectedCategories(prev => isChecked ? [...prev, cat] : prev.filter(c => c !== cat));
-                              if (!isChecked) {
-                                const feats = new Set(categorizedFeatures[cat] || []);
-                                setTempFeatures(prev => prev.filter(f => !feats.has(f)));
-                              }
-                            }}
-                          />
-                          <span className="text-[12px] font-bold transition-colors" style={{ color: DIM_COLORS[cat] || '#374151' }}>{cat}</span>
-                        </label>
-                      ))}
+                      {categories
+                        .filter(cat => cat.toLowerCase().includes(catSearch.toLowerCase()))
+                        .map(cat => (
+                          <label key={cat} className="flex items-center gap-2 p-2 rounded hover:bg-gray-50 cursor-pointer group">
+                            <input
+                              type="checkbox"
+                              className="w-4 h-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                              checked={selectedCategories.includes(cat)}
+                              onChange={(e) => {
+                                const isChecked = e.target.checked;
+                                const catFeatures = categorizedFeatures[cat] || [];
+                                setSelectedCategories(prev => isChecked ? [...prev, cat] : prev.filter(c => c !== cat));
+                                if (!isChecked) {
+                                  const featuresToRemove = new Set(catFeatures);
+                                  setTempFeatures(prev => prev.filter(f => !featuresToRemove.has(f)));
+                                }
+                              }}
+                            />
+                            <span
+                              className="text-[10px] font-bold transition-colors"
+                              style={{ color: DIM_COLORS[cat] || '#374151' }}
+                            >
+                              {cat}
+                            </span>
+                          </label>
+                        ))}
                     </div>
                   </div>
-                  <div className="p-2 bg-gray-50 border-t border-gray-200">
+                  <div className="shrink-0 p-2 bg-gray-50 border-t border-gray-200">
                     <button
-                      className="w-full py-1.5 bg-blue-600 text-white rounded-[6px] text-[12px] font-bold hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed"
+                      className="w-full py-2 bg-blue-600 text-white rounded text-[10px] font-bold hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed"
                       onClick={() => {
-                        const feats = selectedCategories.flatMap(cat => categorizedFeatures[cat] || []);
-                        setVisibleFeatures(feats); setTempFeatures(feats); setVisibleCategories([...selectedCategories]); toggleDropdown('category');
+                        const allFeaturesInCats = selectedCategories.flatMap(cat => categorizedFeatures[cat] || []);
+                        setVisibleFeatures(allFeaturesInCats);
+                        setTempFeatures(allFeaturesInCats);
+                        setVisibleCategories([...selectedCategories]);
+                        toggleDropdown('category');
                       }}
                       disabled={selectedCategories.length === 0}
-                    >Done</button>
+                    >
+                      Done
+                    </button>
                   </div>
                 </div>
               )}
             </div>
+
+            {/* Dropdown 2: Features & Specifications Selection */}
             <div className="relative">
               <button
-                className={`flex items-center gap-1.5 p-[6px_12px] border rounded-[8px] text-[12px] font-medium cursor-pointer transition-all disabled:opacity-50 disabled:cursor-not-allowed ${openDropdown === 'features' ? "bg-blue-600 border-blue-600 text-white shadow-sm" : "bg-white border-gray-300 text-gray-700 hover:bg-gray-50"}`}
-                onClick={() => { toggleDropdown('features'); setFilterSearch(""); }}
+                className={`flex items-center gap-2 p-[4px_10px] border rounded-lg text-[10px] font-medium cursor-pointer transition-all disabled:opacity-50 disabled:cursor-not-allowed ${openDropdown === 'features'
+                  ? "bg-blue-600 border-blue-600 text-white shadow-sm"
+                  : "bg-white border-gray-300 text-gray-700 hover:bg-gray-50"
+                  }`}
+                onClick={() => {
+                  toggleDropdown('features');
+                  setFilterSearch("");
+                }}
                 disabled={selectedCategories.length === 0}
               >
-                <span>Features: {visibleFeatures.length === totalFeaturesForSelected ? "All" : visibleFeatures.length}</span>
-                {openDropdown === 'features' ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
+                {/* <Grid3x3 className="text-[10px]" /> */}
+                <span>Features / Specs : {visibleFeatures.length === totalFeaturesForSelected ? "All" : visibleFeatures.length}</span>
+                {openDropdown === 'features' ? <ChevronUp /> : <ChevronDown />}
               </button>
+
               {openDropdown === 'features' && (
-                <div className="absolute right-0 top-full mt-1 w-[300px] bg-white rounded-[8px] shadow-lg z-[9999] border border-gray-300 overflow-hidden" onClick={(e) => e.stopPropagation()}>
-                  <div className="p-2 bg-gray-50 border-b border-gray-200">
+                <div className="absolute right-0 top-full mt-1 w-[320px] bg-white rounded-lg shadow-lg z-[9999] border border-gray-300 flex flex-col max-h-[300px] overflow-hidden" onClick={(e) => e.stopPropagation()}>
+                  <div className="shrink-0 p-2 bg-gray-50 border-b border-gray-200">
                     <div className="relative mb-2">
-                      <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400 w-3 h-3" />
+                      <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-xs" />
                       <input
                         type="text"
                         placeholder="Search features..."
-                        className="w-full pl-8 pr-2 py-1.5 bg-white border border-blue-500 rounded-[6px] text-[12px] outline-none focus:border-blue-500"
+                        className="w-full pl-9 pr-3 py-1.5 bg-white border border-gray-300 rounded text-[10px] outline-none focus:border-blue-500"
                         value={filterSearch}
                         onChange={(e) => setFilterSearch(e.target.value)}
                       />
                     </div>
                     <div className="flex gap-2">
                       <button
-                        className="flex-1 text-[10px] font-semibold py-1.5 rounded-[6px] border border-gray-300 bg-white text-gray-700 hover:bg-gray-50"
+                        className="flex-1 text-[10px] font-semibold py-1.5 rounded border border-gray-300 bg-white text-gray-700 hover:bg-gray-50"
                         onClick={() => {
                           const feats = selectedCategories.flatMap(cat => categorizedFeatures[cat] || []);
                           setTempFeatures(prev => [...new Set([...prev, ...feats])]);
                         }}
-                      >Select all</button>
+                      >
+                        Select all
+                      </button>
                       <button
-                        className="flex-1 text-[10px] font-semibold py-1.5 rounded-[6px] border border-gray-300 bg-white text-gray-700 hover:bg-gray-50"
+                        className="flex-1 text-[10px] font-semibold py-1.5 rounded border border-gray-300 bg-white text-gray-700 hover:bg-gray-50"
                         onClick={() => {
                           const featsToClear = new Set(selectedCategories.flatMap(cat => categorizedFeatures[cat] || []));
                           setTempFeatures(prev => prev.filter(f => !featsToClear.has(f)));
                         }}
-                      >Deselect all</button>
+                      >
+                        Deselect all
+                      </button>
                     </div>
                   </div>
-                  <div className="p-1.5 max-h-[250px] overflow-y-auto">
-                    <div className="flex flex-col gap-0.5">
-                      {selectedCategories.flatMap(cat => (categorizedFeatures[cat] || []).map(f => ({ feature: f, category: cat })))
+                  <div className="flex-1 overflow-y-auto min-h-0 p-2">
+                    <div className="flex flex-col gap-1">
+                      {selectedCategories
+                        .flatMap(cat => (categorizedFeatures[cat] || []).map(f => ({ feature: f, category: cat })))
                         .sort((a, b) => a.category.localeCompare(b.category) || a.feature.localeCompare(b.feature))
                         .filter(item => item.feature.toLowerCase().includes(filterSearch.toLowerCase()))
                         .map((item, idx, arr) => {
@@ -463,66 +975,107 @@ const ModelComparison = ({ vehicleType = "ICE" }: { vehicleType?: string }) => {
                           return (
                             <React.Fragment key={idx}>
                               {showHeader && (
-                                <div className="text-[9px] font-bold uppercase tracking-wider mt-1.5 mb-0.5 px-1.5 border-l-2 py-0.5" style={{ color: DIM_COLORS[item.category] || '#2563eb', borderColor: DIM_COLORS[item.category] || '#2563eb', backgroundColor: getCatColor(item.category, 0.05) }}>
+                                <div
+                                  className="text-[10px] font-bold uppercase tracking-wider mt-2 mb-1 px-2 border-l-2 py-0.5"
+                                  style={{
+                                    color: DIM_COLORS[item.category] || '#2563eb',
+                                    borderColor: DIM_COLORS[item.category] || '#2563eb',
+                                    backgroundColor: getCatColor(item.category, 0.05)
+                                  }}
+                                >
                                   {item.category}
                                 </div>
                               )}
-                              <label className="flex items-center gap-1.5 p-1 rounded-[4px] hover:bg-gray-50 cursor-pointer">
+                              <label className="flex items-center gap-2 p-1.5 rounded hover:bg-gray-50 cursor-pointer">
                                 <input
                                   type="checkbox"
-                                  className="w-3 h-3 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                                  className="w-4 h-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
                                   checked={tempFeatures.includes(item.feature)}
                                   onChange={(e) => {
                                     const isChecked = e.target.checked;
-                                    setTempFeatures(prev => isChecked ? [...prev, item.feature] : prev.filter(f => f !== item.feature));
+                                    setTempFeatures(prev => {
+                                      const updated = isChecked ? [...prev, item.feature] : prev.filter(f => f !== item.feature);
+                                      return updated;
+                                    });
                                   }}
                                 />
-                                <span className="text-[11px] text-gray-700">{item.feature}</span>
+                                <span className="text-[10px] text-gray-700">{item.feature}</span>
                               </label>
                             </React.Fragment>
                           );
                         })}
                     </div>
                   </div>
-                  <div className="p-2 bg-gray-50 border-t border-gray-200">
+                  <div className="shrink-0 p-2 bg-gray-50 border-t border-gray-200 flex flex-col gap-2">
                     <button
-                      className="w-full py-1.5 bg-blue-600 text-white rounded-[6px] text-[12px] font-bold hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed"
-                      onClick={() => { setVisibleFeatures([...tempFeatures]); setVisibleCategories([...selectedCategories]); toggleDropdown('features'); }}
+                      className="w-full py-2 bg-blue-600 text-white rounded text-[10px] font-bold hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed"
+                      onClick={() => {
+                        setVisibleFeatures([...tempFeatures]);
+                        setVisibleCategories([...selectedCategories]);
+                        toggleDropdown('features');
+                      }}
                       disabled={selectedCategories.length === 0 || tempFeatures.length === 0}
-                    >Apply</button>
+                    >
+                      Apply Selection
+                    </button>
                   </div>
                 </div>
               )}
             </div>
-            <button
-              onClick={exportToExcel}
-              className="bg-gradient-to-br from-green-600 to-green-700 text-white border-none p-[6px_12px] rounded-[8px] font-semibold text-[12px] cursor-pointer flex items-center gap-[6px] transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[0_4px_12px_rgba(22,163,74,0.3)] group"
-            >
-              <FileSpreadsheet className="w-3.5 h-3.5 transition-transform duration-300 group-hover:scale-110" />
-              <span>Export</span>
-            </button>
+
+            {/* Export & Battle-Card Buttons */}
+            {result && (
+              <div className="flex gap-2">
+                <button
+                  onClick={generateBattleCardPDF}
+                  className="bg-gradient-to-br from-red-600 to-red-700 text-white border-none p-[4px_10px] rounded-lg font-semibold text-[10px] cursor-pointer flex items-center gap-[8px] transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[0_6px_20px_rgba(220,38,38,0.3)] group"
+                >
+                  <FileText className="text-[10px] transition-transform duration-300 group-hover:scale-110" />
+                  <span>Battle-Card (PDF)</span>
+                </button>
+                <button
+                  onClick={exportToExcel}
+                  className="bg-gradient-to-br from-green-600 to-green-700 text-white border-none p-[4px_10px] rounded-lg font-semibold text-[10px] cursor-pointer flex items-center gap-[8px] transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[0_6px_20px_rgba(22,163,74,0.3)] group"
+                >
+                  <FileSpreadsheet className="text-[10px] transition-transform duration-300 group-hover:scale-110" />
+                  <span>Export to Excel</span>
+                </button>
+              </div>
+            )}
           </div>
         </div>
-        <div className="overflow-x-auto max-h-[500px] overflow-y-auto">
-          <table className="w-full border-collapse text-[12px] min-w-[600px]">
+        <div className="overflow-x-auto max-h-[600px] overflow-y-auto">
+          <table className="w-full border-collapse text-[10px] table-fixed">
+            <colgroup>
+              <col style={{ width: '220px' }} />
+              {scorecard.map((_, i) => (
+                <col key={i} />
+              ))}
+            </colgroup>
             <thead className="sticky top-0 z-10">
               <tr className="bg-gradient-to-r from-[#f8fafc] to-[#f1f5f9] border-b-2 border-[#e2e8f0]">
-                <th className="p-[12px_10px] font-bold text-[#1f2937] text-left text-[11px] uppercase tracking-[0.5px]">Feature</th>
+                <th className="p-[14px_12px] font-bold text-[#1f2937] text-left text-[10px] uppercase tracking-[0.5px] align-top">Feature</th>
                 {scorecard.map((sc, i) => (
-                  <th key={i} className="p-[12px_10px] font-bold text-[#1f2937] text-center text-[11px] uppercase tracking-[0.5px]">
+                  <th key={i} className="p-[14px_12px] font-bold text-[#1f2937] text-center text-[10px] uppercase tracking-[0.5px] align-top">
                     <div className="flex flex-col items-center">
-                      <span className={`inline-block text-[9px] font-bold p-[3px_10px] rounded-[20px] mb-2 ${i === 0 ? 'bg-gradient-to-r from-[#dbeafe] to-[#bfdbfe] text-[#1e40af]' : 'bg-gradient-to-r from-[#f1f5f9] to-[#e2e8f0] text-[#475569]'}`}>
+                      <span className={`inline-block text-[10px] font-bold p-[4px_12px] rounded-[8px] mb-3 ${i === 0 ? 'bg-gradient-to-r from-[#dbeafe] to-[#bfdbfe] text-[#1e40af]' : 'bg-gradient-to-r from-[#f1f5f9] to-[#e2e8f0] text-[#475569]'}`}>
                         {i === 0 ? 'Tata' : sc.oem}
                       </span>
-                      <div className="text-[13px] font-bold leading-tight">{sc.model.replace('TATA ', '')}</div>
-                      <div className="text-[9px] opacity-70 font-normal mb-1">{sc.variant}</div>
-                      {sc.variant_tag && (
-                        <div className="mt-1">
-                          <span className="text-[8px] px-2 py-0.5 rounded-full font-bold uppercase tracking-tight shadow-sm bgmi-tag-blue">
+                      <div className="text-sm font-bold break-words">{sc.model.replace('TATA ', '')}</div>
+                      <div className="text-[10px] opacity-70 font-normal break-words">{sc.variant}</div>
+                      <div className="text-[10px] text-blue-600 font-bold mt-1">
+                        {sc.price_lakh ? `₹ ${sc.price_lakh} Lakhs` : 'Price N/A'}
+                      </div>
+                      <div className="h-[24px] mt-2 flex items-center justify-center">
+                        {sc.variant_tag && (
+                          <span className={`text-[10px] px-2.5 py-0.5 rounded-full font-extrabold uppercase tracking-tight shadow-lg ${sc.variant_tag.toLowerCase().includes('top')
+                            ? "bgmi-tag-blue"
+                            : "bgmi-tag-blue-static"
+                            }`}>
                             {sc.variant_tag}
                           </span>
-                        </div>
-                      )}
+                        )}
+                      </div>
                     </div>
                   </th>
                 ))}
@@ -535,9 +1088,9 @@ const ModelComparison = ({ vehicleType = "ICE" }: { vehicleType?: string }) => {
                 if (row.category !== prevCat) {
                   acc.push(
                     <tr key={`cat-${idx}`} className="font-extrabold text-[10px] uppercase tracking-[1px] border-l-4" style={{ borderLeftColor: catColor, backgroundColor: `${catColor}10` }}>
-                      <td colSpan={scorecard.length + 1} className="p-[6px_12px]">
+                      <td colSpan={scorecard.length + 1} className="p-[4px_12px]">
                         <div className="flex items-center gap-2" style={{ color: catColor }}>
-                          <Layers className="w-3.5 h-3.5" />
+                          <LayoutGrid size={14} className="shrink-0" />
                           {row.category}
                         </div>
                       </td>
@@ -546,19 +1099,79 @@ const ModelComparison = ({ vehicleType = "ICE" }: { vehicleType?: string }) => {
                 }
                 acc.push(
                   <tr key={idx} className="transition-all duration-200 hover:bg-gradient-to-r hover:from-[#f0f9ff] hover:to-white animate-row border-l-2" style={{ borderLeftColor: catColor, backgroundColor: `${catColor}10` }}>
-                    <td className="p-[8px_10px] border-b border-[#f1f5f9] font-medium text-[#374151]">{row.feature}</td>
+                    <td className="p-[6px_12px] border-b border-[#f1f5f9] font-semibold text-[#374151] text-[11px] break-words align-middle">{row.feature}</td>
                     {row.values.map((v, i) => {
-                      const isAvail = getFeatureTruth(v);
+                      let cellBgClass = "";
+                      if (highlightBenchmark && i > 0) {
+                        const tataHas = getFeatureTruth(row.values[0]);
+                        const rivalHas = getFeatureTruth(v);
+                        if (tataHas && !rivalHas) {
+                          cellBgClass = "bg-red-50 shadow-[inset_0_0_0_1px_rgba(239,68,68,0.3)]";
+                        } else if (!tataHas && rivalHas) {
+                          cellBgClass = "bg-green-50 shadow-[inset_0_0_0_1px_rgba(34,197,94,0.3)]";
+                        }
+                      }
+
                       return (
-                        <td key={i} className="p-[8px_10px] border-b border-[#f1f5f9] text-center">
-                          <div className={`inline-flex items-center justify-center p-[4px] rounded-full text-[11px] font-semibold transition-all duration-200 ${isAvail ? "text-[#16a34a]" : "text-[#dc2626]"}`}>
-                            {typeof v === 'string' ? (
-                              <span className="text-[11px] font-bold text-[#1f2937] px-1">{v}</span>
-                            ) : isAvail ? (
-                              <CheckCircle className="w-4 h-4 text-[#22c55e]" />
-                            ) : (
-                              <MinusCircle className="w-4 h-4 text-[#ef4444]" />
-                            )}
+                        <td key={i} className={`p-[6px_12px] border-b border-[#f1f5f9] text-center transition-all duration-300 break-words align-middle ${cellBgClass}`}>
+                          <div className="flex items-center justify-center">
+                          {(() => {
+                            // 1. Plain string/number that is NOT a boolean word → show as value
+                            if (typeof v === "string" || typeof v === "number") {
+                              const str = String(v).trim();
+                              if (!['yes', 'no', 'true', 'false', ''].includes(str.toLowerCase())) {
+                                return <span className="text-[11px] font-bold text-[#1f2937] px-1">{str}</span>;
+                              }
+                              // boolean-like string
+                              const isTrue = ['yes', 'true'].includes(str.toLowerCase());
+                              if (!isTrue && showSOP) {
+                                return <span className="text-[10px] font-bold text-[#6b7280] px-2 py-0.5 bg-gray-100 rounded-full whitespace-nowrap">Not Available</span>;
+                              }
+                              return isTrue
+                                ? <CheckCircle className="w-4 h-4 text-[#22c55e]" />
+                                : <XCircle className="w-4 h-4 text-[#ef4444]" />;
+                            }
+
+                            // 2. SOPData object — backend always sends { hasFeature, rawValue, sopType, ... }
+                            if (typeof v === "object" && v !== null && "hasFeature" in v) {
+                              const sop = v as SOPData;
+                              
+                              if (showSOP && sop.hasFeature && sop.sopType) {
+                                let displayStr = sop.sopType === 'S' ? 'Standard' : (sop.sopType === 'O' ? 'Optional' : 'Pack');
+                                if (sop.sopPrice && sop.sopPrice > 0) {
+                                  displayStr += ` + ${formatSOPPrice(sop.sopPrice)}`;
+                                }
+                                return (
+                                  <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${sop.sopType === 'S' ? 'bg-green-100 text-green-700' : sop.sopType === 'O' ? 'bg-orange-100 text-orange-700' : 'bg-blue-100 text-blue-700'}`}>
+                                    {displayStr}
+                                  </span>
+                                );
+                              }
+
+                              // rawValue holds the original cell value (e.g. "4" for No of Cylinders)
+                              const raw = sop.rawValue;
+                              if (raw !== null && raw !== undefined) {
+                                const rawStr = String(raw).trim();
+                                if (rawStr !== '' && !['yes', 'no', 'true', 'false'].includes(rawStr.toLowerCase())) {
+                                  return <span className="text-[11px] font-bold text-[#1f2937] px-1">{rawStr}</span>;
+                                }
+                              }
+                              if (!sop.hasFeature && showSOP) {
+                                return <span className="text-[10px] font-bold text-[#6b7280] px-2 py-0.5 bg-gray-100 rounded-full whitespace-nowrap">Not Available</span>;
+                              }
+                              return sop.hasFeature
+                                ? <CheckCircle className="w-4 h-4 text-[#22c55e]" />
+                                : <XCircle className="w-4 h-4 text-[#ef4444]" />;
+                            }
+
+                            // 3. Fallback boolean
+                            if (!v && showSOP) {
+                              return <span className="text-[10px] font-bold text-[#6b7280] px-2 py-0.5 bg-gray-100 rounded-full whitespace-nowrap">Not Available</span>;
+                            }
+                            return !!v
+                              ? <CheckCircle className="w-4 h-4 text-[#22c55e]" />
+                              : <XCircle className="w-4 h-4 text-[#ef4444]" />;
+                          })()}
                           </div>
                         </td>
                       );
@@ -573,50 +1186,59 @@ const ModelComparison = ({ vehicleType = "ICE" }: { vehicleType?: string }) => {
       </div>
     );
   };
+
   const renderScorecard = () => {
     if (!result) return null;
     const { scorecard } = result;
     return (
-      <div className="bg-white rounded-[20px] p-[20px] mb-[20px] shadow-[0_4px_15px_rgba(0,0,0,0.08)] hover:shadow-[0_8px_25px_rgba(0,0,0,0.12)] transition-all duration-300 animate-fadeInUp">
-        <h3 className="text-[16px] font-bold text-[#1f2937] m-0 mb-3">Scorecard breakdown</h3>
-        <div className="grid grid-cols-[repeat(auto-fit,minmax(260px,1fr))] gap-4 mb-4">
+      <div className="bg-white rounded-[8px] p-[16px] mb-[30px] shadow-[0_4px_15px_rgba(0,0,0,0.08)] hover:shadow-[0_8px_25px_rgba(0,0,0,0.12)] transition-all duration-300 animate-fadeInUp">
+        <h3 className="text-[14px] font-bold text-[#1f2937] m-0 mb-4">Scorecard breakdown</h3>
+
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(280px,1fr))] gap-5 mb-2">
           {scorecard.map((sc, i) => {
             const pd = priceData[i]?.price_range;
             return (
-              <div key={i} className={`bg-[#f8fafc] rounded-[14px] p-[16px] border transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[0_6px_20px_rgba(0,0,0,0.08)] ${sc.is_recommended ? 'border-2 border-blue-600 bg-gradient-to-br from-[#eff6ff] to-white' : 'border-[#e2e8f0]'}`}>
-                <div className="flex justify-between items-start mb-3">
+              <div key={i} className={`bg-[#f8fafc] rounded-[8px] p-[18px] border transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[0_6px_20px_rgba(0,0,0,0.08)] ${sc.is_recommended ? 'border-2 border-blue-600 bg-gradient-to-br from-[#eff6ff] to-white' : 'border-[#e2e8f0]'}`}>
+                <div className="flex justify-between items-start mb-4">
                   <div className="flex-1 min-w-0">
-                    <div className="h-6 mb-1">
+                    <div className="h-7 mb-2">
                       {sc.is_recommended && (
-                        <div className="inline-block bg-gradient-to-r from-[#dbeafe] to-[#bfdbfe] text-[#1e40af] text-[9px] font-bold p-[3px_8px] rounded-[20px] shadow-sm">★ Advantage</div>
+                        <div className="inline-block bg-gradient-to-r from-[#dbeafe] to-[#bfdbfe] text-[#1e40af] text-[10px] font-bold p-[4px_10px] rounded-[8px] shadow-sm">
+                          ★ Advantage
+                        </div>
                       )}
                     </div>
-                    <div className="text-[11px] text-[#6b7280] mb-0.5 truncate">{sc.model.replace('TATA ', 'Tata ')} · {sc.oem}</div>
+                    <div className="text-[10px] text-[#6b7280] mb-1 truncate">{sc.model.replace('TATA ', 'Tata ')} • {sc.oem}</div>
                     <div className="text-[14px] font-bold text-[#1f2937] mb-1 leading-tight truncate">{sc.variant}</div>
-                    {sc.variant_tag && (
-                      <div className="mb-2">
-                        <span className="text-[8px] px-2 py-0.5 rounded-full font-bold uppercase tracking-tight shadow-sm bgmi-tag-blue">
+                    
+                    <div className="h-[20px] mb-2 flex items-center">
+                      {sc.variant_tag && (
+                        <span className={`text-[9px] px-2.5 py-0.5 rounded-full font-extrabold uppercase tracking-tight shadow-lg ${sc.variant_tag.toLowerCase().includes('top')
+                          ? "bgmi-tag-blue"
+                          : "bgmi-tag-blue-static"
+                          }`}>
                           {sc.variant_tag}
                         </span>
-                      </div>
-                    )}
-                    <div className="flex items-baseline gap-1">
-                      <span className="text-[28px] font-extrabold text-[#1f2937]">{sc.overall}</span>
+                      )}
+                    </div>
+                    <div className="flex items-baseline gap-1 mt-1">
+                      <span className="text-[32px] font-extrabold text-[#1f2937] leading-none tracking-tight">{sc.overall}</span>
                       <span className="text-[11px] text-[#94a3b8] font-bold">/100</span>
                     </div>
                   </div>
-                  <div className="text-right pl-2 mt-6">
-                    <div className="text-[16px] font-extrabold text-[#1f2937] mb-1">{sc.price_lakh ? `₹${sc.price_lakh}L` : 'N/A'}</div>
-                    <div className="text-[9px] text-[#6b7280] leading-tight font-medium">
-                      {sc.feature_count} feats
-                      {pd && <div className="mt-0.5 opacity-80">₹{pd.min}–{pd.max}L</div>}
+                  <div className="text-right mt-3">
+                    <div className="text-[14px] font-extrabold text-[#1f2937] mb-1.5">{sc.price_lakh ? `₹ ${sc.price_lakh} Lakhs` : 'N/A'}</div>
+                    <div className="text-[11px] text-[#6b7280] leading-tight font-medium">
+                      {sc.feature_count} features
+                      {pd && <div className="mt-1 opacity-80 text-[11px]">₹ {pd.min}–{pd.max} Lakhs</div>}
                     </div>
                     {showFPP && sc.price_per_feature && (
-                      <div className="text-[8px] font-bold text-[#2563eb] mt-1.5 bg-blue-50 px-1.5 py-0.5 rounded-[4px] inline-block border border-blue-100">FPP: {sc.price_per_feature}</div>
+                      <div className="text-[10px] font-bold text-[#2563eb] mt-2 bg-blue-50 px-2.5 py-0.5 rounded-full inline-block border border-blue-100">FPP: {sc.price_per_feature}</div>
                     )}
                   </div>
                 </div>
-                <div className="flex flex-col gap-2 mb-3">
+
+                <div className="flex flex-col gap-2 mb-4">
                   {Object.keys(sc.category_scores)
                     .filter(dim => dim !== 'Charging' || vehicleType === 'EV')
                     .sort((a, b) => {
@@ -631,18 +1253,22 @@ const ModelComparison = ({ vehicleType = "ICE" }: { vehicleType?: string }) => {
                       const val = sc.category_scores[dim] ?? 0;
                       return (
                         <div key={dim} className="flex items-center gap-2">
-                          <span className="text-[9px] font-bold text-[#6b7280] w-[110px] whitespace-nowrap truncate" title={dim}>{dim}</span>
-                          <div className="flex-1 h-1 bg-[#e2e8f0] rounded-[999px] overflow-hidden">
-                            <div className="h-full rounded-[999px] transition-all duration-600 ease-[cubic-bezier(0.4,0,0.2,1)]" style={{ width: `${val}%`, backgroundColor: clr }}></div>
+                          <span className="text-[10px] font-bold text-[#6b7280] w-[170px] whitespace-nowrap truncate" title={dim}>{dim}</span>
+                          <div className="flex-1 h-1.5 bg-[#e2e8f0] rounded-[999px] overflow-hidden">
+                            <div
+                              className="h-full rounded-[999px] transition-all duration-600 ease-[cubic-bezier(0.4,0,0.2,1)]"
+                              style={{ width: `${val}%`, backgroundColor: clr }}
+                            ></div>
                           </div>
-                          <span className="text-[9px] font-semibold text-[#94a3b8] w-[25px] text-right">{val}</span>
+                          <span className="text-[10px] font-semibold text-[#94a3b8] w-[30px] text-right">{val}</span>
                         </div>
                       );
                     })}
                 </div>
-                <div className="flex flex-wrap gap-1.5 mt-2">
+
+                <div className="flex flex-wrap gap-2 mt-3">
                   {sc.buyer_tags?.map((tag, idx) => (
-                    <span key={idx} className={`text-[8px] p-[3px_8px] rounded-[16px] font-semibold ${idx === 0 ? 'bg-[#e2e8f0] text-[#1f2937] border border-[#cbd5e1]' : 'bg-white text-[#6b7280] border border-[#e2e8f0]'}`}>
+                    <span key={idx} className={`text-[9px] p-[4px_10px] rounded-[8px] font-semibold ${idx === 0 ? 'bg-[#e2e8f0] text-[#1f2937] border border-[#cbd5e1]' : 'bg-white text-[#6b7280] border border-[#e2e8f0]'}`}>
                       {tag}
                     </span>
                   ))}
@@ -654,199 +1280,179 @@ const ModelComparison = ({ vehicleType = "ICE" }: { vehicleType?: string }) => {
       </div>
     );
   };
+
   return (
     <div className="max-w-[1400px] mx-auto animate-fadeIn">
-      <div className="bg-gradient-to-br from-white to-[#f8f9fa] rounded-t-[12px] p-[10px_14px] flex items-center justify-between flex-wrap gap-2 shadow-[0_2px_8px_rgba(0,0,0,0.08)] hover:shadow-[0_4px_12px_rgba(0,0,0,0.12)] transition-all duration-300">
+      <div className="bg-gradient-to-br from-white to-[#f8fafc] rounded-t-[12px] p-[10px_20px] flex items-center justify-between flex-wrap gap-4 shadow-[0_4px_15px_rgba(0,0,0,0.08)] hover:shadow-[0_8px_25px_rgba(0,0,0,0.12)] transition-all duration-300">
         <div className="flex items-center gap-3">
-          <div className="w-[36px] h-[36px] bg-gradient-to-br from-[#eff6ff] to-[#dbeafe] rounded-[10px] flex items-center justify-center animate-pulse">
-            <Badge className="w-5 h-5 text-blue-600" />
+          <div className="w-[36px] h-[36px] bg-gradient-to-br from-[#eff6ff] to-[#dbeafe] rounded-[8px] flex items-center justify-center animate-pulse">
+            <Car className="w-5 h-5 text-blue-600" />
           </div>
           <div className="market-title-section">
             <h1 className="text-[16px] font-bold text-slate-800 m-0">Smart Model-to-Model Analyzer</h1>
-            <p className="text-[11px] text-[#6b7280] m-0 mt-0.5">TATA anchored · Cross-OEM · Union-pool scoring · ML-powered</p>
+            <p className="text-[10px] text-[#6b7280] m-0 mt-0.5">TATA Anchored · Cross-OEM · Union-pool scoring · ML-powered</p>
           </div>
         </div>
-        <button
-          onClick={() => setShowMlPanel(!showMlPanel)}
-          className="flex items-center gap-1.5 bg-gradient-to-br from-[#faf5ff] to-[#f3e8ff] border border-[#e9d5ff] p-[4px_10px] rounded-[20px] cursor-pointer transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[0_2px_6px_rgba(147,51,234,0.15)]"
-        >
-          <div className="w-1.5 h-1.5 bg-[#9333ea] rounded-full animate-pulse"></div>
-          <span className="text-[10px] font-semibold text-[#6b21a5]">{mlInfo?.enabled ? 'ML powered' : 'Rule-based'}</span>
-        </button>
       </div>
-      {showMlPanel && mlInfo && (
-        <div className="bg-gradient-to-br from-[#faf5ff] to-[#f3e8ff] border-l-4 border-[#9333ea] border-r border-b rounded-b-[10px] p-[10px_14px] animate-slideDown">
-          <h4 className="text-[11px] font-bold text-[#6b21a5] m-0 mb-2 tracking-[0.5px]">ML Engine details</h4>
-          <div className="grid grid-cols-[repeat(auto-fit,minmax(120px,1fr))] gap-2">
-            <div className="bg-[rgba(255,255,255,0.85)] backdrop-blur-[2px] p-[6px_8px] rounded-[8px] border border-[rgba(147,51,234,0.1)]">
-              <div className="text-[8px] font-semibold text-[#7c3aed] uppercase tracking-[0.5px] mb-0.5">Scoring</div>
-              <div className="text-[10px] font-bold text-[#4c1d95]">{mlInfo.scoring || "Lasso + scarcity"}</div>
+
+
+      <div className="bg-white rounded-b-[12px] p-[12px_20px] shadow-[0_4px_15px_rgba(0,0,0,0.08)] hover:shadow-[0_8px_25px_rgba(0,0,0,0.12)] transition-all duration-300 animate-fadeInUp">
+        <div className="flex w-full items-end gap-3 mb-4">
+          <div className="flex flex-1 items-center gap-2 border-r border-gray-200 pr-3">
+            <div className="market-select-wrapper w-[100px] shrink-0">
+              <label className="block text-[11px] font-bold text-[#6b7280] uppercase tracking-[0.5px] mb-1.5">Tata OEM</label>
+              <select className="w-full text-ellipsis overflow-hidden p-1.5 text-[10px] border-2 border-[#e2e8f0] rounded-[8px] bg-[#f1f5f9] cursor-not-allowed transition-all duration-300 focus:outline-none opacity-80" value="TATA" disabled>
+                <option value="TATA">TATA</option>
+              </select>
             </div>
-            <div className="bg-[rgba(255,255,255,0.85)] backdrop-blur-[2px] p-[6px_8px] rounded-[8px] border border-[rgba(147,51,234,0.1)]">
-              <div className="text-[8px] font-semibold text-[#7c3aed] uppercase tracking-[0.5px] mb-0.5">Hard-coded weights</div>
-              <div className="text-[10px] font-bold text-[#4c1d95]">0 <CheckCircle className="inline text-green-500 ml-1 w-3 h-3" /></div>
+            <div className="market-select-wrapper w-[110px] shrink-0">
+              <label className="block text-[11px] font-bold text-[#6b7280] uppercase tracking-[0.5px] mb-1.5">Model</label>
+              <select className="w-full text-ellipsis overflow-hidden p-1.5 text-[10px] border-2 border-[#e2e8f0] rounded-[8px] bg-[#f8fafc] cursor-pointer transition-all duration-300 hover:border-blue-500 focus:outline-none focus:border-blue-600 disabled:opacity-60 disabled:cursor-not-allowed disabled:bg-[#f1f5f9] disabled:hover:border-[#e2e8f0]" value={tataModel} onChange={handleTataModelChange} disabled={tataModels.length === 0 || loading}>
+                <option value="">Select Tata model</option>
+                {tataModels.map(m => <option key={m} value={m}>{m}</option>)}
+              </select>
             </div>
-            <div className="bg-[rgba(255,255,255,0.85)] backdrop-blur-[2px] p-[6px_8px] rounded-[8px] border border-[rgba(147,51,234,0.1)]">
-              <div className="text-[8px] font-semibold text-[#7c3aed] uppercase tracking-[0.5px] mb-0.5">Lasso R²</div>
-              <div className="text-[10px] font-bold text-[#4c1d95]">{mlInfo.lasso_r2}</div>
+            <div className="market-select-wrapper flex-1 min-w-[120px]">
+              <label className="block text-[11px] font-bold text-[#6b7280] uppercase tracking-[0.5px] mb-1.5">Variant</label>
+              <select className="w-full text-ellipsis overflow-hidden p-1.5 text-[10px] border-2 border-[#e2e8f0] rounded-[8px] bg-[#f8fafc] cursor-pointer transition-all duration-300 hover:border-blue-500 focus:outline-none focus:border-blue-600 disabled:opacity-60 disabled:cursor-not-allowed disabled:bg-[#f1f5f9] disabled:hover:border-[#e2e8f0]" value={tataVariant} onChange={(e) => setTataVariant(e.target.value)} disabled={!tataModel || tataVariants.length === 0 || loading}>
+                <option value="">Select variant</option>
+                {tataVariants.map(v => <option key={v} value={v}>{v}</option>)}
+              </select>
             </div>
-            <div className="bg-[rgba(255,255,255,0.85)] backdrop-blur-[2px] p-[6px_8px] rounded-[8px] border border-[rgba(147,51,234,0.1)]">
-              <div className="text-[8px] font-semibold text-[#7c3aed] uppercase tracking-[0.5px] mb-0.5">Buyer segments</div>
-              <div className="text-[10px] font-bold text-[#4c1d95]">{mlInfo.buyer_segments}</div>
+          </div>
+
+          <div className="flex flex-1 items-center gap-2 border-r border-gray-200 pr-3">
+            <div className="market-select-wrapper w-[100px] shrink-0">
+              <label className="block text-[11px] font-bold text-[#6b7280] uppercase tracking-[0.5px] mb-1.5">Rival 1 OEM</label>
+              <select className="w-full text-ellipsis overflow-hidden p-1.5 text-[10px] border-2 border-[#e2e8f0] rounded-[8px] bg-[#f8fafc] cursor-pointer transition-all duration-300 hover:border-blue-500 focus:outline-none focus:border-blue-600 disabled:opacity-60 disabled:cursor-not-allowed disabled:bg-[#f1f5f9] disabled:hover:border-[#e2e8f0]" value={r1Oem} disabled={oems.length === 0 || loading} onChange={async (e) => {
+                setR1Oem(e.target.value); setR1Model(""); setR1Variant(""); setR1Variants([]);
+                if (e.target.value) setR1Models(await getR1Models(e.target.value)); else setR1Models([]);
+              }}>
+                <option value="">Select</option>
+                {oems.map(o => <option key={o} value={o}>{o}</option>)}
+              </select>
+            </div>
+            <div className="market-select-wrapper w-[110px] shrink-0">
+              <label className="block text-[11px] font-bold text-[#6b7280] uppercase tracking-[0.5px] mb-1.5">Model</label>
+              <select className="w-full text-ellipsis overflow-hidden p-1.5 text-[10px] border-2 border-[#e2e8f0] rounded-[8px] bg-[#f8fafc] cursor-pointer transition-all duration-300 hover:border-blue-500 focus:outline-none focus:border-blue-600 disabled:opacity-60 disabled:cursor-not-allowed disabled:bg-[#f1f5f9] disabled:hover:border-[#e2e8f0]" value={r1Model} disabled={!r1Oem || r1Models.length === 0 || loading} onChange={async (e) => {
+                setR1Model(e.target.value); setR1Variant("");
+                if (e.target.value) setR1Variants(await getR1Variants(r1Oem, e.target.value)); else setR1Variants([]);
+              }}>
+                <option value="">Select</option>
+                {r1Models.map(m => <option key={m} value={m}>{m}</option>)}
+              </select>
+            </div>
+            <div className="market-select-wrapper flex-1 min-w-[120px]">
+              <label className="block text-[11px] font-bold text-[#6b7280] uppercase tracking-[0.5px] mb-1.5">Variant</label>
+              <select className="w-full text-ellipsis overflow-hidden p-1.5 text-[10px] border-2 border-[#e2e8f0] rounded-[8px] bg-[#f8fafc] cursor-pointer transition-all duration-300 hover:border-blue-500 focus:outline-none focus:border-blue-600 disabled:opacity-60 disabled:cursor-not-allowed disabled:bg-[#f1f5f9] disabled:hover:border-[#e2e8f0]" value={r1Variant} disabled={!r1Model || r1Variants.length === 0 || loading} onChange={(e) => setR1Variant(e.target.value)}>
+                <option value="">Select</option>
+                {r1Variants.map(v => <option key={v} value={v}>{v}</option>)}
+              </select>
+            </div>
+          </div>
+
+          <div className="flex flex-1 items-center gap-2">
+            <div className="market-select-wrapper w-[100px] shrink-0">
+              <label className="block text-[11px] font-bold text-[#6b7280] uppercase tracking-[0.5px] mb-1.5">Rival 2 (opt)</label>
+              <select className="w-full text-ellipsis overflow-hidden p-1.5 text-[10px] border-2 border-[#e2e8f0] rounded-[8px] bg-[#f8fafc] cursor-pointer transition-all duration-300 hover:border-blue-500 focus:outline-none focus:border-blue-600 disabled:opacity-60 disabled:cursor-not-allowed disabled:bg-[#f1f5f9] disabled:hover:border-[#e2e8f0]" value={r2Oem} disabled={oems.length === 0 || loading} onChange={async (e) => {
+                setR2Oem(e.target.value); setR2Model(""); setR2Variant(""); setR2Variants([]);
+                if (e.target.value) setR2Models(await getR2Models(e.target.value)); else setR2Models([]);
+              }}>
+                <option value="">— none —</option>
+                {oems.map(o => <option key={o} value={o}>{o}</option>)}
+              </select>
+            </div>
+            <div className="market-select-wrapper w-[110px] shrink-0">
+              <label className="block text-[11px] font-bold text-[#6b7280] uppercase tracking-[0.5px] mb-1.5">Model</label>
+              <select className="w-full text-ellipsis overflow-hidden p-1.5 text-[10px] border-2 border-[#e2e8f0] rounded-[8px] bg-[#f8fafc] cursor-pointer transition-all duration-300 hover:border-blue-500 focus:outline-none focus:border-blue-600 disabled:opacity-60 disabled:cursor-not-allowed disabled:bg-[#f1f5f9] disabled:hover:border-[#e2e8f0]" value={r2Model} disabled={!r2Oem || (r2Oem && r2Models.length === 0) || loading} onChange={async (e) => {
+                setR2Model(e.target.value); setR2Variant("");
+                if (e.target.value) setR2Variants(await getR2Variants(r2Oem, e.target.value)); else setR2Variants([]);
+              }}>
+                <option value="">Select</option>
+                {r2Models.map(m => <option key={m} value={m}>{m}</option>)}
+              </select>
+            </div>
+            <div className="market-select-wrapper flex-1 min-w-[120px]">
+              <label className="block text-[11px] font-bold text-[#6b7280] uppercase tracking-[0.5px] mb-1.5">Variant</label>
+              <select className="w-full text-ellipsis overflow-hidden p-1.5 text-[10px] border-2 border-[#e2e8f0] rounded-[8px] bg-[#f8fafc] cursor-pointer transition-all duration-300 hover:border-blue-500 focus:outline-none focus:border-blue-600 disabled:opacity-60 disabled:cursor-not-allowed disabled:bg-[#f1f5f9] disabled:hover:border-[#e2e8f0]" value={r2Variant} disabled={!r2Model || (r2Model && r2Variants.length === 0) || loading} onChange={(e) => setR2Variant(e.target.value)}>
+                <option value="">Select</option>
+                {r2Variants.map(v => <option key={v} value={v}>{v}</option>)}
+              </select>
             </div>
           </div>
         </div>
-      )}
-      <div className="bg-white rounded-b-[12px] p-4 shadow-[0_2px_8px_rgba(0,0,0,0.08)] hover:shadow-[0_4px_12px_rgba(0,0,0,0.12)] transition-all duration-300 animate-fadeInUp">
-        <div className="grid md:grid-cols-[1fr_auto_1fr_1fr] grid-cols-1 gap-4 items-end mb-3">
-          <div className="flex flex-col">
-            <div className="inline-block text-[10px] font-bold p-[4px_12px] rounded-[20px] mb-2 bg-gradient-to-r from-[#dbeafe] to-[#bfdbfe] text-[#1e40af] w-fit">TATA — fixed anchor</div>
-            <div className="grid grid-cols-[repeat(auto-fit,minmax(110px,1fr))] gap-2">
-              <div className="market-select-wrapper">
-                <label className="block text-[10px] font-bold text-[#6b7280] uppercase tracking-[0.5px] mb-1">Manufacturer</label>
-                <select className="w-full p-1.5 text-[11px] border-2 border-[#e2e8f0] rounded-[8px] bg-[#f1f5f9] cursor-not-allowed opacity-80" value="TATA" disabled>
-                  <option value="TATA">TATA</option>
-                </select>
-              </div>
-              <div className="market-select-wrapper">
-                <label className="block text-[10px] font-bold text-[#6b7280] uppercase tracking-[0.5px] mb-1">Model</label>
-                <select className="w-full p-1.5 text-[11px] border-2 border-[#e2e8f0] rounded-[8px] bg-[#f8fafc] cursor-pointer focus:border-blue-600 disabled:opacity-60" value={tataModel} onChange={handleTataModelChange} disabled={tataModels.length === 0 || loading}>
-                  <option value="">Select model</option>
-                  {tataModels.map(m => <option key={m} value={m}>{m}</option>)}
-                </select>
-              </div>
-              <div className="market-select-wrapper">
-                <label className="block text-[10px] font-bold text-[#6b7280] uppercase tracking-[0.5px] mb-1">Variant</label>
-                <select className="w-full p-1.5 text-[11px] border-2 border-[#e2e8f0] rounded-[8px] bg-[#f8fafc] cursor-pointer focus:border-blue-600 disabled:opacity-60" value={tataVariant} onChange={(e) => setTataVariant(e.target.value)} disabled={!tataModel || tataVariants.length === 0 || loading}>
-                  <option value="">Select variant</option>
-                  {tataVariants.map(v => <option key={v} value={v}>{v}</option>)}
-                </select>
-              </div>
-            </div>
-          </div>
-          <div className="md:flex hidden justify-center text-[12px] font-bold text-[#94a3b8] pb-1.5">vs</div>
-          <div className="flex flex-col">
-            <div className="inline-block text-[10px] font-bold p-[4px_12px] rounded-[20px] mb-2 bg-gradient-to-r from-[#f1f5f9] to-[#e2e8f0] text-[#475569] w-fit">Rival 1</div>
-            <div className="grid grid-cols-[repeat(auto-fit,minmax(90px,1fr))] gap-2">
-              <div className="market-select-wrapper">
-                <label className="block text-[10px] font-bold text-[#6b7280] uppercase tracking-[0.5px] mb-1">OEM</label>
-                <select className="w-full p-1.5 text-[11px] border-2 border-[#e2e8f0] rounded-[8px] bg-[#f8fafc] cursor-pointer focus:border-blue-600 disabled:opacity-60" value={r1Oem} disabled={oems.length === 0 || loading} onChange={async (e) => {
-                  setR1Oem(e.target.value); setR1Model(""); setR1Variant(""); setR1Variants([]);
-                  if (e.target.value) setR1Models(await getR1Models(e.target.value)); else setR1Models([]);
-                }}>
-                  <option value="">Select</option>
-                  {oems.map(o => <option key={o} value={o}>{o}</option>)}
-                </select>
-              </div>
-              <div className="market-select-wrapper">
-                <label className="block text-[10px] font-bold text-[#6b7280] uppercase tracking-[0.5px] mb-1">Model</label>
-                <select className="w-full p-1.5 text-[11px] border-2 border-[#e2e8f0] rounded-[8px] bg-[#f8fafc] cursor-pointer focus:border-blue-600 disabled:opacity-60" value={r1Model} disabled={!r1Oem || r1Models.length === 0 || loading} onChange={async (e) => {
-                  setR1Model(e.target.value); setR1Variant("");
-                  if (e.target.value) setR1Variants(await getR1Variants(r1Oem, e.target.value)); else setR1Variants([]);
-                }}>
-                  <option value="">Select</option>
-                  {r1Models.map(m => <option key={m} value={m}>{m}</option>)}
-                </select>
-              </div>
-              <div className="market-select-wrapper">
-                <label className="block text-[10px] font-bold text-[#6b7280] uppercase tracking-[0.5px] mb-1">Variant</label>
-                <select className="w-full p-1.5 text-[11px] border-2 border-[#e2e8f0] rounded-[8px] bg-[#f8fafc] cursor-pointer focus:border-blue-600 disabled:opacity-60" value={r1Variant} disabled={!r1Model || r1Variants.length === 0 || loading} onChange={(e) => setR1Variant(e.target.value)}>
-                  <option value="">Select</option>
-                  {r1Variants.map(v => <option key={v} value={v}>{v}</option>)}
-                </select>
-              </div>
-            </div>
-          </div>
-          <div className="flex flex-col">
-            <div className="inline-block text-[10px] font-bold p-[4px_12px] rounded-[20px] mb-2 bg-gradient-to-r from-[#f1f5f9] to-[#e2e8f0] text-[#475569] w-fit">Rival 2 (optional)</div>
-            <div className="grid grid-cols-[repeat(auto-fit,minmax(90px,1fr))] gap-2">
-              <div className="market-select-wrapper">
-                <label className="block text-[10px] font-bold text-[#6b7280] uppercase tracking-[0.5px] mb-1">OEM</label>
-                <select className="w-full p-1.5 text-[11px] border-2 border-[#e2e8f0] rounded-[8px] bg-[#f8fafc] cursor-pointer focus:border-blue-600 disabled:opacity-60" value={r2Oem} disabled={oems.length === 0 || loading} onChange={async (e) => {
-                  setR2Oem(e.target.value); setR2Model(""); setR2Variant(""); setR2Variants([]);
-                  if (e.target.value) setR2Models(await getR2Models(e.target.value)); else setR2Models([]);
-                }}>
-                  <option value="">— none —</option>
-                  {oems.map(o => <option key={o} value={o}>{o}</option>)}
-                </select>
-              </div>
-              <div className="market-select-wrapper">
-                <label className="block text-[10px] font-bold text-[#6b7280] uppercase tracking-[0.5px] mb-1">Model</label>
-                <select className="w-full p-1.5 text-[11px] border-2 border-[#e2e8f0] rounded-[8px] bg-[#f8fafc] cursor-pointer focus:border-blue-600 disabled:opacity-60" value={r2Model} disabled={!r2Oem || (r2Oem && r2Models.length === 0) || loading} onChange={async (e) => {
-                  setR2Model(e.target.value); setR2Variant("");
-                  if (e.target.value) setR2Variants(await getR2Variants(r2Oem, e.target.value)); else setR2Variants([]);
-                }}>
-                  <option value="">Select</option>
-                  {r2Models.map(m => <option key={m} value={m}>{m}</option>)}
-                </select>
-              </div>
-              <div className="market-select-wrapper">
-                <label className="block text-[10px] font-bold text-[#6b7280] uppercase tracking-[0.5px] mb-1">Variant</label>
-                <select className="w-full p-1.5 text-[11px] border-2 border-[#e2e8f0] rounded-[8px] bg-[#f8fafc] cursor-pointer focus:border-blue-600 disabled:opacity-60" value={r2Variant} disabled={!r2Model || (r2Model && r2Variants.length === 0) || loading} onChange={(e) => setR2Variant(e.target.value)}>
-                  <option value="">Select</option>
-                  {r2Variants.map(v => <option key={v} value={v}>{v}</option>)}
-                </select>
-              </div>
-            </div>
-          </div>
-        </div>
-        <div className="flex flex-wrap items-center gap-3 pt-2 border-t border-[#e2e8f0] mt-1 md:flex-row flex-col">
-          <label className="flex items-center gap-1.5 cursor-pointer text-[12px] text-[#4b5563] hover:text-blue-600">
-            <input type="checkbox" className="w-4 h-4 rounded border-2 cursor-pointer accent-blue-600" checked={hideCommon} onChange={(e) => setHideCommon(e.target.checked)} /> Hide common
+
+        <div className="flex flex-wrap items-center gap-4 pt-3 border-t border-[#e2e8f0] mt-1 md:flex-row flex-col">
+          <label className="flex items-center gap-2 cursor-pointer text-[10px] text-[#4b5563] transition-all duration-200 hover:text-blue-600">
+            <input type="checkbox" className="w-[18px] h-[18px] rounded-[6px] border-2 border-[#cbd5e1] cursor-pointer accent-blue-600 hover:scale-105" checked={hideCommon} onChange={(e) => setHideCommon(e.target.checked)} /> Hide common
           </label>
-          <label className="flex items-center gap-1.5 cursor-pointer text-[12px] text-[#4b5563] hover:text-blue-600">
-            <input type="checkbox" className="w-4 h-4 rounded border-2 cursor-pointer accent-blue-600" checked={showWinner} onChange={(e) => setShowWinner(e.target.checked)} /> Highlight winner
+          <label className="flex items-center gap-2 cursor-pointer text-[10px] text-[#4b5563] transition-all duration-200 hover:text-blue-600">
+            <input type="checkbox" className="w-[18px] h-[18px] rounded-[6px] border-2 border-[#cbd5e1] cursor-pointer accent-blue-600 hover:scale-105" checked={showWinner} onChange={(e) => setShowWinner(e.target.checked)} /> Highlight winner
           </label>
-          <label className="flex items-center gap-1.5 cursor-pointer text-[12px] text-[#4b5563] hover:text-blue-600">
-            <input type="checkbox" className="w-4 h-4 rounded border-2 cursor-pointer accent-blue-600" checked={showFPP} onChange={(e) => setShowFPP(e.target.checked)} /> Show FPP
+          <label className="flex items-center gap-2 cursor-pointer text-[10px] text-[#4b5563] transition-all duration-200 hover:text-blue-600">
+            <input type="checkbox" className="w-[18px] h-[18px] rounded-[6px] border-2 border-[#cbd5e1] cursor-pointer accent-blue-600 hover:scale-105" checked={showFPP} onChange={(e) => setShowFPP(e.target.checked)} /> Show FPP
           </label>
-          <label className="flex items-center gap-1.5 cursor-pointer text-[12px] text-[#4b5563] hover:text-blue-600">
-            <input type="checkbox" className="w-4 h-4 rounded border-2 cursor-pointer accent-blue-600" checked={showScoreNote} onChange={(e) => setShowScoreNote(e.target.checked)} /> How scores work
+          <label className="flex items-center gap-2 cursor-pointer text-[10px] text-[#4b5563] transition-all duration-200 hover:text-blue-600">
+            <input type="checkbox" className="w-[18px] h-[18px] rounded-[6px] border-2 border-[#cbd5e1] cursor-pointer accent-blue-600 hover:scale-105" checked={showScoreNote} onChange={(e) => setShowScoreNote(e.target.checked)} /> How scores work
           </label>
-          <label className={`flex items-center gap-1.5 cursor-pointer text-[12px] text-[#4b5563] hover:text-blue-600 ${showDisadvantages ? 'opacity-50' : ''}`}>
-            <input type="checkbox" className="w-4 h-4 rounded border-2 cursor-pointer accent-blue-600" checked={showAdvantages} onChange={(e) => setShowAdvantages(e.target.checked)} disabled={showDisadvantages} /> Advantages
+          <label className={`flex items-center gap-2 cursor-pointer text-[10px] text-[#4b5563] transition-all duration-200 hover:text-blue-600`}>
+            <input type="checkbox" className="w-[18px] h-[18px] rounded-[6px] border-2 border-[#cbd5e1] cursor-pointer accent-blue-600 hover:scale-105" checked={highlightBenchmark} onChange={(e) => setHighlightBenchmark(e.target.checked)} /> Benchmark Highlights
           </label>
-          <label className={`flex items-center gap-1.5 cursor-pointer text-[12px] text-[#4b5563] hover:text-blue-600 ${showAdvantages ? 'opacity-50' : ''}`}>
-            <input type="checkbox" className="w-4 h-4 rounded border-2 cursor-pointer accent-blue-600" checked={showDisadvantages} onChange={(e) => setShowDisadvantages(e.target.checked)} disabled={showAdvantages} /> Disadvantages
+          <label className={`flex items-center gap-2 cursor-pointer text-[10px] text-[#4b5563] transition-all duration-200 hover:text-blue-600`}>
+            <input type="checkbox" className="w-[18px] h-[18px] rounded-[6px] border-2 border-[#cbd5e1] cursor-pointer accent-blue-600 hover:scale-105" checked={showSOP} onChange={(e) => setShowSOP(e.target.checked)} /> JATO S/O/P Analysis
           </label>
+          <label className={`flex items-center gap-2 cursor-pointer text-[10px] text-[#4b5563] transition-all duration-200 hover:text-blue-600 ${showDisadvantages ? 'opacity-50 cursor-not-allowed' : ''}`}>
+            <input type="checkbox" className="w-[18px] h-[18px] rounded-[6px] border-2 border-[#cbd5e1] cursor-pointer accent-blue-600 hover:scale-105" checked={showAdvantages} onChange={(e) => setShowAdvantages(e.target.checked)} disabled={showDisadvantages} /> Advantages
+          </label>
+          <label className={`flex items-center gap-2 cursor-pointer text-[10px] text-[#4b5563] transition-all duration-200 hover:text-blue-600 ${showAdvantages ? 'opacity-50 cursor-not-allowed' : ''}`}>
+            <input type="checkbox" className="w-[18px] h-[18px] rounded-[6px] border-2 border-[#cbd5e1] cursor-pointer accent-blue-600 hover:scale-105" checked={showDisadvantages} onChange={(e) => setShowDisadvantages(e.target.checked)} disabled={showAdvantages} /> Disadvantages
+          </label>
+
           <button
             onClick={handleCompare}
             disabled={!isReady || loading}
-            className="md:ml-auto md:w-fit w-full bg-gradient-to-br from-blue-600 to-blue-700 text-white border-none p-[8px_20px] rounded-[8px] font-semibold text-[13px] cursor-pointer hover:shadow-md disabled:from-[#cbd5e1] disabled:to-[#94a3b8] disabled:cursor-not-allowed"
+            className="md:ml-auto md:w-fit w-full bg-gradient-to-br from-blue-600 to-blue-700 text-white border-none p-[10px_28px] rounded-[8px] font-semibold text-[10px] cursor-pointer transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[0_6px_20px_rgba(37,99,235,0.3)] disabled:from-[#cbd5e1] disabled:to-[#94a3b8] disabled:cursor-not-allowed disabled:opacity-70 disabled:hover:translate-y-0 disabled:hover:shadow-none"
           >
             {loading ? 'Comparing...' : 'Compare →'}
           </button>
         </div>
       </div>
+
       {showScoreNote && (
-        <div className="bg-gradient-to-br from-[#f8fafc] to-[#f1f5f9] border-l-4 border-blue-600 rounded-[12px] p-4 mb-4 flex gap-3 animate-slideDown mt-3">
-          <Info className="w-5 h-5 text-blue-500 flex-shrink-0 animate-pulse" />
-          <p className="m-0 text-[12px] text-[#475569] leading-[1.5]">
+        <div className="bg-gradient-to-br from-[#f8fafc] to-[#f1f5f9] border-l-4 border-blue-600 rounded-[8px] p-5 mb-2 flex gap-4 animate-slideDown">
+          <Info className="text-[10px] text-blue-500 flex-shrink-0 animate-pulse" />
+          <p className="m-0 text-[10px] text-[#475569] line-height-[1.5]">
             <strong className="text-[#1f2937]">Union-pool scoring:</strong> each variant is scored against the full set of features across <em>all</em> compared models. A feature absent from a model's listing counts as Not Available.
             <br /><strong className="text-[#1f2937]">Feature weights</strong> come from Lasso regression on price data (features that predict higher price get higher weight), blended with <strong>scarcity</strong>. Near-duplicate feature names are de-duplicated by ML clustering.
           </p>
         </div>
       )}
+
       {error && (
-        <div className="bg-red-50 border-l-4 border-red-600 rounded-[8px] p-3 mb-4 text-[#b91c1c] text-[13px] font-medium mt-3">
+        <div className="bg-gradient-to-br from-[#fef2f2] to-[#fee2e2] border-l-4 border-red-600 rounded-[8px] p-[14px_20px] mb-2 text-[#b91c1c] text-[10px] font-medium animate-shakeWarning">
           {error}
         </div>
       )}
+
       {result ? (
-        <div className={`mt-4 ${loading ? 'opacity-60 pointer-events-none' : ''}`}>
+        <div className={`mt-2 ${loading ? 'relative opacity-60 pointer-events-none animate-[shimmer_1.5s_infinite]' : ''}`}>
           {renderScorecard()}
           {renderTable()}
         </div>
       ) : (
-        <div className="text-center p-[40px_30px] bg-gradient-to-br from-[#f8fafc] to-[#f1f5f9] border-2 border-dashed border-[#cbd5e1] rounded-[16px] hover:border-blue-600 group mt-6 transition-all duration-300">
-          <div className="w-[60px] h-[60px] bg-[#e2e8f0] rounded-full flex items-center justify-center m-[0_auto_15px] group-hover:bg-blue-600 group-hover:text-white transition-all duration-300">
-            <LayoutGrid className="w-8 h-8 text-[#64748b] group-hover:text-white" />
+        <div className="text-center p-[40px_20px] bg-gradient-to-br from-[#f8fafc] to-[#f1f5f9] border-2 border-dashed border-[#cbd5e1] rounded-[8px] transition-all duration-300 hover:border-blue-600 hover:from-[#eff6ff] hover:to-[#dbeafe] group animate-fadeInUp mt-6">
+          <div className="w-[80px] h-[80px] bg-gradient-to-br from-[#e2e8f0] to-[#cbd5e1] rounded-full flex items-center justify-center m-[0_auto_20px] transition-all duration-300 group-hover:from-blue-600 group-hover:to-blue-700 group-hover:scale-105">
+            <Car className="text-[40px] text-[#64748b] transition-all duration-300 group-hover:text-white" />
           </div>
-          <h3 className="text-[16px] font-bold text-[#1f2937] m-0 mb-1.5">Ready to compare</h3>
-          <p className="text-[12px] text-[#6b7280] m-0">Select models and variants above, then click <strong className="text-[#1f2937]">Compare →</strong></p>
+          <h3 className="text-[10px] font-bold text-[#1f2937] m-0 mb-2">Ready to compare</h3>
+          <p className="text-[10px] text-[#6b7280] m-0">Select models and variants above, then click <strong className="text-[#1f2937]">Compare →</strong></p>
         </div>
       )}
     </div>
   );
 };
+
 export default ModelComparison;
+
+
+

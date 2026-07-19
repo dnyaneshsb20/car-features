@@ -12,8 +12,18 @@ from urllib.parse import unquote
 import os
 from MarketPositioning import CarComparatorBackend
 from CompetitiveGap import get_all_alerts
-from VariantSimulator import get_simulator_init, run_simulation, run_simulation_v2
-
+from VariantSimulator import (
+    get_tata_models,
+    get_competitor_models,
+    get_competitor_variants,
+    get_tata_features,
+    get_competitor_features,
+    get_all_features,
+    simulate,
+    save_simulation,
+    SimulatePayload,
+    SaveSimulationPayload
+)
 print("APP STARTED")
 app = FastAPI()
 
@@ -92,6 +102,12 @@ class DispatchRequest(BaseModel):
     max_price: Optional[float] = None
     oem: Optional[str] = None
     model: Optional[str] = None
+    model_id: Optional[int] = None
+    variant_id: Optional[int] = None
+
+class FeaturesRequest(BaseModel):
+    tata_model_id: int
+    comp_variant_id: int
 
 class FirstDropdownRequest(BaseModel):
     type: str # 'segment', 'category', 'oem', or 'tab3-segment'
@@ -101,36 +117,6 @@ class SecondDropdownRequest(BaseModel):
     type: str # 'segment', 'category', or 'oem'
     type_name: str
     vehicle_type: str = "ICE"
-
-class SimulatorInitRequest(BaseModel):
-    vehicle_type: str = "ICE"
-    tata_model: str
-    tata_variant: str = ""
-
-class SimulateVariantRequest(BaseModel):
-    vehicle_type: str = "ICE"
-    tata_model: str
-    tata_variant: str = ""
-    rival_oem: str
-    rival_model: str
-    rival_variant: str
-    added_features: list[str] = []
-    removed_features: list[str] = []
-    feature_value_overrides: dict = {}
-    target_price: Optional[float] = None
-
-class SimulateVariantV2Request(BaseModel):
-    vehicle_type: str = "ICE"
-    tata_model: str
-    tata_variant: str = ""
-    rival_oem: str
-    rival_model: str
-    rival_variant: str
-    added_features: list[str] = []
-    removed_features: list[str] = []
-    feature_value_overrides: dict = {}
-    target_price: Optional[float] = None
-    variant_name: str = "My Variant"
 
 # ================= ROUTES ================= #
 
@@ -152,6 +138,8 @@ def first_dropdown(data: FirstDropdownRequest):
             return api.list_oems()
         case "tab3-segment":
             return tab3_segments(vehicle_type)
+        case "tata-models":
+            return get_tata_models(vehicle_type)
         case _:
             return JSONResponse(status_code=400, content={"error": "Invalid type"})
 
@@ -166,6 +154,8 @@ def second_dropdown(data: SecondDropdownRequest):
         case "oem":
             api = get_comparator(vehicle_type)
             return api.list_models(data.type_name)
+        case "competitor-models":
+            return get_competitor_models(data.type_name)
         case _:
             return JSONResponse(status_code=400, content={"error": "Invalid type"})
 
@@ -179,54 +169,6 @@ def market_alerts(data: DispatchRequest):
     except Exception as e:
         print(f"Error in /market-alerts: {e}")
         return JSONResponse(status_code=500, content={"error": str(e)})
-
-@app.post("/simulator-init")
-def simulator_init(request: SimulatorInitRequest):
-    try:
-        return get_simulator_init(request.vehicle_type, request.tata_model, request.tata_variant)
-    except Exception as e:
-        print(f"Error in /simulator-init: {e}")
-        return JSONResponse(status_code=500, content={"error": str(e)})
-
-@app.post("/simulate-variant")
-def simulate_variant_endpoint(request: SimulateVariantRequest):
-    try:
-        return run_simulation(
-            request.vehicle_type,
-            request.tata_model,
-            request.tata_variant,
-            request.rival_oem,
-            request.rival_model,
-            request.rival_variant,
-            request.added_features,
-            request.removed_features,
-            request.feature_value_overrides,
-            request.target_price
-        )
-    except Exception as e:
-        print(f"Error in /simulate-variant: {e}")
-        return JSONResponse(status_code=500, content={"error": str(e)})
-
-@app.post("/simulate-variant-v2")
-def simulate_variant_v2_endpoint(request: SimulateVariantV2Request):
-    try:
-        return run_simulation_v2(
-            request.vehicle_type,
-            request.tata_model,
-            request.tata_variant,
-            request.rival_oem,
-            request.rival_model,
-            request.rival_variant,
-            request.added_features,
-            request.removed_features,
-            request.feature_value_overrides,
-            request.target_price,
-            request.variant_name
-        )
-    except Exception as e:
-        print(f"Error in /simulate-variant-v2: {e}")
-        return JSONResponse(status_code=500, content={"error": str(e)})
-
 @app.post("/search_by_segment_price")
 @app.post("/search_by_feature")
 @app.post("/third-dropdown")
@@ -257,10 +199,27 @@ def api_dispatch(data: DispatchRequest):
                 case "features":
                     return tab3_get_features(data.segment, vehicle_type)
         
+        case "digital_lab":
+            match data.action:
+                case "competitor-variants":
+                    return get_competitor_variants(data.model_id)
+
         case _:
             return JSONResponse(status_code=400, content={"error": "Invalid module or action"})
 
     return JSONResponse(status_code=400, content={"error": "Action not handled"})
+
+@app.post("/simulate")
+def run_simulate(payload: SimulatePayload):
+    return simulate(payload)
+
+@app.post("/features")
+def fetch_features(data: FeaturesRequest):
+    return get_all_features(data.tata_model_id, data.comp_variant_id)
+
+@app.post("/save")
+def save_sim(payload: SaveSimulationPayload):
+    return save_simulation(payload)
 
 # ================= TAB 4: MARKET POSITIONING ENDPOINTS ================= #
 

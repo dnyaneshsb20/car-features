@@ -49,7 +49,8 @@ const Subheader: React.FC = () => {
     location.pathname.includes("/marketing-intelligence") ||
     location.pathname.includes("/price-intelligence") ||
     location.pathname.includes("/brand-intelligence") ||
-    location.pathname.includes("/customer-intelligence") ;
+    location.pathname.includes("/customer-intelligence") ||
+    location.pathname.includes("/strategicintelligence");
 
   // Close date picker if user navigates to a page with its own date filter
   useEffect(() => {

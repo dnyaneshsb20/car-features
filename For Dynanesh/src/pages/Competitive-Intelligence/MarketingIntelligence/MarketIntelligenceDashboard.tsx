@@ -49,7 +49,8 @@ import { Accordion, AccordionItem, AccordionTrigger, AccordionContent } from '..
 
 // ─── API BASE URL ─────────────────────────────────────────────────────────────
 // Paste your hosted Render URL here when deploying the backend
-const BASE_URL = "http://127.0.0.1:8000";
+import { API_BASE_URL as BASE_URL } from './MarketingIntelligence';
+// const BASE_URL = "http://127.0.0.1:8000";
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -626,7 +627,7 @@ export default function OfferIntelligenceDashboard({
               <div className="flex flex-col items-center justify-center py-12 text-center text-slate-500 bg-white/50 rounded-xl border border-dashed border-indigo-100">
                 <BarChart2 className="w-8 h-8 text-indigo-200 mb-3" />
                 <p className="text-sm font-medium">Please select a TML Model</p>
-                <p className="text-xs text-slate-400 mt-1">Select a model from the dropdown above to view offer intelligence insights</p>
+                <p className="text-xs text-slate-400 mt-1">Select a model from the dropdown above to view market intelligence insights</p>
               </div>
             ) : (
               <>

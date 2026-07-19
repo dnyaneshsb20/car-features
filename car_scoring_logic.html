@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Car Scoring Logic — How the Advantage Badge is Calculated</title>
+<style>
+  :root{
+    --bg:#F6F4EF;
+    --card:#FFFFFF;
+    --ink:#1F2421;
+    --ink-soft:#5B6259;
+    --line:#E2DFD5;
+    --teal:#0F6E56;
+    --teal-light:#E1F5EE;
+    --amber:#854F0B;
+    --amber-light:#FAEEDA;
+    --blue:#185FA5;
+    --blue-light:#E6F1FB;
+    --purple:#534AB7;
+    --purple-light:#EEEDFE;
+    --green:#3B6D11;
+    --green-light:#EAF3DE;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    background:var(--bg);
+    color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;
+    line-height:1.6;
+  }
+  .wrap{max-width:880px;margin:0 auto;padding:48px 24px 80px;}
+  header{margin-bottom:48px;}
+  .eyebrow{
+    font-size:13px;
+    font-weight:600;
+    letter-spacing:0.08em;
+    text-transform:uppercase;
+    color:var(--teal);
+    margin:0 0 12px;
+  }
+  h1{
+    font-size:32px;
+    font-weight:700;
+    margin:0 0 12px;
+    letter-spacing:-0.01em;
+  }
+  .subtitle{
+    font-size:16px;
+    color:var(--ink-soft);
+    margin:0;
+    max-width:620px;
+  }
+  .formula-strip{
+    background:var(--ink);
+    color:#F6F4EF;
+    border-radius:14px;
+    padding:20px 24px;
+    font-size:15px;
+    margin:32px 0 48px;
+    display:flex;
+    align-items:center;
+    gap:14px;
+    flex-wrap:wrap;
+  }
+  .formula-strip b{color:#BFE8D7;}
+  .step{
+    background:var(--card);
+    border:1px solid var(--line);
+    border-radius:16px;
+    padding:28px 32px;
+    margin-bottom:20px;
+    position:relative;
+  }
+  .step-head{
+    display:flex;
+    align-items:center;
+    gap:14px;
+    margin-bottom:10px;
+  }
+  .step-num{
+    min-width:36px;height:36px;border-radius:50%;
+    display:flex;align-items:center;justify-content:center;
+    font-size:15px;font-weight:700;
+    flex-shrink:0;
+  }
+  .step-title{font-size:18px;font-weight:700;margin:0;}
+  .step-line{font-size:14.5px;color:var(--ink-soft);margin:0 0 16px 50px;}
+  .example{
+    margin-left:50px;
+    background:var(--bg);
+    border-radius:10px;
+    padding:16px 18px;
+    font-size:14px;
+  }
+  table{width:100%;border-collapse:collapse;font-size:13.5px;}
+  th{
+    text-align:left;
+    font-weight:600;
+    color:var(--ink-soft);
+    padding:6px 8px;
+    border-bottom:1px solid var(--line);
+  }
+  td{padding:6px 8px;border-bottom:1px solid var(--line);}
+  tr:last-child td{border-bottom:none;font-weight:700;}
+  .num{text-align:right;}
+  .center{text-align:center;}
+  .pill{
+    display:inline-block;
+    padding:2px 10px;
+    border-radius:20px;
+    font-size:12px;
+    font-weight:600;
+  }
+  .bar-row{display:flex;align-items:center;gap:10px;margin:8px 0;}
+  .bar-label{width:96px;font-size:13px;color:var(--ink-soft);}
+  .bar-track{flex:1;height:9px;background:var(--line);border-radius:5px;overflow:hidden;}
+  .bar-fill{height:100%;border-radius:5px;}
+  .bar-pct{width:42px;text-align:right;font-size:13px;font-weight:600;}
+  .result{
+    background:var(--teal);
+    color:#fff;
+    border-radius:16px;
+    padding:24px 32px;
+    margin-top:32px;
+    display:flex;
+    align-items:center;
+    gap:18px;
+  }
+  .result .badge{
+    background:#fff;
+    color:var(--teal);
+    font-weight:700;
+    font-size:13px;
+    padding:6px 14px;
+    border-radius:20px;
+    white-space:nowrap;
+  }
+  .result p{margin:0;font-size:14.5px;}
+  .result strong{display:block;font-size:16px;margin-bottom:4px;}
+  .takeaway{
+    margin-top:40px;
+    border-top:1px solid var(--line);
+    padding-top:24px;
+  }
+  .takeaway h2{font-size:16px;margin:0 0 10px;}
+  .takeaway ol{margin:0;padding-left:20px;font-size:14.5px;color:var(--ink-soft);}
+  .takeaway li{margin-bottom:6px;}
+  .takeaway b{color:var(--ink);}
+  @media print{
+    body{background:#fff;}
+    .step{break-inside:avoid;}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <p class="eyebrow">Feature scoring logic</p>
+    <h1>How a car's Overall Score is calculated</h1>
+    <p class="subtitle">A 5-step walkthrough of the logic that powers the comparison engine and the “Advantage” badge — with one running example throughout.</p>
+  </header>
+
+  <div class="formula-strip">
+    Find the best → <b>weight</b> each feature → <b>group</b> duplicates → <b>score</b> each category → <b>blend</b> by importance → highest wins
+  </div>
+
+  <!-- STEP 1 -->
+  <div class="step">
+    <div class="step-head">
+      <div class="step-num" style="background:var(--blue-light);color:var(--blue);">1</div>
+      <h2 class="step-title">Find the benchmark</h2>
+    </div>
+    <p class="step-line">The top trim of the model is always used as the 100% standard — regardless of which variant is being scored.</p>
+    <div class="example">
+      <b>Example:</b> Even if we're scoring the <i>Tata Punch base model</i>, the benchmark is built from the <i>Punch Adventure AT DT (top trim)</i> — Sunroof, ADAS, 6 Airbags, 10" Touchscreen, Cruise control. That full list = the maximum any Punch can score against.
+    </div>
+  </div>
+
+  <!-- STEP 2 -->
+  <div class="step">
+    <div class="step-head">
+      <div class="step-num" style="background:var(--teal-light);color:var(--teal);">2</div>
+      <h2 class="step-title">Give every feature a weight (points)</h2>
+    </div>
+    <p class="step-line">Final points = Importance points + Rarity bonus. Common features get no bonus, but still keep their base importance points.</p>
+    <div class="example">
+      <table>
+        <tr><th>Feature</th><th class="center">Importance</th><th class="center">Rarity bonus</th><th class="num">Final pts</th></tr>
+        <tr><td>ADAS</td><td class="center"><span class="pill" style="background:var(--amber-light);color:var(--amber);">3</span></td><td class="center">+1.5 (rare)</td><td class="num">4.5</td></tr>
+        <tr><td>6 Airbags</td><td class="center"><span class="pill" style="background:var(--amber-light);color:var(--amber);">3</span></td><td class="center">+0.5</td><td class="num">3.5</td></tr>
+        <tr><td>Touchscreen</td><td class="center"><span class="pill" style="background:var(--blue-light);color:var(--blue);">1</span></td><td class="center">+0 (common)</td><td class="num">1.0</td></tr>
+      </table>
+    </div>
+  </div>
+
+  <!-- STEP 3 -->
+  <div class="step">
+    <div class="step-head">
+      <div class="step-num" style="background:var(--amber-light);color:var(--amber);">3</div>
+      <h2 class="step-title">Group similar features</h2>
+    </div>
+    <p class="step-line">Same-named features are grouped together. Only the best version in the group counts — this prevents double-scoring.</p>
+    <div class="example">
+      <b>Sunroof group:</b> Basic Sunroof (1 pt) · Electric Sunroof (2 pts) · Panoramic Sunroof (3 pts)<br><br>
+      If a car has <i>both</i> "Sunroof" and "Electric Sunroof" listed, it only scores for <b>Electric Sunroof</b> — not both. Two different cars can still score differently if they have different versions (e.g. Electric vs Panoramic).
+    </div>
+  </div>
+
+  <!-- STEP 4 -->
+  <div class="step">
+    <div class="step-head">
+      <div class="step-num" style="background:var(--purple-light);color:var(--purple);">4</div>
+      <h2 class="step-title">Calculate category scores</h2>
+    </div>
+    <p class="step-line">For each category: Score % = (points the car has ÷ max points possible from the benchmark) × 100. The "max possible" number always comes from Step 1's benchmark — never a random number.</p>
+    <div class="example">
+      <table>
+        <tr><th>Safety feature (in benchmark)</th><th class="num">Points</th></tr>
+        <tr><td>6 Airbags</td><td class="num">3.5</td></tr>
+        <tr><td>ADAS</td><td class="num">4.5</td></tr>
+        <tr><td>ABS</td><td class="num">2.0</td></tr>
+        <tr><td>Total</td><td class="num">10</td></tr>
+        <tr><td>Benchmark max (Step 1 total)</td><td class="num">12.0</td></tr>
+      </table>
+      <p style="margin:14px 0 0;font-size:13.5px;color:var(--ink-soft);">Our car has 6 Airbags + ADAS + ABS = 10 pts → <b style="color:var(--ink);">10 ÷ 12 × 100 = 83%</b></p>
+    </div>
+  </div>
+
+  <!-- STEP 5 -->
+  <div class="step">
+    <div class="step-head">
+      <div class="step-num" style="background:var(--green-light);color:var(--green);">5</div>
+      <h2 class="step-title">Calculate the overall score</h2>
+    </div>
+    <p class="step-line">Categories are not averaged equally — each has a fixed weight reflecting how much it matters. Overall score = sum of (category % × its weight).</p>
+      <p style="margin:0 0 10px;font-size:13px;color:var(--ink-soft);">Category scores from Step 4 (shown as bars), weighted and totaled in the table below:</p>
+      <div class="bar-row"><span class="bar-label">Safety · 20%</span><div class="bar-track"><div class="bar-fill" style="width:83%;background:var(--blue);"></div></div><span class="bar-pct">83%</span></div>
+      <div class="bar-row"><span class="bar-label">Comfort · 15%</span><div class="bar-track"><div class="bar-fill" style="width:60%;background:var(--purple);"></div></div><span class="bar-pct">60%</span></div>
+      <div class="bar-row"><span class="bar-label">Tech · 12%</span><div class="bar-track"><div class="bar-fill" style="width:70%;background:var(--teal);"></div></div><span class="bar-pct">70%</span></div>
+      <div class="bar-row"><span class="bar-label">Dimensions · 5%</span><div class="bar-track"><div class="bar-fill" style="width:90%;background:var(--green);"></div></div><span class="bar-pct">90%</span></div>
+      <table style="margin-top:14px;">
+        <tr><th>Category</th><th class="center">Score</th><th class="center">Weight</th><th class="num">Contribution</th></tr>
+        <tr><td>Safety</td><td class="center">83%</td><td class="center">× 20%</td><td class="num">16.60</td></tr>
+        <tr><td>Comfort</td><td class="center">60%</td><td class="center">× 15%</td><td class="num">9.00</td></tr>
+        <tr><td>Technology</td><td class="center">70%</td><td class="center">× 12%</td><td class="num">8.40</td></tr>
+        <tr><td>Dimensions</td><td class="center">90%</td><td class="center">× 5%</td><td class="num">4.50</td></tr>
+        <tr><td colspan="3"><b>Final overall score</b> <span style="font-weight:400;color:var(--ink-soft);">(weights total 100%)</span></td><td class="num"><b>38.5 / 100</b></td></tr>
+      </table>
+    </div>
+  </div>
+
+  <!-- <div class="result">
+    <span class="badge">✓ Advantage</span>
+    <p><strong>The car with the highest overall score wins the comparison.</strong>It gets the “Advantage” badge displayed on screen — driven entirely by this weighted, benchmark-based scoring logic.</p>
+  </div>
+
+  <div class="takeaway">
+    <h2>One-line summary of each step</h2>
+    <ol>
+      <li><b>Find the benchmark</b> — top model's features = 100% standard, used for every variant.</li>
+      <li><b>Weight every feature</b> — points based on importance + rarity bonus.</li>
+      <li><b>Group similar features</b> — only the best version in a group scores, avoiding double counting.</li>
+      <li><b>Category scores</b> — car's points ÷ benchmark's max points × 100, per category.</li>
+      <li><b>Overall score</b> — each category % × its fixed weight, summed up. Highest score wins.</li>
+    </ol>
+  </div> -->
+
+</div>
+</body>
+</html>

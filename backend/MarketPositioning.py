@@ -1065,7 +1065,7 @@ class CarComparatorBackend:
                                 pack_name = p["variant"]
                     
                     vals.append({
-                        "hasFeature": has_feature_bool,
+                        "hasFeature": has_feature_bool, "rawValue": has_feature,
                         "sopType": sop_type,
                         "sopPrice": sop_price,
                         "packName": pack_name

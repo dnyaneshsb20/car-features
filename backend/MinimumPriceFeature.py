@@ -3,7 +3,7 @@ import mysql.connector
 import re
 from collections import defaultdict
 
-SKIP_VALUES = {"", "no", "not available", "n", "0", "✖", "x", "yes", "available", "y", "1", "standard", "s", "✔", "✓"}
+SKIP_VALUES = {"", "no", "not available", "n", "0", "✖", "x", "yes", "available", "y", "1", "standard", "s", "✔", "✓", "na", "n/a", "not applicable"}
 
 def get_db_connection():
     return mysql.connector.connect(

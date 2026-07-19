@@ -14,7 +14,8 @@ ICE_MAPPING = {
     "Harrier": ["XUV700", "Scorpio-N", "Compass", "Tucson"],
     "Safari": ["Alcazar", "Hector Plus", "XUV 7XO", "Scorpio-N"],
     "Tiago": ["Wagon R", "Grand i10 Nios", "Celerio", "Swift"],
-    "Tigor": ["Dzire", "Aura", "Amaze"]
+    "Tigor": ["Dzire", "Aura", "Amaze"],
+    "Curvv": ["Basalt", "Seltos", "Creta", "Kushaq", "Taigun", "Grand Vitara", "Urban Cruiser Hyryder", "Elevate", "Astor"]
 }
 
 EV_MAPPING = {
@@ -61,6 +62,7 @@ def get_all_alerts(vehicle_type="ICE"):
         tata_variants = tata_matrix.get("variants", [])
         tata_cats = tata_matrix.get("categories", {})
         tata_prices = comparator.get_variant_prices("TATA", tata_db_model)
+        tata_price_range = comparator.get_price_range("TATA", tata_db_model)
         
         tata_feature_min = {}
         for cat, feats in tata_cats.items():
@@ -127,6 +129,7 @@ def get_all_alerts(vehicle_type="ICE"):
                             alerts.append({
                                 "tata_model": tata_db_model,
                                 "tata_variant": t_min_var,
+                                "tata_price_range": tata_price_range,
                                 "rival_oem": r_oem,
                                 "rival_model": r_model,
                                 "rival_variant": r_min_var,
@@ -137,6 +140,7 @@ def get_all_alerts(vehicle_type="ICE"):
                                 "gap": gap_amount,
                                 "weight": weight
                             })
+
 
     # Sort alerts
     # Missing completely comes first (gap=None)

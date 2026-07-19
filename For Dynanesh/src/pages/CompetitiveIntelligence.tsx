@@ -38,7 +38,7 @@ const CompetitiveIntelligence: React.FC = () => {
   return (
     <div className="flex h-[calc(100vh-140px)] overflow-hidden">
       {/* Sidebar — always visible, never replaced by Suspense fallback */}
-      <div className="flex-shrink-0 w-64 h-full border-r border-gray-200 bg-white">
+      <div className="flex-shrink-0 h-full border-r border-gray-200 bg-white">
         <CompetitiveSidebar />
       </div>
 

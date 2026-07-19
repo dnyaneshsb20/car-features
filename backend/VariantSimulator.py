@@ -1,8 +1,157 @@
-import mysql.connector
-from typing import List, Dict, Any, Optional
-from MarketPositioning import CarComparatorBackend, FEATURE_IMPORTANCE, ScoringEngine
+"""
+Digital Laboratory - Variant Simulator Backend
+================================================
+Single file: FastAPI router, all routes, MySQL queries, scoring logic.
+Reuses the same DB connection pattern and scoring engine from MarketPositioning.py.
+"""
 
-# Same mappings as CompetitiveGap
+from __future__ import annotations
+
+import mysql.connector
+from fastapi import APIRouter, HTTPException
+from pydantic import BaseModel
+from typing import Optional
+
+from MarketPositioning import (
+    CarComparatorBackend,
+    ScoringEngine,
+    CATEGORY_WEIGHTS,
+    CATEGORY_DISPLAY,
+    CATEGORY_ORDER,
+    FEATURE_IMPORTANCE,
+    DEDUP_GROUPS,
+    _DEDUP_RANK,
+)
+
+# -----------------------------------------------------------------------------
+# Ensure ScoringEngine._scarcity is populated at module load time.
+# MarketPositioning builds this from the full dataset. Without it, every feature
+# gets a default scarcity of 1.0, making feature weights wrong and scores too high.
+# We build it here so the Variant Simulator scores match Market Positioning exactly.
+# -----------------------------------------------------------------------------
+try:
+    _ice_backend = CarComparatorBackend("ICE")
+    _ev_backend  = CarComparatorBackend("EV")
+except Exception:
+    pass  # If DB is unavailable at startup, _scarcity stays empty and falls back to 1.0
+
+
+
+def get_db_connection():
+    return mysql.connector.connect(
+        user='root',
+        password='mysql',
+        host='127.0.0.1',
+        port=3306,
+        database='car_scrapping'
+    )
+
+
+# -----------------------------------------------------------------------------
+# Pydantic Models
+# -----------------------------------------------------------------------------
+
+class SimulatePayload(BaseModel):
+    tata_model_id: int
+    competitor_variant_id: int
+    custom_features: dict
+    variant_name: str
+    variant_price: float
+
+class SaveSimulationPayload(BaseModel):
+    tata_model_id: int
+    competitor_variant_id: int
+    variant_name: str
+    variant_price: float
+    tata_score: int
+    competitor_score: int
+
+
+# -----------------------------------------------------------------------------
+# Scoring helpers
+# -----------------------------------------------------------------------------
+
+def _feat_weight(cat: str, feat: str) -> float:
+    fk = feat.lower().strip()
+    imp = FEATURE_IMPORTANCE.get(fk)
+    scar = ScoringEngine._scarcity.get((cat, feat), 1.0)
+    if imp is None:
+        return scar
+    return round(0.6 * imp + 0.4 * scar, 3)
+
+
+def _dedup_ok(feat: str, variant_avail: dict) -> bool:
+    fk = feat.lower().strip()
+    if fk not in _DEDUP_RANK:
+        return True
+    my_rank, group = _DEDUP_RANK[fk]
+    lower_avail = {k.lower().strip(): v for k, v in variant_avail.items()}
+    for better in group[:my_rank]:
+        if lower_avail.get(better.lower().strip(), False):
+            return False
+    return True
+
+
+def compute_score(features_by_category: dict) -> tuple[int, dict[str, int]]:
+    cat_scores: dict[str, int] = {}
+    for norm_cat, cat_weight in CATEGORY_WEIGHTS.items():
+        display = CATEGORY_DISPLAY.get(norm_cat, norm_cat)
+        feats = features_by_category.get(norm_cat, {})
+        if not feats:
+            cat_scores[display] = 0
+            continue
+        total_w = 0.0
+        earned_w = 0.0
+        for feat, is_avail in feats.items():
+            w = _feat_weight(norm_cat, feat)
+            if not _dedup_ok(feat, feats):
+                w = 0.0
+            total_w += w
+            if is_avail:
+                earned_w += w
+        cat_scores[display] = (round(earned_w / total_w * 100) if total_w > 0 else 0)
+    overall = round(sum(
+        cat_scores.get(CATEGORY_DISPLAY[c], 0) * w
+        for c, w in CATEGORY_WEIGHTS.items()
+    ))
+    return overall, cat_scores
+
+
+def compute_price_score(variant_price: float, min_price: float, max_price: float) -> int:
+    """
+    Score how competitively priced a variant is within its model's price range.
+    Cheaper = higher score.  Range: 0–100.
+
+    If the model has only one variant (min == max), return 100 (no range to compare).
+    """
+    if min_price is None or max_price is None or variant_price is None:
+        return 0
+    price_range = float(max_price) - float(min_price)
+    if price_range <= 0:
+        return 100  # single-variant model, treat as best price
+    ratio = (float(variant_price) - float(min_price)) / price_range
+    ratio = max(0.0, min(1.0, ratio))  # clamp between 0 and 1
+    return round((1 - ratio) * 100)
+
+
+def _normalise_feature_value(val) -> object:
+    if val is None:
+        return False
+    val_str = str(val).strip()
+    val_lower = val_str.lower()
+    temp = val_lower.replace("?", "yes").replace("?", "yes").replace("?", "no").replace("x", "no")
+    if temp in ["no", "not available", "n", "0"]:
+        return False
+    elif temp in ["yes", "available", "y", "1", "standard", "s"]:
+        return True
+    else:
+        return val_str
+
+
+# -----------------------------------------------------------------------------
+# Routes
+# -----------------------------------------------------------------------------
+
 ICE_MAPPING = {
     "Punch": ["Exter", "Fronx", "Kiger", "Magnite", "Urban Cruiser Taisor"],
     "Nexon": ["Brezza", "Venue", "Sonet", "3XO"],
@@ -15,7 +164,7 @@ ICE_MAPPING = {
 }
 
 EV_MAPPING = {
-    "Punch.ev": ["ë-C3", "e-C3", "C3"],
+    "Punch.ev": ["e-C3", "C3"],
     "Nexon.ev": ["XUV400", "ZS EV", "XUV 3XO"],
     "Curvv.ev": ["BE 6", "Kona Electric", "Windsor EV", "e Vitara", "Creta Electric"],
     "Tiago.ev": ["Comet EV"],
@@ -23,798 +172,396 @@ EV_MAPPING = {
     "Tigor.ev": []
 }
 
-
-def get_simulator_init(vehicle_type: str, tata_model: str, tata_variant: str):
-    """
-    Single API: When user selects TATA model + variant, return:
-    1. All features of the chosen TATA variant (with values) - pre-checked
-    2. Mapped competitor models (from mapping) with their base variants + prices
-    3. Full feature sandbox grouped by category with actual values
-    """
-    comparator = CarComparatorBackend(vehicle_type)
-    mapping = ICE_MAPPING if vehicle_type == "ICE" else EV_MAPPING
-
-    # Find the TATA model key in the mapping
-    tata_mapping_key = None
-    for key in mapping:
-        if key.lower() in tata_model.lower() or tata_model.lower() in key.lower():
-            tata_mapping_key = key
-            break
-
-    # Get mapped rival model names
-    rival_model_names = mapping.get(tata_mapping_key, []) if tata_mapping_key else []
-
-    # ---------- TATA BASE FEATURES ----------
-    tata_matrix = comparator.get_feature_matrix("TATA", tata_model)
-    tata_cats = tata_matrix.get("categories", {})
-    tata_prices = comparator.get_variant_prices("TATA", tata_model)
-    
-    if not tata_variant:
-        # Find base variant (cheapest)
-        valid_prices = {v: p for v, p in tata_prices.items() if p is not None}
-        if valid_prices:
-            tata_variant = min(valid_prices, key=valid_prices.get)
-        else:
-            tata_variants = comparator.list_variants("TATA", tata_model)
-            tata_variant = tata_variants[0] if tata_variants else ""
-
-    tata_base_price = tata_prices.get(tata_variant)
-
-    # Build TATA feature list with actual values
-    tata_features = []
-    for cat, feats in tata_cats.items():
-        if cat.lower() == "tag": continue
-        for feat_name, var_avail in feats.items():
-            val = var_avail.get(tata_variant, False)
-            tata_features.append({
-                "feature": feat_name,
-                "category": cat,
-                "value": val if val is not False else None,
-                "has_feature": val is not False and val is not None
-            })
-
-    # ---------- COMPETITORS ----------
-    all_oems = comparator.list_oems()
-    oem_models = {oem: comparator.list_models(oem) for oem in all_oems}
-
-    def find_oem_and_model(target_model_str):
-        target_lower = target_model_str.lower().strip()
-        for oem, models in oem_models.items():
-            for m in models:
-                m_lower = m.lower().strip()
-                if target_lower == m_lower or target_lower in m_lower or m_lower in target_lower:
-                    return oem, m
-        return None, None
-
-    competitors = []
-    seen_competitor_models = set()
-    
-    for rival_str in rival_model_names:
-        r_oem, r_model = find_oem_and_model(rival_str)
-        if not r_oem or not r_model:
-            continue
-            
-        if r_model.lower() in seen_competitor_models:
-            continue
-        seen_competitor_models.add(r_model.lower())
-
-        r_variants = comparator.list_variants(r_oem, r_model)
-        r_prices = comparator.get_variant_prices(r_oem, r_model)
-
-        # Find base variant (cheapest)
-        valid_prices = {v: p for v, p in r_prices.items() if p is not None}
-        if valid_prices:
-            base_v = min(valid_prices, key=valid_prices.get)
-            base_price = valid_prices[base_v]
-        else:
-            base_v = r_variants[0] if r_variants else None
-            base_price = None
-
-        # Get rival features for base variant
-        r_matrix = comparator.get_feature_matrix(r_oem, r_model)
-        r_cats = r_matrix.get("categories", {})
-        rival_feats = []
-        for cat, feats in r_cats.items():
-            if cat.lower() == "tag": continue
-            for feat_name, var_avail in feats.items():
-                val = var_avail.get(base_v, False)
-                rival_feats.append({
-                    "feature": feat_name,
-                    "category": cat,
-                    "value": val if val is not False else None,
-                    "has_feature": val is not False and val is not None
-                })
-
-        competitors.append({
-            "oem": r_oem,
-            "model": r_model,
-            "variants": r_variants,
-            "base_variant": base_v,
-            "base_price": base_price,
-            "prices": r_prices,
-            "features": rival_feats
-        })
-
-    # ---------- FULL FEATURE SANDBOX ----------
-    # Collect all unique features across TATA + all competitors for this segment
-    all_features_set = {}
-    for cat, feats in tata_cats.items():
-        if cat.lower() == "tag": continue
-        for feat_name in feats:
-            key = feat_name.lower().strip()
-            if key not in all_features_set:
-                all_features_set[key] = {"feature": feat_name, "category": cat}
-
-    for comp in competitors:
-        for f in comp["features"]:
-            key = f["feature"].lower().strip()
-            if key not in all_features_set:
-                all_features_set[key] = {"feature": f["feature"], "category": f["category"]}
-
-    # Get possible values for features that have non-boolean values
-    feature_values = {}
-    for cat, feats in tata_cats.items():
-        for feat_name, var_avail in feats.items():
-            vals = set()
-            for v, val in var_avail.items():
-                if val is not False and val is not True and val is not None:
-                    vals.add(str(val))
-            if vals:
-                feature_values[feat_name] = sorted(vals)
-
-    # Also check competitor feature values
-    for comp in competitors:
-        r_oem = comp["oem"]
-        r_model = comp["model"]
-        r_matrix = comparator.get_feature_matrix(r_oem, r_model)
-        r_cats = r_matrix.get("categories", {})
-        for cat, feats in r_cats.items():
-            for feat_name, var_avail in feats.items():
-                if feat_name not in feature_values:
-                    feature_values[feat_name] = []
-                existing = set(feature_values.get(feat_name, []))
-                for v, val in var_avail.items():
-                    if val is not False and val is not True and val is not None:
-                        existing.add(str(val))
-                if existing:
-                    feature_values[feat_name] = sorted(existing)
-
-    sandbox = []
-    for key, data in sorted(all_features_set.items(), key=lambda x: x[1]["feature"]):
-        feat_name = data["feature"]
-        sandbox.append({
-            "feature": feat_name,
-            "category": data["category"],
-            "weight": FEATURE_IMPORTANCE.get(feat_name.lower().strip(), 1.0),
-            "possible_values": feature_values.get(feat_name, [])
-        })
-
-    return {
-        "tata_model": tata_model,
-        "tata_variant": tata_variant,
-        "tata_base_price": tata_base_price,
-        "tata_features": tata_features,
-        "competitors": competitors,
-        "sandbox": sandbox
-    }
-
-
-def run_simulation(
-    vehicle_type: str,
-    tata_model: str,
-    tata_variant: str,
-    rival_oem: str,
-    rival_model: str,
-    rival_variant: str,
-    added_features: List[str],
-    removed_features: List[str],
-    feature_value_overrides: Dict[str, str],
-    target_price: Optional[float]
-) -> Dict[str, Any]:
-    """
-    Runs the full simulation with the ML scoring engine.
-    added_features: features user checked that weren't in base
-    removed_features: features user unchecked that were in base
-    feature_value_overrides: e.g. {"Airbags": "6"} - user changed value
-    """
-    comparator = CarComparatorBackend(vehicle_type)
-
-    # TATA base
-    tata_matrix = comparator.get_feature_matrix("TATA", tata_model)
-    tata_cats = tata_matrix.get("categories", {})
-    tata_prices = comparator.get_variant_prices("TATA", tata_model)
-    
-    if not tata_variant:
-        valid_prices = {v: p for v, p in tata_prices.items() if p is not None}
-        if valid_prices:
-            tata_variant = min(valid_prices, key=valid_prices.get)
-        else:
-            tata_variants = comparator.list_variants("TATA", tata_model)
-            tata_variant = tata_variants[0] if tata_variants else ""
-            
-    tata_base_price = tata_prices.get(tata_variant)
-
-    # Rival
-    rival_matrix = comparator.get_feature_matrix(rival_oem, rival_model)
-    rival_cats = rival_matrix.get("categories", {})
-    rival_prices = comparator.get_variant_prices(rival_oem, rival_model)
-    rival_price = rival_prices.get(rival_variant)
-
-    # Calculate scores using FEATURE_IMPORTANCE weights
-    def calc_weighted_score(categories, variant, added=None, removed=None):
-        added = added or []
-        removed = removed or []
-        score = 0.0
-        feature_count = 0
-        features_present = []
-        features_absent = []
-
-        added_lower = {f.lower().strip() for f in added}
-        removed_lower = {f.lower().strip() for f in removed}
-
-        for cat, feats in categories.items():
-            for feat_name, var_avail in feats.items():
-                feat_lower = feat_name.lower().strip()
-                val = var_avail.get(variant, False)
-                has_it = val is not False and val is not None
-
-                # Apply user modifications
-                if feat_lower in removed_lower:
-                    has_it = False
-                if feat_lower in added_lower:
-                    has_it = True
-
-                weight = FEATURE_IMPORTANCE.get(feat_lower, 1.0)
-
-                if has_it:
-                    score += weight
-                    feature_count += 1
-                    features_present.append({"feature": feat_name, "category": cat, "weight": weight})
-                else:
-                    features_absent.append({"feature": feat_name, "category": cat, "weight": weight})
-
-        return score, feature_count, features_present, features_absent
-
-    sim_score, sim_count, sim_present, sim_absent = calc_weighted_score(
-        tata_cats, tata_variant, added=added_features, removed=removed_features
-    )
-    rival_score, rival_count, rival_present, rival_absent = calc_weighted_score(
-        rival_cats, rival_variant
-    )
-
-    # Category breakdown
-    cat_scores_sim = {}
-    for f in sim_present:
-        cat = f["category"]
-        cat_scores_sim[cat] = cat_scores_sim.get(cat, 0) + f["weight"]
-
-    cat_scores_rival = {}
-    for f in rival_present:
-        cat = f["category"]
-        cat_scores_rival[cat] = cat_scores_rival.get(cat, 0) + f["weight"]
-
-    all_cats = sorted(set(list(cat_scores_sim.keys()) + list(cat_scores_rival.keys())))
-    category_breakdown = []
-    for cat in all_cats:
-        s = cat_scores_sim.get(cat, 0)
-        r = cat_scores_rival.get(cat, 0)
-        category_breakdown.append({
-            "category": cat,
-            "sim_score": round(s, 1),
-            "rival_score": round(r, 1),
-            "winner": "prototype" if s > r else ("rival" if r > s else "tie")
-        })
-
-    # Verdict
-    gap = sim_score - rival_score
-    if gap > 10:
-        verdict = f"🏆 DOMINANT LEADER — Wins by {gap:.1f} pts"
-        status = 'win'
-    elif gap > 3:
-        verdict = f"✅ STRONG WIN — Leads by {gap:.1f} pts"
-        status = 'win'
-    elif gap > 0:
-        verdict = f"📊 NARROW WIN — Leads by {gap:.1f} pts"
-        status = 'win'
-    elif gap > -3:
-        verdict = f"⚠️ NARROW LOSS — Trails by {abs(gap):.1f} pts"
-        status = 'loss'
-    elif gap > -10:
-        verdict = f"🔴 SIGNIFICANT LOSS — Trails by {abs(gap):.1f} pts"
-        status = 'loss'
-    elif gap < -10:
-        verdict = f"🚨 CRITICAL LOSS — Trails by {abs(gap):.1f} pts"
-        status = 'loss'
-    else:
-        verdict = "⚖️ DEAD HEAT — Exact Tie"
-        status = 'tie'
-
-    # Price-to-value
-    effective_price = target_price if target_price else tata_base_price
-    sim_ppf = round(effective_price / sim_count, 2) if effective_price and sim_count > 0 else None
-    rival_ppf = round(rival_price / rival_count, 2) if rival_price and rival_count > 0 else None
-
-    return {
-        "simulated_score": round(sim_score, 1),
-        "rival_score": round(rival_score, 1),
-        "sim_feature_count": sim_count,
-        "rival_feature_count": rival_count,
-        "base_price": float(tata_base_price) if tata_base_price else None,
-        "rival_price": float(rival_price) if rival_price else None,
-        "effective_price": float(effective_price) if effective_price else None,
-        "sim_price_per_feature": sim_ppf,
-        "rival_price_per_feature": rival_ppf,
-        "verdict": verdict,
-        "status": status,
-        "category_breakdown": category_breakdown,
-        "sim_features_present": len(sim_present),
-        "sim_features_absent": len(sim_absent),
-        "rival_features_present": len(rival_present),
-        "rival_features_absent": len(rival_absent)
-    }
-
-
-def run_simulation_v2(
-    vehicle_type: str,
-    tata_model: str,
-    tata_variant: str,
-    rival_oem: str,
-    rival_model: str,
-    rival_variant: str,
-    added_features: List[str],
-    removed_features: List[str],
-    feature_value_overrides: Dict[str, str],
-    target_price: Optional[float],
-    variant_name: str = "My Variant"
-) -> Dict[str, Any]:
-    """
-    Enhanced simulation with:
-    - 4-part scoring (Feature max 40, Price max 30, SegmentFit max 20, Uniqueness max 10 = 100)
-    - Multi-competitor comparison against ALL mapped rivals
-    - 12-month market projection
-    - Smart recommendations engine
-    """
-    comparator = CarComparatorBackend(vehicle_type)
-    mapping = ICE_MAPPING if vehicle_type == "ICE" else EV_MAPPING
-
-    # ───── TATA BASE ─────
-    tata_matrix = comparator.get_feature_matrix("TATA", tata_model)
-    tata_cats = tata_matrix.get("categories", {})
-    tata_prices = comparator.get_variant_prices("TATA", tata_model)
-
-    if not tata_variant:
-        valid_prices = {v: p for v, p in tata_prices.items() if p is not None}
-        if valid_prices:
-            tata_variant = min(valid_prices, key=valid_prices.get)
-        else:
-            tata_variants = comparator.list_variants("TATA", tata_model)
-            tata_variant = tata_variants[0] if tata_variants else ""
-
-    tata_base_price = tata_prices.get(tata_variant)
-    effective_price = target_price if target_price else (float(tata_base_price) if tata_base_price else None)
-
-    # ───── COLLECT FEATURES FOR PROTOTYPE ─────
-    added_lower = {f.lower().strip() for f in added_features}
-    removed_lower = {f.lower().strip() for f in removed_features}
-
-    sim_features_present = []
-    sim_features_absent = []
-    all_feature_weights = []  # Track all features in the segment for max calculation
-
-    for cat, feats in tata_cats.items():
-        if cat.lower() == "tag":
-            continue
-        for feat_name, var_avail in feats.items():
-            feat_lower = feat_name.lower().strip()
-            val = var_avail.get(tata_variant, False)
-            has_it = val is not False and val is not None
-
-            if feat_lower in removed_lower:
-                has_it = False
-            if feat_lower in added_lower:
-                has_it = True
-
-            weight = FEATURE_IMPORTANCE.get(feat_lower, 1.0)
-            all_feature_weights.append(weight)
-
-            if has_it:
-                sim_features_present.append({"feature": feat_name, "category": cat, "weight": weight})
-            else:
-                sim_features_absent.append({"feature": feat_name, "category": cat, "weight": weight})
-
-    sim_raw_score = sum(f["weight"] for f in sim_features_present)
-    sim_count = len(sim_features_present)
-
-    # ───── FIND ALL MAPPED COMPETITORS ─────
-    tata_mapping_key = None
-    for key in mapping:
-        if key.lower() in tata_model.lower() or tata_model.lower() in key.lower():
-            tata_mapping_key = key
-            break
-    rival_model_names = mapping.get(tata_mapping_key, []) if tata_mapping_key else []
-
-    all_oems = comparator.list_oems()
-    oem_models = {oem: comparator.list_models(oem) for oem in all_oems}
-
-    def find_oem_and_model(target_model_str):
-        target_lower = target_model_str.lower().strip()
-        for oem, models in oem_models.items():
-            for m in models:
-                m_lower = m.lower().strip()
-                if target_lower == m_lower or target_lower in m_lower or m_lower in target_lower:
-                    return oem, m
-        return None, None
-
-    competitor_data = []
-    seen = set()
-
-    for rival_str in rival_model_names:
-        r_oem, r_model = find_oem_and_model(rival_str)
-        if not r_oem or not r_model:
-            continue
-        if r_model.lower() in seen:
-            continue
-        seen.add(r_model.lower())
-
-        r_variants = comparator.list_variants(r_oem, r_model)
-        r_prices = comparator.get_variant_prices(r_oem, r_model)
-        r_matrix = comparator.get_feature_matrix(r_oem, r_model)
-        r_cats = r_matrix.get("categories", {})
-
-        # Find cheapest variant, but if it's the selected primary rival, use its chosen variant
-        valid_rp = {v: p for v, p in r_prices.items() if p is not None}
-        if r_oem.lower() == rival_oem.lower() and r_model.lower() == rival_model.lower() and rival_variant in r_variants:
-            base_v = rival_variant
-            base_price = valid_rp.get(base_v, None)
-        elif valid_rp:
-            base_v = min(valid_rp, key=valid_rp.get)
-            base_price = valid_rp[base_v]
-        else:
-            base_v = r_variants[0] if r_variants else None
-            base_price = None
-
-        # Calculate rival weighted score
-        r_score = 0.0
-        r_feat_count = 0
-        r_feature_names = set()
-        for cat, feats in r_cats.items():
-            if cat.lower() == "tag":
-                continue
-            for feat_name, var_avail in feats.items():
-                feat_lower = feat_name.lower().strip()
-                val = var_avail.get(base_v, False)
-                has_it = val is not False and val is not None
-                w = FEATURE_IMPORTANCE.get(feat_lower, 1.0)
-                # Also collect weights for max calculation
-                if w not in [fw for fw in all_feature_weights]:
-                    all_feature_weights.append(w)
-                if has_it:
-                    r_score += w
-                    r_feat_count += 1
-                    r_feature_names.add(feat_lower)
-
-        competitor_data.append({
-            "oem": r_oem,
-            "model": r_model,
-            "variant": base_v,
-            "price": float(base_price) if base_price else None,
-            "raw_score": round(r_score, 1),
-            "feature_count": r_feat_count,
-            "feature_names": r_feature_names,
-        })
-
-    # ───── STEP A: FEATURE SCORE (max 40) ─────
-    # max_feature_points = sum of top N feature weights (approximate segment ceiling)
-    sorted_weights = sorted(all_feature_weights, reverse=True)
-    # Use the sum of top 60% weights as max, capped reasonably
-    top_count = max(1, int(len(sorted_weights) * 0.6))
-    max_feature_points = sum(sorted_weights[:top_count])
-    if max_feature_points == 0:
-        max_feature_points = 1
-
-    feature_score = min(40, round((sim_raw_score / max_feature_points) * 40))
-
-    # ───── STEP B: PRICE SCORE (max 30) ─────
-    avg_competitor_price = None
-    comp_prices = [c["price"] for c in competitor_data if c["price"] is not None]
-    if comp_prices:
-        avg_competitor_price = sum(comp_prices) / len(comp_prices)
-
-    if effective_price and avg_competitor_price:
-        price_delta = avg_competitor_price - effective_price  # positive = yours is cheaper = good
-        if price_delta >= 0.5:
-            price_score = 30
-        elif price_delta >= 0.0:
-            price_score = 25
-        elif price_delta >= -0.3:
-            price_score = 20
-        elif price_delta >= -0.7:
-            price_score = 15
-        else:
-            price_score = 8
-    else:
-        price_score = 15  # neutral default
-
-    # ───── STEP C: SEGMENT FIT SCORE (max 20) ─────
-    # Identify must-have features: features present in >70% of competitors
-    # Identify nice-to-have: features present in 40-70% of competitors
-    sim_feature_names = {f["feature"].lower().strip() for f in sim_features_present}
-    all_segment_features = set()
-    for cat, feats in tata_cats.items():
-        if cat.lower() == "tag":
-            continue
-        for feat_name in feats:
-            all_segment_features.add(feat_name.lower().strip())
-
-    must_have_features = set()
-    nice_to_have_features = set()
-    total_comps = len(competitor_data) if competitor_data else 1
-
-    for feat_lower in all_segment_features:
-        comp_with_feat = sum(1 for c in competitor_data if feat_lower in c.get("feature_names", set()))
-        prevalence = comp_with_feat / total_comps if total_comps > 0 else 0
-        if prevalence >= 0.7:
-            must_have_features.add(feat_lower)
-        elif prevalence >= 0.4:
-            nice_to_have_features.add(feat_lower)
-
-    must_have_selected = len(sim_feature_names & must_have_features)
-    nice_have_selected = len(sim_feature_names & nice_to_have_features)
-
-    must_score = (must_have_selected / len(must_have_features)) * 14 if must_have_features else 7
-    nice_score = (nice_have_selected / len(nice_to_have_features)) * 6 if nice_to_have_features else 3
-    segment_fit_score = round(min(20, must_score + nice_score))
-
-    # ───── STEP D: UNIQUENESS SCORE (max 10) ─────
-    unique_feature_count = 0
-    for feat in sim_features_present:
-        feat_lower = feat["feature"].lower().strip()
-        comp_with = sum(1 for c in competitor_data if feat_lower in c.get("feature_names", set()))
-        prevalence = comp_with / total_comps if total_comps > 0 else 0
-        if prevalence < 0.3:
-            unique_feature_count += 1
-
-    uniqueness_score = min(10, unique_feature_count * 2)
-
-    # ───── TOTAL SCORE ─────
-    total_score = feature_score + price_score + segment_fit_score + uniqueness_score
-
-    score_breakdown = {
-        "featureScore": feature_score,
-        "priceScore": price_score,
-        "segmentFitScore": segment_fit_score,
-        "uniquenessScore": uniqueness_score
-    }
-
-    # ───── COMPETITOR RESULTS ─────
-    competitor_results = []
-    for c in competitor_data:
-        # Normalize competitor raw score to same 100 scale
-        c_feature_score = min(40, round((c["raw_score"] / max_feature_points) * 40))
-        c_price_score = 20  # neutral assumption for competitors
-        c_segment_fit = 15
-        c_unique = 5
-        c_total = c_feature_score + c_price_score + c_segment_fit + c_unique
-        delta = total_score - c_total
-
-        competitor_results.append({
-            "name": f"{c['model']} ({c['variant']})" if c['variant'] else c['model'],
-            "brand": c["oem"],
-            "price": c["price"],
-            "score": c_total,
-            "delta": delta,
-            "youWin": delta > 0
-        })
-
-    # ───── PRIMARY RIVAL (selected by user) ─────
-    # Also run the old-style category breakdown for the selected rival
-    rival_matrix = comparator.get_feature_matrix(rival_oem, rival_model)
-    rival_cats = rival_matrix.get("categories", {})
-    rival_prices_map = comparator.get_variant_prices(rival_oem, rival_model)
-    rival_price = rival_prices_map.get(rival_variant)
-
-    def calc_weighted_score(categories, variant, added=None, removed=None):
-        added = added or []
-        removed = removed or []
-        score = 0.0
-        feature_count = 0
-        features_present = []
-        features_absent = []
-        a_lower = {f.lower().strip() for f in added}
-        r_lower = {f.lower().strip() for f in removed}
-        for cat, feats in categories.items():
-            if cat.lower() == "tag":
-                continue
-            for feat_name, var_avail in feats.items():
-                feat_lower = feat_name.lower().strip()
-                val = var_avail.get(variant, False)
-                has_it = val is not False and val is not None
-                if feat_lower in r_lower:
-                    has_it = False
-                if feat_lower in a_lower:
-                    has_it = True
-                weight = FEATURE_IMPORTANCE.get(feat_lower, 1.0)
-                if has_it:
-                    score += weight
-                    feature_count += 1
-                    features_present.append({"feature": feat_name, "category": cat, "weight": weight})
-                else:
-                    features_absent.append({"feature": feat_name, "category": cat, "weight": weight})
-        return score, feature_count, features_present, features_absent
-
-    r_score_raw, r_count, r_present, r_absent = calc_weighted_score(rival_cats, rival_variant)
-
-    cat_scores_sim = {}
-    for f in sim_features_present:
-        cat = f["category"]
-        cat_scores_sim[cat] = cat_scores_sim.get(cat, 0) + f["weight"]
-    cat_scores_rival = {}
-    for f in r_present:
-        cat = f["category"]
-        cat_scores_rival[cat] = cat_scores_rival.get(cat, 0) + f["weight"]
-
-    all_cb_cats = sorted(set(list(cat_scores_sim.keys()) + list(cat_scores_rival.keys())))
-    category_breakdown = []
-    for cat in all_cb_cats:
-        s = cat_scores_sim.get(cat, 0)
-        r = cat_scores_rival.get(cat, 0)
-        category_breakdown.append({
-            "category": cat,
-            "sim_score": round(s, 1),
-            "rival_score": round(r, 1),
-            "winner": "prototype" if s > r else ("rival" if r > s else "tie")
-        })
-
-    # ───── VERDICT ─────
-    gap = sim_raw_score - r_score_raw
-    if gap > 10:
-        verdict = f"DOMINANT LEADER — Wins by {gap:.1f} pts"
-        status = 'win'
-    elif gap > 3:
-        verdict = f"STRONG WIN — Leads by {gap:.1f} pts"
-        status = 'win'
-    elif gap > 0:
-        verdict = f"NARROW WIN — Leads by {gap:.1f} pts"
-        status = 'win'
-    elif gap > -3:
-        verdict = f"NARROW LOSS — Trails by {abs(gap):.1f} pts"
-        status = 'loss'
-    elif gap > -10:
-        verdict = f"SIGNIFICANT LOSS — Trails by {abs(gap):.1f} pts"
-        status = 'loss'
-    elif gap < -10:
-        verdict = f"CRITICAL LOSS — Trails by {abs(gap):.1f} pts"
-        status = 'loss'
-    else:
-        verdict = "DEAD HEAT — Exact Tie"
-        status = 'tie'
-
-    # ───── MARKET PROJECTION ─────
-    top_competitor = max(competitor_results, key=lambda c: c["score"]) if competitor_results else None
-
-    if top_competitor:
-        score_delta = total_score - top_competitor["score"]
-        base_share_gain = round(score_delta * 0.4, 1)
+def get_tata_models(vehicle_type: str):
+    try:
+        conn = get_db_connection()
+        cursor = conn.cursor(dictionary=True)
+        cursor.execute("""
+            SELECT m.model_id AS id, m.model_name AS name,
+                   MIN(v.price_lakhs) AS min_price, MAX(v.price_lakhs) AS max_price
+            FROM car_models m
+            JOIN companies c ON m.company_id = c.company_id
+            JOIN vehicle_types vt ON m.vehicle_type_id = vt.vehicle_type_id
+            LEFT JOIN variants v ON m.model_id = v.model_id
+            WHERE UPPER(c.company_name) = 'TATA' AND UPPER(vt.type_name) = UPPER(%s)
+            GROUP BY m.model_id, m.model_name
+            ORDER BY m.model_name
+        """, (vehicle_type,))
+        models = cursor.fetchall()
         
-        # Dynamic market sizing based on number of segment competitors
-        total_segment_sales = len(competitor_data) * 11500 if competitor_data else 45000
-        projected_monthly = max(0, round((base_share_gain / 100) * total_segment_sales))
+        filtered_models = []
+        for m in models:
+            tata_lower = m["name"].strip().lower()
+            mapping = EV_MAPPING if tata_lower.endswith(".ev") else ICE_MAPPING
+            has_competitor = False
+            for key, comps in mapping.items():
+                if key.lower() in tata_lower and len(comps) > 0:
+                    has_competitor = True
+                    break
+            if has_competitor:
+                filtered_models.append(m)
 
-        ramp_factors = [0.43, 0.57, 0.74, 0.86, 0.93, 0.98, 1.0, 1.01, 1.02, 1.02, 1.0, 0.98]
-        monthly_projection = [round(projected_monthly * f) for f in ramp_factors]
+        cursor.close()
+        conn.close()
+        return filtered_models
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
 
-        # Top competitor gradually loses slight share (dynamic based on their score)
-        top_comp_monthly = max(1500, round((top_competitor["score"] / 100) * (total_segment_sales / len(competitor_data))))
-        competitor_projection = [round(top_comp_monthly * (1 - (i * 0.003))) for i in range(12)]
 
-        if score_delta > 10:
-            competitive_advantage = "Strong"
-        elif score_delta > 0:
-            competitive_advantage = "Moderate"
-        elif score_delta == 0:
-            competitive_advantage = "Neutral"
-        else:
-            competitive_advantage = "Weak"
-    else:
-        base_share_gain = 0
-        projected_monthly = 0
-        monthly_projection = [0] * 12
-        competitor_projection = [0] * 12
-        competitive_advantage = "Neutral"
+def get_competitor_models(tata_model_name: str):
+    try:
+        tata_lower = tata_model_name.strip().lower()
+        mapping = EV_MAPPING if tata_lower.endswith(".ev") else ICE_MAPPING
+        allowed_competitors = []
+        for key, comps in mapping.items():
+            if key.lower() in tata_lower:
+                allowed_competitors = comps
+                break
+        if not allowed_competitors:
+            return []
+        conn = get_db_connection()
+        cursor = conn.cursor(dictionary=True)
+        cursor.execute("""
+            SELECT m.model_id AS id, m.model_name AS name, c.company_name AS brand
+            FROM car_models m
+            JOIN companies c ON m.company_id = c.company_id
+            WHERE UPPER(c.company_name) != 'TATA'
+            ORDER BY c.company_name, m.model_name
+        """)
+        all_models = cursor.fetchall()
+        cursor.close()
+        conn.close()
+        filtered_models = []
+        for m in all_models:
+            m_name_lower = m['name'].lower()
+            for comp in allowed_competitors:
+                if comp.lower() in m_name_lower:
+                    filtered_models.append(m)
+                    break
+        return filtered_models
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
 
-    market_projection = {
-        "shareGain": base_share_gain,
-        "projectedMonthlySales": projected_monthly,
-        "competitiveAdvantage": competitive_advantage,
-        "monthlyProjection": monthly_projection,
-        "topCompetitorName": top_competitor["name"] if top_competitor else "N/A",
-        "topCompetitorMonthlyProjection": competitor_projection
-    }
 
-    # ───── RECOMMENDATIONS ─────
-    recommendations = []
+def get_competitor_variants(model_id: int):
+    try:
+        conn = get_db_connection()
+        cursor = conn.cursor(dictionary=True)
+        cursor.execute("""
+            SELECT variant_id AS id, variant_name AS name, price_lakhs
+            FROM variants WHERE model_id = %s ORDER BY price_lakhs
+        """, (model_id,))
+        variants = cursor.fetchall()
+        cursor.close()
+        conn.close()
+        for v in variants:
+            if v.get('price_lakhs') is not None:
+                v['price_lakhs'] = float(v['price_lakhs'])
+        return variants
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
 
-    # Rule 1: Your variant outperforms top competitor
-    if top_competitor and total_score > top_competitor["score"]:
-        delta_pts = total_score - top_competitor["score"]
-        price_diff = abs(effective_price - top_competitor["price"]) if effective_price and top_competitor["price"] else 0
-        direction = "lower" if (effective_price or 0) < (top_competitor["price"] or 0) else "higher"
-        recommendations.append({
-            "type": "success",
-            "message": f"Your variant outperforms {top_competitor['name']} by {delta_pts} points while being priced Rs.{price_diff:.2f}L {direction} than theirs."
-        })
 
-    # Rule 2: Best unselected feature that could boost score
-    best_unselected = None
-    best_boost = 0
-    for f in sim_features_absent:
-        boost = round((f["weight"] / max_feature_points) * 40)
-        if boost > best_boost:
-            best_boost = boost
-            best_unselected = f
-    if best_unselected and best_boost >= 2:
-        recommendations.append({
-            "type": "warning",
-            "message": f"Adding '{best_unselected['feature']}' would raise your score by approximately {best_boost} points."
-        })
-
-    # Rule 3: A competitor beats your score
-    if top_competitor and top_competitor["score"] > total_score:
-        recommendations.append({
-            "type": "info",
-            "message": f"{top_competitor['name']} leads with {top_competitor['score']} pts. Consider adding more features to close the gap."
-        })
-
-    # Rule 4: Price is competitive
-    if price_score >= 25:
-        recommendations.append({
-            "type": "success",
-            "message": "Your variant is priced very competitively for this segment, giving buyers a strong value proposition."
-        })
-
-    # Rule 5: Low feature score
-    if feature_score < 20:
-        missing_must = [f.lower().strip() for f in must_have_features if f not in sim_feature_names]
-        if missing_must:
-            recommendations.append({
-                "type": "warning",
-                "message": f"Your variant is light on critical segment features. Buyers strongly expect features like {missing_must[0]}."
+def get_tata_features(model_id: int):
+    try:
+        conn = get_db_connection()
+        cursor = conn.cursor(dictionary=True)
+        cursor.execute("""
+            SELECT variant_id, variant_name, price_lakhs
+            FROM variants WHERE model_id = %s ORDER BY price_lakhs ASC
+        """, (model_id,))
+        variants = cursor.fetchall()
+        if not variants:
+            cursor.close()
+            conn.close()
+            return []
+        base_variant_id = variants[0]['variant_id']
+        top_variant_id = variants[-1]['variant_id']
+        cursor.execute("""
+            SELECT f.feature_name, fc.category_name AS category, vf.feature_value
+            FROM variant_features vf
+            JOIN features f ON vf.feature_id = f.feature_id
+            JOIN feature_categories fc ON f.category_id = fc.category_id
+            WHERE vf.variant_id = %s
+        """, (top_variant_id,))
+        top_features = cursor.fetchall()
+        cursor.execute("""
+            SELECT f.feature_name, vf.feature_value
+            FROM variant_features vf JOIN features f ON vf.feature_id = f.feature_id
+            WHERE vf.variant_id = %s
+        """, (base_variant_id,))
+        base_features_raw = cursor.fetchall()
+        base_feature_set = set()
+        for bf in base_features_raw:
+            val = _normalise_feature_value(bf['feature_value'])
+            if val:
+                base_feature_set.add(bf['feature_name'])
+        cursor.execute("""
+            SELECT f.feature_name, fc.category_name AS category, vf.feature_value
+            FROM variant_features vf
+            JOIN features f ON vf.feature_id = f.feature_id
+            JOIN feature_categories fc ON f.category_id = fc.category_id
+            JOIN variants v ON vf.variant_id = v.variant_id
+            WHERE v.model_id = %s
+        """, (model_id,))
+        all_values_raw = cursor.fetchall()
+        feature_options: dict[tuple[str, str], set] = {}
+        for row in all_values_raw:
+            val = _normalise_feature_value(row['feature_value'])
+            if isinstance(val, str) and val:
+                cat = row['category'].strip().lower()
+                feature_options.setdefault((row['feature_name'], cat), set()).add(val)
+        cursor.close()
+        conn.close()
+        result = []
+        for feat in top_features:
+            raw_val = _normalise_feature_value(feat['feature_value'])
+            is_bool = isinstance(raw_val, bool)
+            cat = feat['category'].strip().lower()
+            options = sorted(feature_options.get((feat['feature_name'], cat), set()))
+            result.append({
+                'feature_name': feat['feature_name'],
+                'category': cat,
+                'feature_type': 'boolean' if is_bool else 'value',
+                'feature_value': raw_val,
+                'is_in_base': feat['feature_name'] in base_feature_set,
+                'options': options if not is_bool else [],
             })
+        return result
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
 
-    # If no recommendations triggered, add a neutral one
-    if not recommendations:
-        recommendations.append({
-            "type": "info",
-            "message": "Your variant configuration looks balanced. Run different scenarios to optimize further."
-        })
 
-    # ───── PRICE-TO-VALUE ─────
-    sim_ppf = round(effective_price / sim_count, 2) if effective_price and sim_count > 0 else None
-    rival_ppf = round(float(rival_price) / r_count, 2) if rival_price and r_count > 0 else None
+def get_competitor_features(variant_id: int):
+    try:
+        conn = get_db_connection()
+        cursor = conn.cursor(dictionary=True)
+        cursor.execute("""
+            SELECT f.feature_name, fc.category_name AS category, vf.feature_value
+            FROM variant_features vf
+            JOIN features f ON vf.feature_id = f.feature_id
+            JOIN feature_categories fc ON f.category_id = fc.category_id
+            WHERE vf.variant_id = %s
+        """, (variant_id,))
+        features = cursor.fetchall()
+        cursor.close()
+        conn.close()
+        result = []
+        for feat in features:
+            raw_val = _normalise_feature_value(feat['feature_value'])
+            is_bool = isinstance(raw_val, bool)
+            result.append({
+                'feature_name': feat['feature_name'],
+                'category': feat['category'].strip().lower(),
+                'feature_type': 'boolean' if is_bool else 'value',
+                'feature_value': raw_val,
+            })
+        return result
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
 
+
+def get_all_features(tata_model_id: int, comp_variant_id: int):
+    tata_features = get_tata_features(tata_model_id)
+    comp_features = get_competitor_features(comp_variant_id)
     return {
-        # Legacy fields (backward compatible)
-        "simulated_score": round(sim_raw_score, 1),
-        "rival_score": round(r_score_raw, 1),
-        "sim_feature_count": sim_count,
-        "rival_feature_count": r_count,
-        "base_price": float(tata_base_price) if tata_base_price else None,
-        "rival_price": float(rival_price) if rival_price else None,
-        "effective_price": float(effective_price) if effective_price else None,
-        "sim_price_per_feature": sim_ppf,
-        "rival_price_per_feature": rival_ppf,
-        "verdict": verdict,
-        "status": status,
-        "category_breakdown": category_breakdown,
-        "sim_features_present": len(sim_features_present),
-        "sim_features_absent": len(sim_features_absent),
-        "rival_features_present": len(r_present),
-        "rival_features_absent": len(r_absent),
-        # ───── NEW ENHANCED FIELDS ─────
-        "variant_name": variant_name,
-        "total_score": total_score,
-        "score_breakdown": score_breakdown,
-        "competitor_results": competitor_results,
-        "market_projection": market_projection,
-        "recommendations": recommendations
+        "tata_features": tata_features,
+        "comp_features": comp_features
     }
+
+# ---------------------------------------------------------------------------
+# Weightage constants — easy to make dynamic later
+# ---------------------------------------------------------------------------
+FEATURE_WEIGHT = 0.40   # 40 % of final score comes from features
+PRICE_WEIGHT   = 0.60   # 60 % of final score comes from price
+
+
+def simulate(payload: SimulatePayload):
+    """
+    Score the custom Tata variant vs the chosen competitor variant.
+
+    Final score = Feature Score × 40 % + Price Score × 60 %
+
+    Feature scoring matches MarketPositioning._build_profile() exactly:
+      fd = model's full feature universe (all variants of that model)
+      score = variant's earned points / model's total possible points
+
+    Price scoring compares the variant's price within its model's price range:
+      cheaper relative to the range → higher price score.
+
+    Each side is scored against ONLY its own model's universe.
+    Competitor score is fully independent of Tata changes.
+    """
+    try:
+        conn = get_db_connection()
+        cursor = conn.cursor(dictionary=True)
+
+        # ---- TATA SIDE -------------------------------------------------------
+        # Load price range for the Tata model (min & max across all variants).
+        cursor.execute("""
+            SELECT MIN(price_lakhs) AS min_price, MAX(price_lakhs) AS max_price
+            FROM variants WHERE model_id = %s
+        """, (payload.tata_model_id,))
+        tata_price_row = cursor.fetchone()
+        tata_min_price = float(tata_price_row['min_price']) if tata_price_row and tata_price_row['min_price'] is not None else 0
+        tata_max_price = float(tata_price_row['max_price']) if tata_price_row and tata_price_row['max_price'] is not None else 0
+
+        # Load ALL distinct features from the Tata model (across all its variants).
+        # This is the denominator benchmark — same as MarketPositioning uses.
+        cursor.execute("""
+            SELECT DISTINCT f.feature_name, fc.category_name AS category
+            FROM variant_features vf
+            JOIN features f ON vf.feature_id = f.feature_id
+            JOIN feature_categories fc ON f.category_id = fc.category_id
+            JOIN variants v ON vf.variant_id = v.variant_id
+            WHERE v.model_id = %s
+        """, (payload.tata_model_id,))
+        tata_all_features = cursor.fetchall()
+        feat_to_cat = {row['feature_name']: row['category'].strip().lower() for row in tata_all_features}
+
+        # Resolve the user's custom feature state into {norm_cat: {feat: val}}
+        tata_actual: dict[str, dict[str, object]] = {}
+        for key, val in payload.custom_features.items():
+            parts = key.split('|')
+            if len(parts) == 2:
+                norm_cat = parts[0].strip().lower()
+                feat_name = parts[1]
+                tata_actual.setdefault(norm_cat, {})[feat_name] = val
+            else:
+                feat_name = key
+                norm_cat = feat_to_cat.get(feat_name, "")
+                if norm_cat:
+                    tata_actual.setdefault(norm_cat, {})[feat_name] = val
+
+        # Build Tata scoring dict against its own model benchmark
+        tata_by_cat: dict[str, dict[str, object]] = {}
+        for row in tata_all_features:
+            norm_cat = row['category'].strip().lower()
+            feat_name = row['feature_name']
+            tata_by_cat.setdefault(norm_cat, {})[feat_name] = tata_actual.get(norm_cat, {}).get(feat_name, False)
+
+        # ---- COMPETITOR SIDE -------------------------------------------------
+        # Load ALL distinct features from the competitor's model — its own benchmark.
+        cursor.execute("SELECT model_id FROM variants WHERE variant_id = %s", (payload.competitor_variant_id,))
+        comp_model_id = cursor.fetchone()['model_id']
+
+        # Load price range for the competitor model
+        cursor.execute("""
+            SELECT MIN(price_lakhs) AS min_price, MAX(price_lakhs) AS max_price
+            FROM variants WHERE model_id = %s
+        """, (comp_model_id,))
+        comp_price_row = cursor.fetchone()
+        comp_min_price = float(comp_price_row['min_price']) if comp_price_row and comp_price_row['min_price'] is not None else 0
+        comp_max_price = float(comp_price_row['max_price']) if comp_price_row and comp_price_row['max_price'] is not None else 0
+
+        # Load the actual price of the selected competitor variant
+        cursor.execute("SELECT price_lakhs FROM variants WHERE variant_id = %s", (payload.competitor_variant_id,))
+        comp_variant_price_row = cursor.fetchone()
+        comp_variant_price = float(comp_variant_price_row['price_lakhs']) if comp_variant_price_row and comp_variant_price_row['price_lakhs'] is not None else 0
+
+        cursor.execute("""
+            SELECT DISTINCT f.feature_name, fc.category_name AS category
+            FROM variant_features vf
+            JOIN features f ON vf.feature_id = f.feature_id
+            JOIN feature_categories fc ON f.category_id = fc.category_id
+            JOIN variants v ON vf.variant_id = v.variant_id
+            WHERE v.model_id = %s
+        """, (comp_model_id,))
+        comp_all_features = cursor.fetchall()
+
+        # Load what THIS specific competitor variant actually has
+        cursor.execute("""
+            SELECT f.feature_name, fc.category_name AS category, vf.feature_value
+            FROM variant_features vf
+            JOIN features f ON vf.feature_id = f.feature_id
+            JOIN feature_categories fc ON f.category_id = fc.category_id
+            WHERE vf.variant_id = %s
+        """, (payload.competitor_variant_id,))
+        comp_variant_rows = cursor.fetchall()
+
+        cursor.close()
+        conn.close()
+
+        comp_actual: dict[str, dict[str, object]] = {}
+        for feat in comp_variant_rows:
+            norm_cat = feat['category'].strip().lower()
+            comp_actual.setdefault(norm_cat, {})[feat['feature_name']] = _normalise_feature_value(feat['feature_value'])
+
+        # Build competitor scoring dict against its own model benchmark (independent of Tata)
+        comp_by_cat: dict[str, dict[str, object]] = {}
+        for row in comp_all_features:
+            norm_cat = row['category'].strip().lower()
+            feat_name = row['feature_name']
+            comp_by_cat.setdefault(norm_cat, {})[feat_name] = comp_actual.get(norm_cat, {}).get(feat_name, False)
+
+        # Score both sides independently — feature scores
+        tata_feature_score, tata_cat_scores = compute_score(tata_by_cat)
+        tata_feature_count = sum(1 for cat_feats in tata_by_cat.values() for val in cat_feats.values() if val)
+
+        comp_feature_score, comp_cat_scores = compute_score(comp_by_cat)
+        comp_feature_count = sum(1 for cat_feats in comp_by_cat.values() for val in cat_feats.values() if val)
+
+        # Price scores
+        tata_price_score = compute_price_score(payload.variant_price, tata_min_price, tata_max_price)
+        comp_price_score_val = compute_price_score(comp_variant_price, comp_min_price, comp_max_price)
+
+        # Blended final scores: Feature × 40% + Price × 60%
+        tata_score = round(tata_feature_score * FEATURE_WEIGHT + tata_price_score * PRICE_WEIGHT)
+        comp_score = round(comp_feature_score * FEATURE_WEIGHT + comp_price_score_val * PRICE_WEIGHT)
+
+        return {
+            "tata_score": tata_score,
+            "tata_feature_score": tata_feature_score,
+            "tata_price_score": tata_price_score,
+            "tata_category_scores": tata_cat_scores,
+            "tata_feature_count": tata_feature_count,
+            "competitor_score": comp_score,
+            "competitor_feature_score": comp_feature_score,
+            "competitor_price_score": comp_price_score_val,
+            "competitor_category_scores": comp_cat_scores,
+            "competitor_feature_count": comp_feature_count,
+            "feature_weight": FEATURE_WEIGHT,
+            "price_weight": PRICE_WEIGHT,
+        }
+
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+def save_simulation(payload: SaveSimulationPayload):
+    """Save a finalized simulation to the database."""
+    try:
+        conn = get_db_connection()
+        cursor = conn.cursor(dictionary=True)
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS digital_lab_simulations (
+                sim_id INT AUTO_INCREMENT PRIMARY KEY,
+                tata_model_id INT,
+                competitor_variant_id INT,
+                variant_name VARCHAR(255),
+                variant_price DECIMAL(10,2),
+                tata_score INT,
+                competitor_score INT,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+        """)
+        cursor.execute("""
+            INSERT INTO digital_lab_simulations
+            (tata_model_id, competitor_variant_id, variant_name, variant_price, tata_score, competitor_score)
+            VALUES (%s, %s, %s, %s, %s, %s)
+        """, (
+            payload.tata_model_id,
+            payload.competitor_variant_id,
+            payload.variant_name,
+            payload.variant_price,
+            payload.tata_score,
+            payload.competitor_score,
+        ))
+        sim_id = cursor.lastrowid
+        conn.commit()
+        cursor.close()
+        conn.close()
+        return {"success": True, "sim_id": sim_id}
+    except Exception as e:
+        print(f"Error in /save: {e}")
+        raise HTTPException(status_code=500, detail=str(e))

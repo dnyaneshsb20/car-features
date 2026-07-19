@@ -7,11 +7,15 @@ import {
   Car,
   LineChart,
   Badge,
+  FlaskConical,
+  AlertTriangle
 } from "lucide-react";
 import PricePoint from "./PricePoint";
 import MinimumPriceFeature from "./MinimumPriceFeature";
 import FeaturePriceBucket from "./FeaturePriceBucket";
 import ModelComparison from "./ModelComparison";
+import VariantSimulator from "./VariantSimulator";
+import CompetitiveGapAlerts from "./CompetitiveGapAlerts";
 
 function BrandIntelligence() {
   const [mode, setMode] = useState<string>("pricepoint");
@@ -46,10 +50,10 @@ function BrandIntelligence() {
         </div>
 
         {/* MAIN NAV BUTTONS */}
-        <div className="w-full flex flex-row justify-center items-center gap-1">
+        <div className="w-full flex flex-row justify-center items-stretch gap-1">
           <button
             onClick={() => setMode("pricepoint")}
-            className={`group relative flex-1 px-2 py-1 rounded-lg font-semibold text-[12px] transition-all duration-300 overflow-hidden ${mode === "pricepoint"
+            className={`group relative flex-1 px-2 py-1 rounded-lg font-semibold text-[12px] transition-all duration-300 overflow-hidden flex items-center justify-center ${mode === "pricepoint"
                 ? "bg-gradient-to-r from-blue-600 to-blue-700 text-white shadow-md shadow-blue-500/30"
                 : "bg-white border border-gray-300 text-gray-700"
               }`}
@@ -64,7 +68,7 @@ function BrandIntelligence() {
           </button>
           <button
             onClick={() => setMode("pricefeature")}
-            className={`group relative flex-1 px-2 py-1 rounded-lg font-semibold text-[12px] transition-all duration-300 overflow-hidden ${mode === "pricefeature"
+            className={`group relative flex-1 px-2 py-1 rounded-lg font-semibold text-[12px] transition-all duration-300 overflow-hidden flex items-center justify-center ${mode === "pricefeature"
                 ? "bg-gradient-to-r from-blue-600 to-blue-700 text-white shadow-md shadow-blue-500/30"
                 : "bg-white border border-gray-300 text-gray-700"
               }`}
@@ -79,7 +83,7 @@ function BrandIntelligence() {
           </button>
           <button
             onClick={() => setMode("pricebucket")}
-            className={`group relative flex-1 px-2 py-1 rounded-lg font-semibold text-[12px] transition-all duration-300 overflow-hidden ${mode === "pricebucket"
+            className={`group relative flex-1 px-2 py-1 rounded-lg font-semibold text-[12px] transition-all duration-300 overflow-hidden flex items-center justify-center ${mode === "pricebucket"
                 ? "bg-gradient-to-r from-blue-600 to-blue-700 text-white shadow-md shadow-blue-500/30"
                 : "bg-white border border-gray-300 text-gray-700"
               }`}
@@ -94,7 +98,7 @@ function BrandIntelligence() {
           </button>
           <button
             onClick={() => setMode("modelcomparison")}
-            className={`group relative flex-1 px-2 py-1 rounded-lg font-semibold text-[12px] transition-all duration-300 overflow-hidden ${mode === "modelcomparison"
+            className={`group relative flex-1 px-2 py-1 rounded-lg font-semibold text-[12px] transition-all duration-300 overflow-hidden flex items-center justify-center ${mode === "modelcomparison"
                 ? "bg-gradient-to-r from-blue-600 to-blue-700 text-white shadow-md shadow-blue-500/30"
                 : "bg-white border border-gray-300 text-gray-700"
               }`}
@@ -105,6 +109,37 @@ function BrandIntelligence() {
                   }`}
               />
               <span className="ml-1">Model to Model Comparison</span>
+            </span>
+          </button>
+          
+          <button
+            onClick={() => setMode("gapalerts")}
+            className={`group relative flex-1 px-2 py-1 rounded-lg font-semibold text-[12px] transition-all duration-300 overflow-hidden flex items-center justify-center ${mode === "gapalerts"
+                ? "bg-gradient-to-r from-blue-600 to-blue-700 text-white shadow-md shadow-blue-500/30"
+                : "bg-white border border-gray-300 text-gray-700"
+              }`}
+          >
+            <span className="flex items-center justify-center gap-1 w-full">
+              <AlertTriangle
+                className={`text-[15px] transition-all duration-300 ${mode === "gapalerts" ? "text-white" : "text-blue-600"
+                  }`}
+              />
+              <span className="ml-1">Competitive Gap Alerts</span>
+            </span>
+          </button>
+          <button
+            onClick={() => setMode("variantsimulator")}
+            className={`group relative flex-1 px-2 py-1 rounded-lg font-semibold text-[12px] transition-all duration-300 overflow-hidden flex items-center justify-center ${mode === "variantsimulator"
+                ? "bg-gradient-to-r from-blue-600 to-blue-700 text-white shadow-md shadow-blue-500/30"
+                : "bg-white border border-gray-300 text-gray-700"
+              }`}
+          >
+            <span className="flex items-center justify-center gap-1 w-full">
+              <FlaskConical
+                className={`text-[15px] transition-all duration-300 ${mode === "variantsimulator" ? "text-white" : "text-blue-600"
+                  }`}
+              />
+              <span className="ml-1">Digital Laboratory</span>
             </span>
           </button>
         </div>
@@ -129,6 +164,8 @@ function BrandIntelligence() {
         {mode === "pricefeature" && <MinimumPriceFeature vehicleType={vehicleType} />}
         {mode === "pricebucket" && <FeaturePriceBucket vehicleType={vehicleType} />}
         {mode === "modelcomparison" && <ModelComparison vehicleType={vehicleType} />}
+        {mode === "variantsimulator" && <VariantSimulator vehicleType={vehicleType} />}
+        {mode === "gapalerts" && <CompetitiveGapAlerts vehicleType={vehicleType} />}
       </div>
     </div>
   );

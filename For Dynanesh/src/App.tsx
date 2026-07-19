@@ -19,6 +19,7 @@ import CustomerIntelligence from "./pages/Competitive-Intelligence/CustomerIntel
 // ── Lazy load all page-level components ──────────────────────────────────────
 const RiskIntelligence        = lazy(() => import("./pages/RiskIntelligence"));
 const StrategicIntelligence   = lazy(() => import("./pages/StrategicIntelligence"));
+const AutoIntelligence        = lazy(() => import("./pages/Strategic Intelligence/Auto Intelligence/AutoIntelligence"));
 const AuditIntelligence       = lazy(() => import("./pages/AuditIntelligence"));
 const SupplyChainIntelligence = lazy(() => import("./pages/SupplyChainIntelligence"));
 const CompetitiveIntelligence = lazy(() => import("./pages/CompetitiveIntelligence"));
@@ -174,7 +175,10 @@ function AppWrapper() {
                 <SectionGuard section="strategicintelligence">
                   <StrategicIntelligence />
                 </SectionGuard>
-              } />
+              }>
+              <Route index element={<Navigate to="auto-intelligence" replace />} />
+              <Route path="auto-intelligence" element={<AutoIntelligence />} />
+            </Route>
 
             {/* Supply Chain Intelligence Route (NEW) */}
             <Route path="supplychainintelligence" element={
