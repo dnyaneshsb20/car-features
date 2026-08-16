@@ -7,7 +7,7 @@ Reuses the same DB connection pattern and scoring engine from MarketPositioning.
 
 from __future__ import annotations
 
-import mysql.connector
+from db_utils import get_db_connection
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 from typing import Optional
@@ -37,14 +37,6 @@ except Exception:
 
 
 
-def get_db_connection():
-    return mysql.connector.connect(
-        user='root',
-        password='mysql',
-        host='127.0.0.1',
-        port=3306,
-        database='car_scrapping'
-    )
 
 
 # -----------------------------------------------------------------------------
@@ -183,7 +175,7 @@ def get_tata_models(vehicle_type: str):
             JOIN companies c ON m.company_id = c.company_id
             JOIN vehicle_types vt ON m.vehicle_type_id = vt.vehicle_type_id
             LEFT JOIN variants v ON m.model_id = v.model_id
-            WHERE UPPER(c.company_name) = 'TATA' AND UPPER(vt.type_name) = UPPER(%s)
+            WHERE UPPER(c.company_name) = 'TATA' AND UPPER(vt.type_name) = UPPER(?)
             GROUP BY m.model_id, m.model_name
             ORDER BY m.model_name
         """, (vehicle_type,))
@@ -249,7 +241,7 @@ def get_competitor_variants(model_id: int):
         cursor = conn.cursor(dictionary=True)
         cursor.execute("""
             SELECT variant_id AS id, variant_name AS name, price_lakhs
-            FROM variants WHERE model_id = %s ORDER BY price_lakhs
+            FROM variants WHERE model_id = ? ORDER BY price_lakhs
         """, (model_id,))
         variants = cursor.fetchall()
         cursor.close()
@@ -268,7 +260,7 @@ def get_tata_features(model_id: int):
         cursor = conn.cursor(dictionary=True)
         cursor.execute("""
             SELECT variant_id, variant_name, price_lakhs
-            FROM variants WHERE model_id = %s ORDER BY price_lakhs ASC
+            FROM variants WHERE model_id = ? ORDER BY price_lakhs ASC
         """, (model_id,))
         variants = cursor.fetchall()
         if not variants:
@@ -282,13 +274,13 @@ def get_tata_features(model_id: int):
             FROM variant_features vf
             JOIN features f ON vf.feature_id = f.feature_id
             JOIN feature_categories fc ON f.category_id = fc.category_id
-            WHERE vf.variant_id = %s
+            WHERE vf.variant_id = ?
         """, (top_variant_id,))
         top_features = cursor.fetchall()
         cursor.execute("""
             SELECT f.feature_name, vf.feature_value
             FROM variant_features vf JOIN features f ON vf.feature_id = f.feature_id
-            WHERE vf.variant_id = %s
+            WHERE vf.variant_id = ?
         """, (base_variant_id,))
         base_features_raw = cursor.fetchall()
         base_feature_set = set()
@@ -302,7 +294,7 @@ def get_tata_features(model_id: int):
             JOIN features f ON vf.feature_id = f.feature_id
             JOIN feature_categories fc ON f.category_id = fc.category_id
             JOIN variants v ON vf.variant_id = v.variant_id
-            WHERE v.model_id = %s
+            WHERE v.model_id = ?
         """, (model_id,))
         all_values_raw = cursor.fetchall()
         feature_options: dict[tuple[str, str], set] = {}
@@ -341,7 +333,7 @@ def get_competitor_features(variant_id: int):
             FROM variant_features vf
             JOIN features f ON vf.feature_id = f.feature_id
             JOIN feature_categories fc ON f.category_id = fc.category_id
-            WHERE vf.variant_id = %s
+            WHERE vf.variant_id = ?
         """, (variant_id,))
         features = cursor.fetchall()
         cursor.close()
@@ -400,7 +392,7 @@ def simulate(payload: SimulatePayload):
         # Load price range for the Tata model (min & max across all variants).
         cursor.execute("""
             SELECT MIN(price_lakhs) AS min_price, MAX(price_lakhs) AS max_price
-            FROM variants WHERE model_id = %s
+            FROM variants WHERE model_id = ?
         """, (payload.tata_model_id,))
         tata_price_row = cursor.fetchone()
         tata_min_price = float(tata_price_row['min_price']) if tata_price_row and tata_price_row['min_price'] is not None else 0
@@ -414,7 +406,7 @@ def simulate(payload: SimulatePayload):
             JOIN features f ON vf.feature_id = f.feature_id
             JOIN feature_categories fc ON f.category_id = fc.category_id
             JOIN variants v ON vf.variant_id = v.variant_id
-            WHERE v.model_id = %s
+            WHERE v.model_id = ?
         """, (payload.tata_model_id,))
         tata_all_features = cursor.fetchall()
         feat_to_cat = {row['feature_name']: row['category'].strip().lower() for row in tata_all_features}
@@ -442,20 +434,20 @@ def simulate(payload: SimulatePayload):
 
         # ---- COMPETITOR SIDE -------------------------------------------------
         # Load ALL distinct features from the competitor's model — its own benchmark.
-        cursor.execute("SELECT model_id FROM variants WHERE variant_id = %s", (payload.competitor_variant_id,))
+        cursor.execute("SELECT model_id FROM variants WHERE variant_id = ?", (payload.competitor_variant_id,))
         comp_model_id = cursor.fetchone()['model_id']
 
         # Load price range for the competitor model
         cursor.execute("""
             SELECT MIN(price_lakhs) AS min_price, MAX(price_lakhs) AS max_price
-            FROM variants WHERE model_id = %s
+            FROM variants WHERE model_id = ?
         """, (comp_model_id,))
         comp_price_row = cursor.fetchone()
         comp_min_price = float(comp_price_row['min_price']) if comp_price_row and comp_price_row['min_price'] is not None else 0
         comp_max_price = float(comp_price_row['max_price']) if comp_price_row and comp_price_row['max_price'] is not None else 0
 
         # Load the actual price of the selected competitor variant
-        cursor.execute("SELECT price_lakhs FROM variants WHERE variant_id = %s", (payload.competitor_variant_id,))
+        cursor.execute("SELECT price_lakhs FROM variants WHERE variant_id = ?", (payload.competitor_variant_id,))
         comp_variant_price_row = cursor.fetchone()
         comp_variant_price = float(comp_variant_price_row['price_lakhs']) if comp_variant_price_row and comp_variant_price_row['price_lakhs'] is not None else 0
 
@@ -465,7 +457,7 @@ def simulate(payload: SimulatePayload):
             JOIN features f ON vf.feature_id = f.feature_id
             JOIN feature_categories fc ON f.category_id = fc.category_id
             JOIN variants v ON vf.variant_id = v.variant_id
-            WHERE v.model_id = %s
+            WHERE v.model_id = ?
         """, (comp_model_id,))
         comp_all_features = cursor.fetchall()
 
@@ -475,7 +467,7 @@ def simulate(payload: SimulatePayload):
             FROM variant_features vf
             JOIN features f ON vf.feature_id = f.feature_id
             JOIN feature_categories fc ON f.category_id = fc.category_id
-            WHERE vf.variant_id = %s
+            WHERE vf.variant_id = ?
         """, (payload.competitor_variant_id,))
         comp_variant_rows = cursor.fetchall()
 
@@ -535,7 +527,7 @@ def save_simulation(payload: SaveSimulationPayload):
         cursor = conn.cursor(dictionary=True)
         cursor.execute("""
             CREATE TABLE IF NOT EXISTS digital_lab_simulations (
-                sim_id INT AUTO_INCREMENT PRIMARY KEY,
+                sim_id INTEGER PRIMARY KEY AUTOINCREMENT,
                 tata_model_id INT,
                 competitor_variant_id INT,
                 variant_name VARCHAR(255),
@@ -548,7 +540,7 @@ def save_simulation(payload: SaveSimulationPayload):
         cursor.execute("""
             INSERT INTO digital_lab_simulations
             (tata_model_id, competitor_variant_id, variant_name, variant_price, tata_score, competitor_score)
-            VALUES (%s, %s, %s, %s, %s, %s)
+            VALUES (?, ?, ?, ?, ?, ?)
         """, (
             payload.tata_model_id,
             payload.competitor_variant_id,

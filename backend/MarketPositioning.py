@@ -36,7 +36,7 @@ import re
 import sys
 from pathlib import Path
 from typing import Optional
-import mysql.connector
+from db_utils import get_db_connection
 import pandas as pd
 
 
@@ -178,13 +178,7 @@ class CarDataLoader:
         self._load_from_mysql()
 
     def _get_db_connection(self):
-        return mysql.connector.connect(
-            user='root', 
-            password='mysql', 
-            host='127.0.0.1', 
-            port=3306,
-            database='car_scrapping'
-        )
+        return get_db_connection()
 
     def _load_from_mysql(self) -> None:
         conn = self._get_db_connection()
@@ -202,7 +196,7 @@ class CarDataLoader:
             JOIN car_models m ON v.model_id = m.model_id
             JOIN companies c ON m.company_id = c.company_id
             JOIN vehicle_types vt ON m.vehicle_type_id = vt.vehicle_type_id
-            WHERE vt.type_name = %s
+            WHERE vt.type_name = ?
         """
         cursor.execute(query_variants, (self.vehicle_type,))
         for row in cursor.fetchall():
@@ -247,7 +241,7 @@ class CarDataLoader:
             JOIN car_models m ON v.model_id = m.model_id
             JOIN companies c ON m.company_id = c.company_id
             JOIN vehicle_types vt ON m.vehicle_type_id = vt.vehicle_type_id
-            WHERE vt.type_name = %s
+            WHERE vt.type_name = ?
         """
         cursor.execute(query_features, (self.vehicle_type,))
         for row in cursor.fetchall():

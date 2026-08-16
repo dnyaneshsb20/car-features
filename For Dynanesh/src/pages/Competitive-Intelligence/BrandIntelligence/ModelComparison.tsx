@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
-const BASE_URL: string = "http://127.0.0.1:8000";
+// const BASE_URL: string = "http://127.0.0.1:8000"; // local
+const BASE_URL: string = "https://brand-intelligence-db82.onrender.com";
 import { Car, CheckCircle, XCircle, Info, ChevronDown, ChevronUp, Search, FileText, FileSpreadsheet, Grid3x3, LayoutGrid } from "lucide-react";
 import * as XLSX from 'xlsx-js-style';
 import jsPDF from 'jspdf';

@@ -1,18 +1,9 @@
 # car_service.py
-import mysql.connector
 from collections import defaultdict
 import re
+from db_utils import get_db_connection
 
 PRICE_BUCKETS = [{"label": f"{i}-{i+1} L", "min": i, "max": i+1} for i in range(2, 51)]
-
-def get_db_connection():
-    return mysql.connector.connect(
-        user='root', 
-        password='mysql', 
-        host='127.0.0.1', 
-        port=3306,
-        database='car_scrapping'
-    )
 
 
 
@@ -27,7 +18,7 @@ def get_segments(vehicle_type="ICE"):
             FROM segments s
             JOIN car_models m ON s.segment_id = m.segment_id
             JOIN vehicle_types vt ON m.vehicle_type_id = vt.vehicle_type_id
-            WHERE vt.type_name = %s
+            WHERE vt.type_name = ?
         """
         cursor.execute(query, (vehicle_type,))
         result = [row[0] for row in cursor.fetchall()]
@@ -48,7 +39,7 @@ def get_price_ranges_for_segment(segment, vehicle_type="ICE"):
             JOIN car_models m ON v.model_id = m.model_id
             JOIN segments s ON m.segment_id = s.segment_id
             JOIN vehicle_types vt ON m.vehicle_type_id = vt.vehicle_type_id
-            WHERE s.segment_name = %s AND vt.type_name = %s
+            WHERE s.segment_name = ? AND vt.type_name = ?
         """
         cursor.execute(query, (segment, vehicle_type))
         row = cursor.fetchone()
@@ -94,10 +85,10 @@ def get_full_data(segment, min_price, max_price, vehicle_type="ICE"):
             JOIN companies c ON m.company_id = c.company_id
             JOIN segments s ON m.segment_id = s.segment_id
             JOIN vehicle_types vt ON m.vehicle_type_id = vt.vehicle_type_id
-            WHERE s.segment_name = %s 
-              AND vt.type_name = %s
-              AND v.price_lakhs >= %s 
-              AND v.price_lakhs <= %s
+            WHERE s.segment_name = ? 
+              AND vt.type_name = ?
+              AND v.price_lakhs >= ? 
+              AND v.price_lakhs <= ?
         """
         cursor.execute(query, (segment, vehicle_type, min_price, max_price))
         variants_raw = cursor.fetchall()
@@ -114,7 +105,7 @@ def get_full_data(segment, min_price, max_price, vehicle_type="ICE"):
             return []
 
         # 2. Get features for these variants
-        placeholders = ', '.join(['%s'] * len(variant_ids))
+        placeholders = ', '.join(['?'] * len(variant_ids))
         features_query = f"""
             SELECT 
                 vf.variant_id,

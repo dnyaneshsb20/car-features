@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Digital Laboratory — Variant Simulator Logic</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      /* LIGHT THEME COLORS */
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --surface2: #f1f5f9;
+      --border: #e2e8f0;
+      
+      --text: #0f172a;
+      --muted: #475569;
+      --dim: #64748b;
+      
+      --primary: #3b82f6;
+      --primary-light: #eff6ff;
+      --primary-border: #bfdbfe;
+      
+      --purple: #8b5cf6;
+      --purple-light: #f5f3ff;
+      --purple-border: #ddd6fe;
+
+      --teal: #14b8a6;
+      --teal-light: #f0fdfa;
+      --teal-border: #ccfbf1;
+      
+      --amber: #f59e0b;
+      --amber-light: #fffbeb;
+      --amber-border: #fef3c7;
+      
+      --green: #10b981;
+      --green-light: #ecfdf5;
+      --green-border: #d1fae5;
+      
+      --orange: #f97316;
+      --orange-light: #fff7ed;
+      
+      --red: #ef4444;
+      --red-light: #fef2f2;
+    }
+    
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body {
+      font-family: 'Inter', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.7;
+    }
+
+    /* HERO */
+    .hero {
+      text-align: center;
+      padding: 4rem 2rem 3rem;
+      background: linear-gradient(135deg, #ffffff 0%, #f8fafc 100%);
+      border-bottom: 1px solid var(--border);
+    }
+    .hero-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 18px;
+      border-radius: 999px;
+      border: 1px solid var(--purple-border);
+      background: var(--purple-light);
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: var(--purple);
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      margin-bottom: 1.5rem;
+    }
+    .hero h1 {
+      font-size: clamp(2rem, 4vw, 3rem);
+      font-weight: 800;
+      line-height: 1.2;
+      color: #0f172a;
+      margin-bottom: 1rem;
+      letter-spacing: -0.02em;
+    }
+    .hero p {
+      font-size: 1.1rem;
+      color: var(--muted);
+      max-width: 660px;
+      margin: 0 auto;
+    }
+
+    /* LAYOUT */
+    .wrap {
+      max-width: 900px;
+      margin: 0 auto;
+      padding: 3rem 2rem 5rem;
+    }
+
+    /* QUICK SUMMARY */
+    .summary-box {
+      background: linear-gradient(135deg, var(--teal-light), #ffffff);
+      border: 1px solid var(--teal-border);
+      border-radius: 16px;
+      padding: 24px 28px;
+      margin-bottom: 3rem;
+      box-shadow: 0 4px 20px rgba(20, 184, 166, 0.05);
+    }
+    .summary-box h3 {
+      margin: 0 0 10px;
+      font-size: 18px;
+      color: var(--teal);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .summary-box ul {
+      margin: 0; padding: 0 0 0 24px;
+      font-size: 15px;
+      color: var(--muted);
+    }
+    .summary-box li { margin-bottom: 6px; }
+    .summary-box b { color: var(--text); }
+    .summary-box .highlight { color: var(--teal); font-weight: 700; }
+
+    /* FORMULA STRIP */
+    .formula-strip {
+      background: #0f172a;
+      color: #f8fafc;
+      border-radius: 12px;
+      padding: 16px 24px;
+      font-size: 14.5px;
+      margin-bottom: 3rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      box-shadow: 0 10px 25px rgba(15, 23, 42, 0.1);
+    }
+    .formula-strip b { color: #38bdf8; font-weight: 600; }
+
+    /* STEPS */
+    .step {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 32px;
+      margin-bottom: 24px;
+      box-shadow: 0 4px 15px rgba(0, 0, 0, 0.02);
+      transition: transform 0.2s, box-shadow 0.2s;
+    }
+    .step:hover {
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.05);
+      transform: translateY(-2px);
+    }
+    .step-head {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      margin-bottom: 12px;
+    }
+    .step-num {
+      width: 40px; height: 40px; min-width: 40px;
+      border-radius: 12px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 16px; font-weight: 800;
+    }
+    .step-title { font-size: 20px; font-weight: 800; margin: 0; color: var(--text); }
+    .step-desc { font-size: 15px; color: var(--muted); margin: 0 0 20px 56px; line-height: 1.6; }
+    
+    /* CONTENT BLOCKS INSIDE STEPS */
+    .example-wrap {
+      margin-left: 56px;
+    }
+    .analogy {
+      background: var(--primary-light);
+      border-left: 4px solid var(--primary);
+      border-radius: 0 12px 12px 0;
+      padding: 16px 20px;
+      font-size: 14.5px;
+      margin-bottom: 20px;
+      color: #1e3a8a;
+      display: flex;
+      gap: 12px;
+    }
+    .analogy-icon { font-size: 18px; }
+    
+    .example-box {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+      font-size: 14.5px;
+    }
+
+    /* TABLES */
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th {
+      text-align: left; font-weight: 600; color: var(--dim);
+      padding: 10px 12px; border-bottom: 2px solid var(--border);
+    }
+    td { padding: 12px; border-bottom: 1px solid var(--border); color: var(--text); }
+    tr:last-child td { border-bottom: none; }
+    .num { text-align: right; font-family: 'JetBrains Mono', monospace; font-weight: 600;}
+    .center { text-align: center; }
+
+    /* PILLS */
+    .pill {
+      display: inline-flex; align-items: center; justify-content: center;
+      padding: 4px 12px; border-radius: 999px;
+      font-size: 12px; font-weight: 700;
+    }
+    .pill.blue { background: var(--primary-light); color: var(--primary); }
+    .pill.amber { background: var(--amber-light); color: var(--amber); }
+
+    /* BAR TRACKS */
+    .bar-row { display: flex; align-items: center; gap: 12px; margin: 12px 0; }
+    .bar-label { width: 140px; font-size: 14px; font-weight: 600; color: var(--muted); }
+    .bar-track { flex: 1; height: 10px; background: var(--surface2); border-radius: 5px; overflow: hidden; }
+    .bar-fill { height: 100%; border-radius: 5px; }
+    .bar-pct { width: 45px; text-align: right; font-size: 14px; font-weight: 700; font-family: 'JetBrains Mono', monospace;}
+
+    /* BLEND VISUAL */
+    .blend-visual {
+      display: flex;
+      align-items: center;
+      height: 44px;
+      border-radius: 8px;
+      overflow: hidden;
+      margin: 20px 0;
+      font-weight: 700;
+      font-size: 14px;
+      color: white;
+    }
+    .blend-feat { width: 40%; background: var(--primary); display: flex; align-items: center; justify-content: center; height: 100%; }
+    .blend-price { width: 60%; background: var(--teal); display: flex; align-items: center; justify-content: center; height: 100%; }
+
+    /* RESPONSIVE */
+    @media (max-width: 640px) {
+      .step-desc, .example-wrap { margin-left: 0; margin-top: 16px; }
+      .bar-row { flex-direction: column; align-items: flex-start; gap: 4px; }
+      .bar-label { width: 100%; }
+      .bar-track { width: 100%; }
+      .bar-pct { text-align: left; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="hero">
+  <div class="hero-badge">🧪 Digital Laboratory</div>
+  <h1>How Custom Variants<br/>Are Scored vs Competitors</h1>
+  <p>A simple step-by-step guide explaining how the Digital Lab calculates scores for your custom Tata car against a competitor.</p>
+</div>
+
+<div class="wrap">
+
+  <div class="summary-box">
+    <h3>⚡ Quick Summary (The Big Picture)</h3>
+    <ul>
+      <li>The simulator gives your car a score based on <span class="highlight">two things: Features (40%) and Price (60%)</span>.</li>
+      <li><b>More features</b> at a <b>lower price</b> = higher score. Think of it as "value for money".</li>
+      <li>Your Tata car and the competitor are each scored against their <b>own model family</b> — so the comparison is always fair.</li>
+    </ul>
+  </div>
+
+  <div class="formula-strip">
+    Pick models → <b>Score Features</b> independently → <b>Score Price</b> independently → <b>Blend 40/60</b> → Compare
+  </div>
+
+  <!-- STEP 1 -->
+  <div class="step">
+    <div class="step-head">
+      <div class="step-num" style="background:var(--primary-light);color:var(--primary);">1</div>
+      <h2 class="step-title">Each car is scored against its own family</h2>
+    </div>
+    <p class="step-desc">When you compare a custom <b>Tata Altroz</b> against a <b>Hyundai i20 Era</b>, we don't mix them into one pool.</p>
+    <div class="example-wrap">
+      <div class="analogy">
+        <div class="analogy-icon">💡</div>
+        <div>Think of it like two students from different schools. Each student's marks are compared to what's possible <em>at their own school</em>, not the other's.</div>
+      </div>
+      <div class="example-box">
+        • The <b>Altroz</b> is scored against all features and prices available across the entire <b>Altroz family</b>.<br>
+        • The <b>i20 Era</b> is scored against all features and prices available across the entire <b>i20 family</b>.<br><br>
+        This means changing your Tata car's features or price <b>never affects</b> the competitor's score.
+      </div>
+    </div>
+  </div>
+
+  <!-- STEP 2 -->
+  <div class="step">
+    <div class="step-head">
+      <div class="step-num" style="background:var(--teal-light);color:var(--teal);">2</div>
+      <h2 class="step-title">Feature Score — "How loaded is your car?"</h2>
+    </div>
+    <p class="step-desc">Each feature gets <b>importance points</b> plus a <b>rarity bonus</b>. These add up to a weighted feature score out of 100.</p>
+    <div class="example-wrap">
+      <div class="example-box">
+        <table>
+          <tr><th>Feature</th><th class="center">Importance</th><th class="center">Rarity Bonus</th><th class="num">Final Pts</th></tr>
+          <tr><td>ADAS (Safety)</td><td class="center"><span class="pill amber">High (3)</span></td><td class="center">+1.5 (Rare)</td><td class="num">4.5</td></tr>
+          <tr><td>Sunroof</td><td class="center"><span class="pill blue">Low (1)</span></td><td class="center">+0 (Common)</td><td class="num">1.0</td></tr>
+        </table>
+        <p style="margin:16px 0 0;font-size:14.5px;"><b>In short:</b> A rare, important feature like ADAS is worth 4.5x more than a common Sunroof.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- STEP 3 -->
+  <div class="step">
+    <div class="step-head">
+      <div class="step-num" style="background:var(--amber-light);color:var(--amber);">3</div>
+      <h2 class="step-title">No double-counting similar features</h2>
+    </div>
+    <p class="step-desc">Similar features are grouped together. Only the best one counts.</p>
+    <div class="example-wrap">
+      <div class="analogy" style="background:var(--amber-light);border-color:var(--amber);color:#b45309;">
+        <div class="analogy-icon">🚫</div>
+        <div>If your car has a Basic Sunroof and you add a Panoramic Sunroof, you only get credit for the better one — not both.</div>
+      </div>
+      <div class="example-box">
+        <b>Sunroof group:</b> Basic Sunroof (1 pt) · Electric Sunroof (2 pts) · Panoramic Sunroof (3 pts)<br><br>
+        If you select Panoramic Sunroof → you get <b>3 pts</b> (not 6).
+      </div>
+    </div>
+  </div>
+
+  <!-- STEP 4 -->
+  <div class="step">
+    <div class="step-head">
+      <div class="step-num" style="background:var(--purple-light);color:var(--purple);">4</div>
+      <h2 class="step-title">Category scores are calculated independently</h2>
+    </div>
+    <p class="step-desc">Features are organized into categories (Safety, Comfort). Each category gets a score % based on how many features your variant has vs the model family's max.</p>
+    <div class="example-wrap">
+      <div class="example-box">
+        <table>
+          <tr><th>Category</th><th class="center">Your Car's Pts</th><th class="center">Max Possible Pts</th><th class="num">Category Score</th></tr>
+          <tr><td>Safety</td><td class="center">18.5</td><td class="center">22.0</td><td class="num">84%</td></tr>
+          <tr><td>Comfort</td><td class="center">9.0</td><td class="center">15.0</td><td class="num">60%</td></tr>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- STEP 5 -->
+  <div class="step">
+    <div class="step-head">
+      <div class="step-num" style="background:var(--green-light);color:var(--green);">5</div>
+      <h2 class="step-title">Feature Score — Blend all categories</h2>
+    </div>
+    <p class="step-desc">Each category score is multiplied by its weight, then added up to get the <b>Overall Feature Score</b>.</p>
+    <div class="example-wrap">
+      <div class="example-box">
+        <div class="bar-row">
+          <span class="bar-label">Safety · 20%</span>
+          <div class="bar-track"><div class="bar-fill" style="width:83%;background:var(--primary);"></div></div>
+          <span class="bar-pct">83%</span>
+        </div>
+        <div class="bar-row">
+          <span class="bar-label">Comfort · 15%</span>
+          <div class="bar-track"><div class="bar-fill" style="width:60%;background:var(--purple);"></div></div>
+          <span class="bar-pct">60%</span>
+        </div>
+        
+        <table style="margin-top:24px;">
+          <tr style="background:var(--surface2);">
+            <td colspan="3" style="font-weight:700;">Overall Feature Score (Sum of weighted categories)</td>
+            <td class="num" style="font-size:18px;">65 / 100</td>
+          </tr>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- STEP 6 -->
+  <div class="step">
+    <div class="step-head">
+      <div class="step-num" style="background:var(--orange-light);color:var(--orange);">6</div>
+      <h2 class="step-title">Price Score — "How affordable is your car?"</h2>
+    </div>
+    <p class="step-desc">The Price Score checks where your car's price sits within its model's price range. <b>Closer to cheapest = higher score.</b></p>
+    <div class="example-wrap">
+      <div class="example-box">
+        <b>Example:</b> The Altroz family ranges from <b>₹6.5L</b> (min) to <b>₹11.5L</b> (max).<br><br>
+        <table>
+          <tr><th>Your Price</th><th class="center">Where It Falls</th><th class="num">Price Score</th></tr>
+          <tr><td>₹6.5 L</td><td class="center">Bottom of range (Cheapest)</td><td class="num" style="color:var(--green);">100</td></tr>
+          <tr><td>₹9.0 L</td><td class="center">Middle of range</td><td class="num" style="color:var(--amber);">50</td></tr>
+          <tr><td>₹11.5 L</td><td class="center">Top of range (Expensive)</td><td class="num" style="color:var(--red);">0</td></tr>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- STEP 7 -->
+  <div class="step">
+    <div class="step-head">
+      <div class="step-num" style="background:var(--red-light);color:var(--red);">7</div>
+      <h2 class="step-title">Final Score — The Big Picture</h2>
+    </div>
+    <p class="step-desc">The Feature Score and Price Score are blended together with fixed weights to produce the Final Simulation Score.</p>
+    <div class="example-wrap">
+      <div class="analogy" style="background:var(--red-light);border-color:var(--red);color:#991b1b;">
+        <div class="analogy-icon">🎯</div>
+        <div>Think of it like a job interview: skills (features) count for 40%, but salary expectations (price) count for 60%. A candidate who's skilled AND affordable wins.</div>
+      </div>
+      <div class="example-box">
+        <p style="margin:0;font-weight:700;">How the final score is split:</p>
+        <div class="blend-visual">
+          <div class="blend-feat">Features · 40%</div>
+          <div class="blend-price">Price · 60%</div>
+        </div>
+        
+        <table style="margin-top:24px;">
+          <tr><th></th><th class="center">Feature Score (40%)</th><th class="center">Price Score (60%)</th><th class="num">Final Blended Score</th></tr>
+          <tr>
+            <td><b>Tata Altroz Custom</b> (₹9L)</td>
+            <td class="center">65</td>
+            <td class="center">50</td>
+            <td class="num" style="color:var(--primary);font-size:16px;">56</td>
+          </tr>
+          <tr>
+            <td><b>Hyundai i20 Era</b> (₹7.5L)</td>
+            <td class="center">58</td>
+            <td class="center">78</td>
+            <td class="num" style="color:var(--teal);font-size:16px;">70</td>
+          </tr>
+        </table>
+        <p style="margin:16px 0 0;font-size:14px;color:var(--muted);">
+          <b>What this tells us:</b> Even though the Altroz has more features (65 vs 58), the i20 Era wins overall because it's priced much more competitively within its own family. To win, the Altroz needs to either add more features OR lower its price.
+        </p>
+      </div>
+    </div>
+  </div>
+
+</div>
+</body>
+</html>

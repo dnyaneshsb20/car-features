@@ -17,7 +17,8 @@ import {
 import { Spinner } from "../../../components/Spinner";
 import { getOemIcon } from "../../../utils/utils";
 
-const BASE_URL: string = "http://127.0.0.1:8000";
+// const BASE_URL: string = "http://127.0.0.1:8000"; // local
+const BASE_URL: string = "https://brand-intelligence-db82.onrender.com";
 // const BASE_URL: string = "https://groin-corrode-overall.ngrok-free.dev";
 
 interface MinPriceRow {

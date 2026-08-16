@@ -1,0 +1,976 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Market Positioning — How Scoring Works</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #0b0f1a;
+      --surface: #131929;
+      --surface2: #1a2235;
+      --border: #1e2d45;
+      --tata-blue: #0052cc;
+      --tata-accent: #1a73e8;
+      --rival-orange: #f97316;
+      --green: #22c55e;
+      --yellow: #f59e0b;
+      --purple: #a855f7;
+      --red: #ef4444;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --dim: #475569;
+      --formula-bg: #0d1117;
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body {
+      font-family: 'Inter', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.7;
+      overflow-x: hidden;
+    }
+
+    .hero {
+      position: relative;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 4rem 2rem;
+      overflow: hidden;
+    }
+    .hero::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background:
+        radial-gradient(ellipse 80% 60% at 50% 0%, rgba(0,82,204,0.3) 0%, transparent 70%),
+        radial-gradient(ellipse 60% 40% at 80% 100%, rgba(249,115,22,0.15) 0%, transparent 60%);
+      pointer-events: none;
+    }
+    .hero-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 18px;
+      border-radius: 999px;
+      border: 1px solid rgba(0,82,204,0.5);
+      background: rgba(0,82,204,0.1);
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: #60a5fa;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      margin-bottom: 2rem;
+    }
+    .hero h1 {
+      font-size: clamp(2.2rem, 5vw, 4.2rem);
+      font-weight: 800;
+      line-height: 1.1;
+      background: linear-gradient(135deg, #fff 30%, #60a5fa 70%, #3b82f6 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      margin-bottom: 1.5rem;
+    }
+    .hero p {
+      font-size: 1.15rem;
+      color: var(--muted);
+      max-width: 640px;
+      margin: 0 auto 2.5rem;
+    }
+    .pill-row {
+      display: flex; flex-wrap: wrap; gap: 10px; justify-content: center;
+    }
+    .pill {
+      padding: 6px 16px; border-radius: 999px;
+      font-size: 0.82rem; font-weight: 600;
+      border: 1px solid var(--border);
+      background: var(--surface);
+    }
+    .pill.blue { border-color: #3b82f6; color: #60a5fa; background: rgba(59,130,246,0.1); }
+    .pill.green { border-color: var(--green); color: var(--green); background: rgba(34,197,94,0.1); }
+    .pill.orange { border-color: var(--rival-orange); color: var(--rival-orange); background: rgba(249,115,22,0.1); }
+    .pill.purple { border-color: var(--purple); color: var(--purple); background: rgba(168,85,247,0.1); }
+
+    section {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 5rem 2rem;
+    }
+    .section-label {
+      display: flex; align-items: center; gap: 12px;
+      font-size: 0.75rem; font-weight: 700;
+      text-transform: uppercase; letter-spacing: 0.12em;
+      color: var(--muted); margin-bottom: 0.75rem;
+    }
+    .section-label::after {
+      content: '';
+      flex: 1; height: 1px; background: var(--border);
+    }
+    h2 {
+      font-size: clamp(1.5rem, 3vw, 2.4rem);
+      font-weight: 800;
+      margin-bottom: 0.75rem;
+      line-height: 1.2;
+    }
+    .lead {
+      font-size: 1.05rem;
+      color: var(--muted);
+      max-width: 700px;
+      margin-bottom: 3rem;
+    }
+    .divider {
+      border: none;
+      border-top: 1px solid var(--border);
+      margin: 4rem 0;
+    }
+
+    .steps { display: grid; gap: 1.5rem; }
+    .step-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 2rem;
+      position: relative;
+      overflow: hidden;
+      transition: border-color 0.3s, box-shadow 0.3s;
+    }
+    .step-card:hover {
+      border-color: rgba(59,130,246,0.4);
+      box-shadow: 0 0 30px rgba(59,130,246,0.08);
+    }
+    .step-card::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0;
+      width: 3px; height: 100%;
+      background: linear-gradient(180deg, #3b82f6, #6366f1);
+      border-radius: 3px 0 0 3px;
+    }
+    .step-header {
+      display: flex; align-items: flex-start; gap: 1.25rem;
+      margin-bottom: 1.25rem;
+    }
+    .step-num {
+      width: 38px; height: 38px; min-width: 38px;
+      border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 0.85rem; font-weight: 800;
+      background: linear-gradient(135deg, #1d4ed8, #3b82f6);
+      color: #fff;
+      box-shadow: 0 0 16px rgba(59,130,246,0.4);
+    }
+    .step-title { font-size: 1.2rem; font-weight: 700; }
+    .step-desc { color: var(--muted); font-size: 0.95rem; margin-top: 4px; }
+
+    .formula-box {
+      background: var(--formula-bg);
+      border: 1px solid #1e3a5f;
+      border-radius: 10px;
+      padding: 1.25rem 1.5rem;
+      margin: 1rem 0;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.88rem;
+      color: #7dd3fc;
+      white-space: pre-wrap;
+      overflow-x: auto;
+    }
+    .formula-box .label {
+      font-family: 'Inter', sans-serif;
+      font-size: 0.72rem;
+      color: var(--dim);
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      display: block;
+      margin-bottom: 0.5rem;
+    }
+
+    .weight-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+      gap: 1rem;
+      margin-top: 1.5rem;
+    }
+    .weight-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1rem 1.25rem;
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      transition: transform 0.2s, border-color 0.2s;
+    }
+    .weight-card:hover {
+      transform: translateY(-2px);
+      border-color: rgba(59,130,246,0.3);
+    }
+    .weight-circle {
+      width: 52px; height: 52px; min-width: 52px;
+      border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 0.78rem; font-weight: 800;
+      background: var(--surface2);
+      border: 3px solid var(--c, #3b82f6);
+      color: var(--text);
+    }
+    .weight-name { font-size: 0.88rem; font-weight: 600; }
+    .weight-pct { font-size: 0.78rem; color: var(--muted); }
+
+    .calc-wrap {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      overflow: hidden;
+    }
+    .calc-header {
+      background: linear-gradient(135deg, #1e3a5f, #1a2a4a);
+      padding: 1.5rem 2rem;
+      border-bottom: 1px solid var(--border);
+    }
+    .calc-header h3 { font-size: 1.1rem; font-weight: 700; }
+    .calc-header .sub { color: var(--muted); font-size: 0.85rem; margin-top: 4px; }
+    .calc-body { padding: 2rem; overflow-x: auto; }
+    .calc-table { width: 100%; border-collapse: collapse; min-width: 560px; }
+    .calc-table th {
+      color: var(--dim);
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      font-weight: 600;
+      padding: 8px 12px;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+    }
+    .calc-table td {
+      padding: 10px 12px;
+      border-bottom: 1px solid rgba(255,255,255,0.04);
+      font-size: 0.87rem;
+      vertical-align: middle;
+    }
+    .calc-table tr:last-child td { border-bottom: none; }
+    .tick { color: var(--green); }
+    .cross { color: var(--red); }
+    .mono { font-family: 'JetBrains Mono', monospace; }
+    .contrib-pos { color: var(--green); font-family: 'JetBrains Mono', monospace; }
+    .contrib-neg { color: var(--dim); font-family: 'JetBrains Mono', monospace; }
+    .calc-total-row { background: rgba(59,130,246,0.05); }
+    .calc-total-row td { font-weight: 700; padding: 14px 12px; border-top: 2px solid var(--border); }
+    .score-pill {
+      display: inline-block;
+      background: linear-gradient(135deg, #1d4ed8, #3b82f6);
+      color: #fff;
+      padding: 6px 18px;
+      border-radius: 999px;
+      font-size: 1rem;
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    .dedup-grid {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      gap: 1rem;
+      align-items: start;
+      margin: 1.5rem 0;
+    }
+    .dedup-side {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.25rem;
+    }
+    .dedup-side h4 { font-size: 0.88rem; font-weight: 700; margin-bottom: 0.75rem; }
+    .dedup-item {
+      display: flex; align-items: center; gap: 0.5rem;
+      padding: 5px 0;
+      font-size: 0.84rem;
+      color: var(--muted);
+    }
+    .dedup-item.winner { color: var(--green); font-weight: 600; }
+    .dedup-item.loser { text-decoration: line-through; color: var(--dim); }
+    .dedup-arrow {
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.5rem; color: var(--dim); padding-top: 3rem;
+    }
+
+    .callout {
+      background: rgba(59,130,246,0.08);
+      border: 1px solid rgba(59,130,246,0.25);
+      border-radius: 12px;
+      padding: 1.25rem 1.5rem;
+      display: flex; gap: 1rem; align-items: flex-start;
+      margin: 1.5rem 0;
+    }
+    .callout-icon { font-size: 1.3rem; flex-shrink: 0; margin-top: 2px; }
+    .callout h4 { font-size: 0.92rem; font-weight: 700; margin-bottom: 4px; }
+    .callout p { font-size: 0.88rem; color: var(--muted); }
+    .callout.green { background: rgba(34,197,94,0.06); border-color: rgba(34,197,94,0.2); }
+    .callout.orange { background: rgba(249,115,22,0.06); border-color: rgba(249,115,22,0.2); }
+    .callout.purple { background: rgba(168,85,247,0.06); border-color: rgba(168,85,247,0.2); }
+
+    .overall-formula {
+      background: linear-gradient(135deg, #0d1f3c, #0d1117);
+      border: 1px solid #1e3a5f;
+      border-radius: 16px;
+      padding: 2.5rem;
+      margin-top: 2rem;
+    }
+    .overall-formula .big {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: clamp(0.75rem, 1.8vw, 0.95rem);
+      color: #7dd3fc;
+      line-height: 2;
+    }
+    .overall-formula .result {
+      font-size: 3rem;
+      font-weight: 800;
+      font-family: 'JetBrains Mono', monospace;
+      background: linear-gradient(135deg, #60a5fa, #a78bfa);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      margin-top: 1rem;
+      text-align: center;
+    }
+
+    .scorecard {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+      gap: 1rem;
+      margin-top: 1.5rem;
+    }
+    .sc-card {
+      background: var(--surface);
+      border: 2px solid var(--border);
+      border-radius: 16px;
+      padding: 1.5rem;
+      transition: all 0.3s;
+    }
+    .sc-card.winner { border-color: var(--tata-accent); box-shadow: 0 0 30px rgba(26,115,232,0.2); }
+    .sc-card.rival { border-color: rgba(249,115,22,0.3); }
+    .sc-top { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 1.25rem; }
+    .sc-name { font-weight: 700; font-size: 1rem; }
+    .sc-oem { font-size: 0.78rem; color: var(--muted); }
+    .sc-badge {
+      padding: 3px 10px; border-radius: 999px;
+      font-size: 0.72rem; font-weight: 700;
+    }
+    .sc-badge.winner { background: rgba(26,115,232,0.2); color: #60a5fa; border: 1px solid rgba(26,115,232,0.4); }
+    .sc-badge.rival { background: rgba(249,115,22,0.1); color: var(--rival-orange); border: 1px solid rgba(249,115,22,0.3); }
+    .sc-score-big { font-size: 3rem; font-weight: 800; font-family: 'JetBrains Mono', monospace; line-height: 1; }
+    .sc-score-big.blue { color: #60a5fa; }
+    .sc-score-big.orange { color: var(--rival-orange); }
+    .sc-bars { margin-top: 1rem; display: flex; flex-direction: column; gap: 6px; }
+    .sc-bar-row { display: flex; align-items: center; gap: 8px; font-size: 0.75rem; }
+    .sc-bar-label { color: var(--muted); width: 110px; flex-shrink: 0; }
+    .sc-bar-track { flex: 1; height: 5px; background: var(--border); border-radius: 3px; overflow: hidden; }
+    .sc-bar-fill { height: 100%; border-radius: 3px; }
+    .sc-bar-val { color: var(--text); width: 28px; text-align: right; font-family: 'JetBrains Mono', monospace; }
+
+    .summary-table { width: 100%; border-collapse: collapse; margin-top: 1.5rem; }
+    .summary-table th, .summary-table td {
+      padding: 12px 16px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.88rem;
+    }
+    .summary-table th { color: var(--dim); font-weight: 600; text-transform: uppercase; font-size: 0.72rem; letter-spacing: 0.06em; }
+    .summary-table tr:hover td { background: rgba(255,255,255,0.02); }
+
+    .recap-box {
+      background: linear-gradient(135deg, #0d1f3c, #0d1117);
+      border: 1px solid #1e3a5f;
+      border-radius: 16px;
+      padding: 2.5rem;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: clamp(0.75rem, 1.6vw, 0.9rem);
+      color: #e2e8f0;
+      line-height: 2.2;
+    }
+
+    footer {
+      text-align: center;
+      padding: 3rem 2rem;
+      color: var(--dim);
+      font-size: 0.82rem;
+      border-top: 1px solid var(--border);
+    }
+    footer strong { color: var(--muted); }
+
+    @media (max-width: 640px) {
+      .dedup-grid { grid-template-columns: 1fr; }
+      .dedup-arrow { padding-top: 0; transform: rotate(90deg); }
+    }
+  </style>
+</head>
+<body>
+
+<!-- HERO -->
+<div class="hero">
+  <div class="hero-badge">🏎️ &nbsp;Market Positioning Module</div>
+  <h1>How Car Variant Scores<br/>Are Calculated</h1>
+  <p>
+    A complete, step-by-step explanation of the scoring engine inside
+    <strong>MarketPositioning.py</strong> — from raw feature data to the final 0–100 score.
+  </p>
+  <div class="pill-row">
+    <span class="pill blue">12 Feature Categories</span>
+    <span class="pill green">Importance Weighting</span>
+    <span class="pill orange">Scarcity Bonus</span>
+    <span class="pill purple">Deduplication Guard</span>
+  </div>
+</div>
+
+<!-- BIG PICTURE -->
+<section>
+  <div class="section-label">Overview</div>
+  <h2>What does this module do?</h2>
+  <p class="lead">
+    Market Positioning compares <strong>TATA car variants</strong> against rival variants feature-by-feature and produces an <strong>objective 0–100 score</strong> for each — so you can instantly see who leads on Safety, Comfort, Tech, and overall value.
+  </p>
+
+  <div class="callout">
+    <div class="callout-icon">💡</div>
+    <div>
+      <h4>Simple Analogy (for non-technical audience)</h4>
+      <p>Think of it like a school exam. Each feature category (Safety, Comfort, Tech…) is a subject. Each subject has a weight (Safety counts more than Exterior). The car's score = how many relevant features it has, multiplied by how important those features are, divided by the maximum possible. The final result is a percentage out of 100.</p>
+    </div>
+  </div>
+
+  <div style="margin-top:2rem">
+    <div class="steps">
+      <div class="step-card">
+        <div class="step-header">
+          <div class="step-num">1</div>
+          <div>
+            <div class="step-title">Load Feature Data from Database</div>
+            <div class="step-desc">Every car model's features are fetched from MySQL — what each variant supports (Yes/No) across 12 categories.</div>
+          </div>
+        </div>
+        <div class="formula-box"><span class="label">SQL Query (simplified)</span>SELECT oem, model, category, feature, variant, feature_value
+FROM variant_features
+JOIN features, feature_categories, variants, car_models, companies
+WHERE vehicle_type = 'ICE'   -- or 'EV'</div>
+        <p style="color:var(--muted);font-size:0.88rem;margin-top:0.5rem">Feature values like "Yes", "Available", "✔", "1" are stored as <strong style="color:#86efac">True (available)</strong>. "No", "Not Available", "✖" are stored as <strong style="color:#ef4444">False (not available)</strong>.</p>
+      </div>
+
+      <div class="step-card">
+        <div class="step-header">
+          <div class="step-num">2</div>
+          <div>
+            <div class="step-title">Calculate Scarcity Weight for Every Feature</div>
+            <div class="step-desc">Rare features (only a few cars have them) are more differentiating — they get a higher weight automatically. Common features get lower weight.</div>
+          </div>
+        </div>
+        <div class="formula-box"><span class="label">Scarcity Formula (from code: ScoringEngine.build_scarcity)</span>prevalence = yes_count / total_variants_with_that_feature
+
+scarcity_weight = 1.0 + 2.0 x (1 - prevalence)^2
+
+Range: 1.0 (every car has it) → 3.0 (almost no car has it)
+
+Example A: ADAS L2 is rare → prevalence ≈ 0.05 → scarcity ≈ 2.9
+Example B: ABS+EBD is universal → prevalence ≈ 0.98 → scarcity ≈ 1.0</div>
+      </div>
+
+      <div class="step-card">
+        <div class="step-header">
+          <div class="step-num">3</div>
+          <div>
+            <div class="step-title">Blend Importance Override with Scarcity</div>
+            <div class="step-desc">Domain experts have hand-assigned importance multipliers (1× to 3×) for ~80 key features. These are blended 60/40 with the automatic scarcity score.</div>
+          </div>
+        </div>
+        <div class="formula-box"><span class="label">Feature Weight Formula (from code: ScoringEngine._feat_weight)</span>IF feature has an importance override:
+    feature_weight = 0.6 x importance_override + 0.4 x scarcity_weight
+
+IF no importance override exists:
+    feature_weight = scarcity_weight   (pure data-driven)
+
+Examples:
+  ADAS Level 2         → importance=3.0, scarcity≈2.9 → weight ≈ 2.96
+  Panoramic Sunroof    → importance=2.0, scarcity≈1.8 → weight ≈ 1.92
+  ABS with EBD         → importance=0.8, scarcity≈1.0 → weight ≈ 0.88
+  Rear Power Windows   → importance=0.8, scarcity≈1.1 → weight ≈ 0.92</div>
+      </div>
+
+      <div class="step-card">
+        <div class="step-header">
+          <div class="step-num">4</div>
+          <div>
+            <div class="step-title">Deduplication — Prevent Double Counting</div>
+            <div class="step-desc">If a car lists "Panoramic Sunroof" AND "Electric Sunroof" separately, it would unfairly score twice. Dedup groups ensure only the <em>best</em> feature in each group earns weight.</div>
+          </div>
+        </div>
+        <div class="dedup-grid">
+          <div class="dedup-side">
+            <h4 style="color:var(--red)">❌ Without Dedup (unfair)</h4>
+            <div class="dedup-item">Panoramic Sunroof → earns weight</div>
+            <div class="dedup-item">Electric Sunroof → also earns weight</div>
+            <div class="dedup-item">Single-Pane Sunroof → also earns weight</div>
+            <div style="margin-top:10px;font-size:0.8rem;color:var(--red)">→ Gets 3× credit for essentially the same feature!</div>
+          </div>
+          <div class="dedup-arrow">→</div>
+          <div class="dedup-side">
+            <h4 style="color:var(--green)">✅ With Dedup (fair)</h4>
+            <div class="dedup-item winner">✓ Panoramic Sunroof → earns full weight (BEST)</div>
+            <div class="dedup-item loser">Electric Sunroof → zeroed out (weaker)</div>
+            <div class="dedup-item loser">Single-Pane Sunroof → zeroed out (weaker)</div>
+            <div style="margin-top:10px;font-size:0.8rem;color:var(--green)">→ Only the BEST in the group is counted.</div>
+          </div>
+        </div>
+        <div class="callout orange" style="margin-top:1rem">
+          <div class="callout-icon">🔗</div>
+          <div>
+            <h4>18 Dedup Groups Defined in the System</h4>
+            <p>Airbags (7 > 6 > 4 > 2), ADAS levels, CarPlay (wireless > wired), Touchscreen size (12.3" > 10.25" > 9" > 8" > 7"), Climate Control, Instrument Cluster, Parking Camera, Sunroof, Driver Seat, Upholstery, Ambient Lighting, and more. No car can game the score by listing feature variations multiple times.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="step-card">
+        <div class="step-header">
+          <div class="step-num">5</div>
+          <div>
+            <div class="step-title">Calculate Category Score (0–100)</div>
+            <div class="step-desc">For each of the 12 categories, the variant's earned weighted score is divided by the total possible weighted score for that category, then multiplied by 100.</div>
+          </div>
+        </div>
+        <div class="formula-box"><span class="label">Category Score Formula (from code: ScoringEngine.score)</span>total_weight  = SUM of weight(feature) for ALL features in the category
+earned_weight = SUM of weight(feature) for features the variant ACTUALLY HAS
+
+category_score = ROUND(earned_weight / total_weight x 100)
+
+Note: Features zeroed by dedup don't contribute to either earned or total.
+Result: 0 = none available,  100 = all available features present.</span></div>
+      </div>
+
+      <div class="step-card">
+        <div class="step-header">
+          <div class="step-num">6</div>
+          <div>
+            <div class="step-title">Calculate Overall Score — Weighted Average</div>
+            <div class="step-desc">The final 0–100 score is a weighted average of all 12 category scores. Categories with higher business importance contribute more to the final number.</div>
+          </div>
+        </div>
+        <div class="formula-box"><span class="label">Overall Score Formula (from code: ScoringEngine.score)</span>overall_score = ROUND(
+  Safety_score              x 0.20  +
+  ADAS_score                x 0.10  +
+  Comfort_score             x 0.15  +
+  Entertainment_score       x 0.10  +
+  AdvInternetFeature_score  x 0.08  +
+  Exterior_score            x 0.05  +
+  Interior_score            x 0.05  +
+  Charging_score            x 0.05  +
+  Dimensions_score          x 0.05  +
+  Engine_score              x 0.07  +
+  Fuel_score                x 0.05  +
+  Suspension_score          x 0.05
+)</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- WEIGHTS -->
+<section>
+  <hr class="divider">
+  <div class="section-label">Category Weights</div>
+  <h2>Why Safety gets 20% — not 5%</h2>
+  <p class="lead">The weights encode business priorities. Not all categories matter equally to a car buyer. Safety + Comfort together make up 35% of the entire score.</p>
+
+  <div class="weight-grid">
+    <div class="weight-card">
+      <div class="weight-circle" style="--c:#ef4444">20%</div>
+      <div><div class="weight-name">Safety</div><div class="weight-pct">Airbags, ESC, cameras, hill assist</div></div>
+    </div>
+    <div class="weight-card">
+      <div class="weight-circle" style="--c:#3b82f6">15%</div>
+      <div><div class="weight-name">Comfort &amp; Convenience</div><div class="weight-pct">Sunroof, climate, powered seats</div></div>
+    </div>
+    <div class="weight-card">
+      <div class="weight-circle" style="--c:#f59e0b">10%</div>
+      <div><div class="weight-name">ADAS Feature</div><div class="weight-pct">Lane assist, auto-brake, ACC</div></div>
+    </div>
+    <div class="weight-card">
+      <div class="weight-circle" style="--c:#f59e0b">10%</div>
+      <div><div class="weight-name">Entertainment</div><div class="weight-pct">Touchscreen, audio, CarPlay</div></div>
+    </div>
+    <div class="weight-card">
+      <div class="weight-circle" style="--c:#a855f7">8%</div>
+      <div><div class="weight-name">Internet Features</div><div class="weight-pct">HUD, connected car, digital cluster</div></div>
+    </div>
+    <div class="weight-card">
+      <div class="weight-circle" style="--c:#6366f1">7%</div>
+      <div><div class="weight-name">Engine &amp; Transmission</div><div class="weight-pct">Powertrain specs, gearbox</div></div>
+    </div>
+    <div class="weight-card">
+      <div class="weight-circle" style="--c:#22c55e">5%</div>
+      <div><div class="weight-name">Exterior</div><div class="weight-pct">Wheels, headlamps, style</div></div>
+    </div>
+    <div class="weight-card">
+      <div class="weight-circle" style="--c:#22c55e">5%</div>
+      <div><div class="weight-name">Interior</div><div class="weight-pct">Ambient lighting, upholstery</div></div>
+    </div>
+    <div class="weight-card">
+      <div class="weight-circle" style="--c:#22c55e">5%</div>
+      <div><div class="weight-name">Charging</div><div class="weight-pct">EV charging capabilities</div></div>
+    </div>
+    <div class="weight-card">
+      <div class="weight-circle" style="--c:#22c55e">5%</div>
+      <div><div class="weight-name">Dimensions &amp; Capacity</div><div class="weight-pct">Boot space, seating rows</div></div>
+    </div>
+    <div class="weight-card">
+      <div class="weight-circle" style="--c:#22c55e">5%</div>
+      <div><div class="weight-name">Fuel &amp; Performance</div><div class="weight-pct">Mileage, efficiency</div></div>
+    </div>
+    <div class="weight-card">
+      <div class="weight-circle" style="--c:#22c55e">5%</div>
+      <div><div class="weight-name">Suspension &amp; Brakes</div><div class="weight-pct">Handling, braking system</div></div>
+    </div>
+  </div>
+
+  <div class="callout" style="margin-top:2rem">
+    <div class="callout-icon">📊</div>
+    <div>
+      <h4>All 12 weights add up to exactly 100%</h4>
+      <p>20+10+15+10+8+5+5+5+5+7+5+5 = 100. This is intentional — so the overall score always stays in the 0–100 range and is fully comparable across any model, brand, or category.</p>
+    </div>
+  </div>
+</section>
+
+<!-- EXAMPLE CALC -->
+<section>
+  <hr class="divider">
+  <div class="section-label">Worked Example</div>
+  <h2>Let's score a "Safety" category — step by step</h2>
+  <p class="lead">
+    Imagine the Safety category for a Tata Punch variant has these features. Here is exactly how the category score is calculated.
+  </p>
+
+  <div class="calc-wrap">
+    <div class="calc-header">
+      <h3>Safety Category — Tata Punch (Adventure Variant)</h3>
+      <div class="sub">Category weight in final overall score: 20%</div>
+    </div>
+    <div class="calc-body">
+      <table class="calc-table">
+        <thead>
+          <tr>
+            <th>Feature</th>
+            <th>Importance Override</th>
+            <th>Scarcity</th>
+            <th>Final Weight</th>
+            <th>Variant Has It?</th>
+            <th>Earned Weight</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>6 Airbags <span style="color:var(--purple);font-size:0.72rem">[BEST in airbag group]</span></td>
+            <td class="mono">2.0</td>
+            <td class="mono">2.1</td>
+            <td class="mono">0.6×2.0 + 0.4×2.1 = <strong>2.04</strong></td>
+            <td><span class="tick">✓ Yes</span></td>
+            <td class="contrib-pos">2.04</td>
+          </tr>
+          <tr style="opacity:0.5">
+            <td>4 Airbags <span style="color:var(--red);font-size:0.72rem">[DEDUP zeroed — worse than 6]</span></td>
+            <td class="mono"><s>1.5</s></td>
+            <td class="mono"><s>1.8</s></td>
+            <td class="mono"><s>1.62</s> → <strong>0.00</strong></td>
+            <td><span class="tick">✓ Yes</span></td>
+            <td class="contrib-neg">0.00</td>
+          </tr>
+          <tr>
+            <td>ADAS Level 2</td>
+            <td class="mono">3.0</td>
+            <td class="mono">2.9</td>
+            <td class="mono">0.6×3.0 + 0.4×2.9 = <strong>2.96</strong></td>
+            <td><span class="cross">✗ No</span></td>
+            <td class="contrib-neg">0.00</td>
+          </tr>
+          <tr>
+            <td>Electronic Stability Control (ESC)</td>
+            <td class="mono">1.5</td>
+            <td class="mono">1.4</td>
+            <td class="mono">0.6×1.5 + 0.4×1.4 = <strong>1.46</strong></td>
+            <td><span class="tick">✓ Yes</span></td>
+            <td class="contrib-pos">1.46</td>
+          </tr>
+          <tr>
+            <td>TPMS (Tyre Pressure Monitoring)</td>
+            <td class="mono">1.3</td>
+            <td class="mono">1.5</td>
+            <td class="mono">0.6×1.3 + 0.4×1.5 = <strong>1.38</strong></td>
+            <td><span class="tick">✓ Yes</span></td>
+            <td class="contrib-pos">1.38</td>
+          </tr>
+          <tr>
+            <td>Rear Parking Camera</td>
+            <td class="mono">1.0</td>
+            <td class="mono">1.2</td>
+            <td class="mono">0.6×1.0 + 0.4×1.2 = <strong>1.08</strong></td>
+            <td><span class="tick">✓ Yes</span></td>
+            <td class="contrib-pos">1.08</td>
+          </tr>
+          <tr>
+            <td>360-Degree Camera</td>
+            <td class="mono">1.8</td>
+            <td class="mono">2.3</td>
+            <td class="mono">0.6×1.8 + 0.4×2.3 = <strong>2.00</strong></td>
+            <td><span class="cross">✗ No</span></td>
+            <td class="contrib-neg">0.00</td>
+          </tr>
+          <tr>
+            <td>Hill Start Assist</td>
+            <td class="mono">0.8</td>
+            <td class="mono">1.1</td>
+            <td class="mono">0.6×0.8 + 0.4×1.1 = <strong>0.92</strong></td>
+            <td><span class="tick">✓ Yes</span></td>
+            <td class="contrib-pos">0.92</td>
+          </tr>
+          <tr>
+            <td>ABS with EBD</td>
+            <td class="mono">0.8</td>
+            <td class="mono">1.0</td>
+            <td class="mono">0.6×0.8 + 0.4×1.0 = <strong>0.88</strong></td>
+            <td><span class="tick">✓ Yes</span></td>
+            <td class="contrib-pos">0.88</td>
+          </tr>
+          <tr class="calc-total-row">
+            <td colspan="3"><strong>TOTAL</strong><br/><span style="color:var(--muted);font-weight:400;font-size:0.82rem">total_weight = 2.04+0+2.96+1.46+1.38+1.08+2.00+0.92+0.88 = 12.72</span><br/><span style="color:var(--muted);font-weight:400;font-size:0.82rem">earned_weight = 2.04+1.46+1.38+1.08+0.92+0.88 = 7.76</span></td>
+            <td colspan="2" style="font-family:'JetBrains Mono',monospace;color:#7dd3fc">ROUND(7.76/12.72×100)</td>
+            <td><span class="score-pill">Safety: 61/100</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="callout green" style="margin-top:1.5rem">
+    <div class="callout-icon">🎯</div>
+    <div>
+      <h4>This same logic runs independently for all 12 categories</h4>
+      <p>Then the 12 category scores are combined using the category weights to produce the final <strong>Overall Score</strong>.</p>
+    </div>
+  </div>
+
+  <div class="overall-formula">
+    <div style="font-size:0.85rem;color:var(--muted);margin-bottom:1rem;letter-spacing:0.06em;text-transform:uppercase;font-weight:600">Overall Score — Illustrative Example</div>
+    <div class="big">
+      Overall = (61 × 0.20) + (45 × 0.10) + (72 × 0.15) + (68 × 0.10) +<br/>
+      (50 × 0.08) + (70 × 0.05) + (55 × 0.05) + (0 × 0.05) +<br/>
+      (80 × 0.05) + (65 × 0.07) + (60 × 0.05) + (55 × 0.05)
+    </div>
+    <div style="color:var(--muted);margin:1rem 0;font-size:0.88rem;font-family:'JetBrains Mono',monospace">= 12.2 + 4.5 + 10.8 + 6.8 + 4.0 + 3.5 + 2.75 + 0 + 4.0 + 4.55 + 3.0 + 2.75</div>
+    <div class="result">≈ 59 / 100</div>
+  </div>
+</section>
+
+<!-- ADDITIONAL METRICS -->
+<section>
+  <hr class="divider">
+  <div class="section-label">Additional Outputs</div>
+  <h2>Beyond the score — what else is calculated?</h2>
+  <p class="lead">The module also produces several other insights alongside the overall score.</p>
+
+  <table class="summary-table">
+    <thead>
+      <tr>
+        <th>Output</th>
+        <th>Formula / Logic</th>
+        <th>Purpose</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><strong>Feature Count</strong></td>
+        <td>Total number of features a variant has (True/available values across all categories)</td>
+        <td>Raw count — useful for comparing volume of features</td>
+      </tr>
+      <tr>
+        <td><strong>Price Per Feature (₹)</strong></td>
+        <td style="font-family:'JetBrains Mono',monospace;font-size:0.82rem;color:#7dd3fc">price_lakh / feature_count</td>
+        <td>Value-for-money metric. Lower = better deal. E.g., ₹8L with 40 features = ₹0.20L per feature</td>
+      </tr>
+      <tr>
+        <td><strong>SOP Type</strong></td>
+        <td><strong>S</strong> = Standard (in base variant), <strong>O</strong> = Optional (₹+15,000 accessory), <strong>P</strong> = Pack (requires upgrading variant)</td>
+        <td>Tells the buyer if a feature is included, an add-on, or requires buying a higher trim</td>
+      </tr>
+      <tr>
+        <td><strong>Pack Price Attribution</strong></td>
+        <td style="font-family:'JetBrains Mono',monospace;font-size:0.82rem;color:#7dd3fc">(variant_price − base_price) × 1,00,000 ÷ new_feature_count</td>
+        <td>Splits the cost of upgrading across all new features in a higher variant — shows per-feature upgrade cost</td>
+      </tr>
+      <tr>
+        <td><strong>Buyer Tags</strong></td>
+        <td>Rule-based logic: price tier + top category scores + specific feature signals (ADAS, sunroof, AWD, 7-seat, HUD, premium audio…)</td>
+        <td>Auto-generates buyer persona labels like "ADAS Equipped", "Family Safe", "Road Tripper", "Tech Forward"</td>
+      </tr>
+      <tr>
+        <td><strong>Winner &amp; Recommendation</strong></td>
+        <td>Variant with the highest overall score is declared winner. Reason text includes best category + price-per-feature comparison</td>
+        <td>Ready-to-display recommendation text for the comparison report</td>
+      </tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- SAMPLE SCORECARD -->
+<section>
+  <hr class="divider">
+  <div class="section-label">Sample Output</div>
+  <h2>What a comparison result looks like</h2>
+  <p class="lead">
+    Tata Punch Adventure vs Hyundai Exter SX vs Mahindra XUV 3XO AX5 — illustrative scores showing the module output format.
+  </p>
+
+  <div class="scorecard">
+    <div class="sc-card winner">
+      <div class="sc-top">
+        <div>
+          <div class="sc-name">Punch Adventure</div>
+          <div class="sc-oem">TATA Motors</div>
+        </div>
+        <div class="sc-badge winner">★ Recommended</div>
+      </div>
+      <div class="sc-score-big blue">74</div>
+      <div style="color:var(--muted);font-size:0.78rem;margin-top:4px">Overall Score / 100</div>
+      <div class="sc-bars">
+        <div class="sc-bar-row">
+          <span class="sc-bar-label">Safety</span>
+          <div class="sc-bar-track"><div class="sc-bar-fill" style="width:72%;background:linear-gradient(90deg,#3b82f6,#60a5fa)"></div></div>
+          <span class="sc-bar-val">72</span>
+        </div>
+        <div class="sc-bar-row">
+          <span class="sc-bar-label">Comfort</span>
+          <div class="sc-bar-track"><div class="sc-bar-fill" style="width:78%;background:linear-gradient(90deg,#3b82f6,#60a5fa)"></div></div>
+          <span class="sc-bar-val">78</span>
+        </div>
+        <div class="sc-bar-row">
+          <span class="sc-bar-label">Entertainment</span>
+          <div class="sc-bar-track"><div class="sc-bar-fill" style="width:65%;background:linear-gradient(90deg,#3b82f6,#60a5fa)"></div></div>
+          <span class="sc-bar-val">65</span>
+        </div>
+        <div class="sc-bar-row">
+          <span class="sc-bar-label">ADAS</span>
+          <div class="sc-bar-track"><div class="sc-bar-fill" style="width:80%;background:linear-gradient(90deg,#3b82f6,#60a5fa)"></div></div>
+          <span class="sc-bar-val">80</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="sc-card rival">
+      <div class="sc-top">
+        <div><div class="sc-name">Exter SX</div><div class="sc-oem">Hyundai</div></div>
+        <div class="sc-badge rival">Rival 1</div>
+      </div>
+      <div class="sc-score-big orange">68</div>
+      <div style="color:var(--muted);font-size:0.78rem;margin-top:4px">Overall Score / 100</div>
+      <div class="sc-bars">
+        <div class="sc-bar-row">
+          <span class="sc-bar-label">Safety</span>
+          <div class="sc-bar-track"><div class="sc-bar-fill" style="width:60%;background:linear-gradient(90deg,#f97316,#fb923c)"></div></div>
+          <span class="sc-bar-val">60</span>
+        </div>
+        <div class="sc-bar-row">
+          <span class="sc-bar-label">Comfort</span>
+          <div class="sc-bar-track"><div class="sc-bar-fill" style="width:74%;background:linear-gradient(90deg,#f97316,#fb923c)"></div></div>
+          <span class="sc-bar-val">74</span>
+        </div>
+        <div class="sc-bar-row">
+          <span class="sc-bar-label">Entertainment</span>
+          <div class="sc-bar-track"><div class="sc-bar-fill" style="width:70%;background:linear-gradient(90deg,#f97316,#fb923c)"></div></div>
+          <span class="sc-bar-val">70</span>
+        </div>
+        <div class="sc-bar-row">
+          <span class="sc-bar-label">ADAS</span>
+          <div class="sc-bar-track"><div class="sc-bar-fill" style="width:55%;background:linear-gradient(90deg,#f97316,#fb923c)"></div></div>
+          <span class="sc-bar-val">55</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="sc-card rival">
+      <div class="sc-top">
+        <div><div class="sc-name">XUV 3XO AX5</div><div class="sc-oem">Mahindra</div></div>
+        <div class="sc-badge rival">Rival 2</div>
+      </div>
+      <div class="sc-score-big orange">63</div>
+      <div style="color:var(--muted);font-size:0.78rem;margin-top:4px">Overall Score / 100</div>
+      <div class="sc-bars">
+        <div class="sc-bar-row">
+          <span class="sc-bar-label">Safety</span>
+          <div class="sc-bar-track"><div class="sc-bar-fill" style="width:58%;background:linear-gradient(90deg,#f97316,#fb923c)"></div></div>
+          <span class="sc-bar-val">58</span>
+        </div>
+        <div class="sc-bar-row">
+          <span class="sc-bar-label">Comfort</span>
+          <div class="sc-bar-track"><div class="sc-bar-fill" style="width:66%;background:linear-gradient(90deg,#f97316,#fb923c)"></div></div>
+          <span class="sc-bar-val">66</span>
+        </div>
+        <div class="sc-bar-row">
+          <span class="sc-bar-label">Entertainment</span>
+          <div class="sc-bar-track"><div class="sc-bar-fill" style="width:60%;background:linear-gradient(90deg,#f97316,#fb923c)"></div></div>
+          <span class="sc-bar-val">60</span>
+        </div>
+        <div class="sc-bar-row">
+          <span class="sc-bar-label">ADAS</span>
+          <div class="sc-bar-track"><div class="sc-bar-fill" style="width:48%;background:linear-gradient(90deg,#f97316,#fb923c)"></div></div>
+          <span class="sc-bar-val">48</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- QUICK RECAP -->
+<section>
+  <hr class="divider">
+  <div class="section-label">Quick Recap</div>
+  <h2>The full formula in one view</h2>
+
+  <div class="recap-box">
+    <span style="color:#94a3b8">Step 1 — Scarcity:   </span><span style="color:#f472b6">scarcity</span> = 1 + 2 × (1 − prevalence)² &nbsp;&nbsp;<span style="color:#475569">← rarer = higher</span><br/>
+    <span style="color:#94a3b8">Step 2 — Weight:     </span><span style="color:#f472b6">feat_weight</span> = 0.6 × importance + 0.4 × scarcity &nbsp;&nbsp;<span style="color:#475569">← 60/40 blend</span><br/>
+    <span style="color:#94a3b8">Step 3 — Dedup:      </span><span style="color:#fbbf24">zero out</span> inferior features within the same group (e.g. 4 airbags if 6 airbags present)<br/>
+    <span style="color:#94a3b8">Step 4 — Cat Score:  </span><span style="color:#86efac">cat_score</span> = ROUND(earned_weight / total_weight × 100) &nbsp;<span style="color:#475569">← 0–100</span><br/>
+    <span style="color:#94a3b8">Step 5 — Overall:    </span><span style="color:#7dd3fc">overall</span> = ROUND(Σ cat_score × category_weight) &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span style="color:#475569">← 0–100</span><br/>
+    <span style="color:#94a3b8">Bonus  — Value:      </span><span style="color:#c084fc">price_per_feature</span> = price_lakh / feature_count
+  </div>
+
+  <div style="margin-top:2rem;display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:1rem;">
+    <div class="callout" style="margin:0;flex-direction:column;gap:0.5rem">
+      <div class="callout-icon">🛡️</div>
+      <div><h4>Safety = 20%</h4><p>Highest weight — most important to car buyers</p></div>
+    </div>
+    <div class="callout green" style="margin:0;flex-direction:column;gap:0.5rem">
+      <div class="callout-icon">⚖️</div>
+      <div><h4>No double-counting</h4><p>18 dedup groups prevent score inflation</p></div>
+    </div>
+    <div class="callout orange" style="margin:0;flex-direction:column;gap:0.5rem">
+      <div class="callout-icon">💎</div>
+      <div><h4>Rare features rewarded</h4><p>Scarcity bonus up to 3× for unique features</p></div>
+    </div>
+    <div class="callout purple" style="margin:0;flex-direction:column;gap:0.5rem">
+      <div class="callout-icon">🏷️</div>
+      <div><h4>Buyer Tags auto-generated</h4><p>Data-driven persona matching from scores + features</p></div>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <strong>Market Positioning Module</strong> — MarketPositioning.py &nbsp;|&nbsp;
+  Scores are 0–100. Higher = more features, with more weight on important ones. &nbsp;|&nbsp;
+  Built for Tata Motors internal product analysis.
+</footer>
+
+</body>
+</html>

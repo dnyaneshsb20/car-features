@@ -1,16 +1,6 @@
 # tab3_service.py
-import mysql.connector
 from collections import defaultdict
-
-def get_db_connection():
-    return mysql.connector.connect(
-        user='root', 
-        password='mysql', 
-        host='127.0.0.1', 
-        port=3306,
-        database='car_scrapping'
-    )
-
+from db_utils import get_db_connection
 
 
 price_ranges = {f"{i}-{i+1} L": (i, i+1) for i in range(2, 51)}
@@ -27,7 +17,7 @@ def get_segments(vehicle_type="ICE"):
             FROM segments s
             JOIN car_models m ON s.segment_id = m.segment_id
             JOIN vehicle_types vt ON m.vehicle_type_id = vt.vehicle_type_id
-            WHERE vt.type_name = %s
+            WHERE vt.type_name = ?
         """
         cursor.execute(query, (vehicle_type,))
         result = sorted([row[0] for row in cursor.fetchall() if row[0]])
@@ -50,7 +40,7 @@ def get_cars(segment: str, vehicle_type: str = "ICE"):
             FROM car_models m
             JOIN segments s ON m.segment_id = s.segment_id
             JOIN vehicle_types vt ON m.vehicle_type_id = vt.vehicle_type_id
-            WHERE s.segment_name = %s AND vt.type_name = %s
+            WHERE s.segment_name = ? AND vt.type_name = ?
         """
         cursor.execute(query, (segment, vehicle_type))
         result = sorted([row[0] for row in cursor.fetchall() if row[0]])
@@ -87,7 +77,7 @@ def get_features(segment: str, vehicle_type: str = "ICE"):
             JOIN variant_features vf ON v.variant_id = vf.variant_id
             JOIN features f ON vf.feature_id = f.feature_id
             JOIN feature_categories fc ON f.category_id = fc.category_id
-            WHERE s.segment_name = %s AND vt.type_name = %s
+            WHERE s.segment_name = ? AND vt.type_name = ?
         """
         cursor.execute(query, (segment, vehicle_type))
         rows = cursor.fetchall()

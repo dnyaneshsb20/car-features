@@ -1,0 +1,982 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Digital Laboratory — Variant Simulator Scoring Explained</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #080d13;
+      --surface: #0f1923;
+      --surface2: #162030;
+      --border: #1a2840;
+      --lab-purple: #7c3aed;
+      --lab-accent: #a855f7;
+      --lab-glow: rgba(168,85,247,0.25);
+      --tata-blue: #3b82f6;
+      --comp-teal: #14b8a6;
+      --green: #22c55e;
+      --yellow: #f59e0b;
+      --red: #ef4444;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --dim: #475569;
+      --formula-bg: #060a0f;
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body {
+      font-family: 'Inter', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.7;
+      overflow-x: hidden;
+    }
+
+    /* HERO */
+    .hero {
+      position: relative;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 4rem 2rem;
+      overflow: hidden;
+    }
+    .hero::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background:
+        radial-gradient(ellipse 80% 60% at 50% 0%, rgba(124,58,237,0.35) 0%, transparent 70%),
+        radial-gradient(ellipse 50% 40% at 20% 80%, rgba(20,184,166,0.15) 0%, transparent 60%),
+        radial-gradient(ellipse 40% 30% at 90% 60%, rgba(59,130,246,0.12) 0%, transparent 50%);
+      pointer-events: none;
+    }
+    .grid-overlay {
+      position: absolute;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(255,255,255,0.02) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,0.02) 1px, transparent 1px);
+      background-size: 40px 40px;
+      pointer-events: none;
+    }
+    .hero-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 18px;
+      border-radius: 999px;
+      border: 1px solid rgba(168,85,247,0.5);
+      background: rgba(168,85,247,0.1);
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: #c084fc;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      margin-bottom: 2rem;
+      position: relative;
+    }
+    .hero h1 {
+      font-size: clamp(2.2rem, 5vw, 4.2rem);
+      font-weight: 800;
+      line-height: 1.1;
+      background: linear-gradient(135deg, #fff 20%, #c084fc 60%, #a855f7 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      margin-bottom: 1.5rem;
+      position: relative;
+    }
+    .hero p {
+      font-size: 1.1rem;
+      color: var(--muted);
+      max-width: 660px;
+      margin: 0 auto 2.5rem;
+      position: relative;
+    }
+    .pill-row {
+      display: flex; flex-wrap: wrap; gap: 10px; justify-content: center;
+      position: relative;
+    }
+    .pill {
+      padding: 6px 16px; border-radius: 999px;
+      font-size: 0.82rem; font-weight: 600;
+      border: 1px solid var(--border);
+      background: var(--surface);
+    }
+    .pill.blue { border-color: #3b82f6; color: #60a5fa; background: rgba(59,130,246,0.1); }
+    .pill.teal { border-color: var(--comp-teal); color: var(--comp-teal); background: rgba(20,184,166,0.1); }
+    .pill.purple { border-color: var(--lab-accent); color: #c084fc; background: rgba(168,85,247,0.1); }
+    .pill.green { border-color: var(--green); color: var(--green); background: rgba(34,197,94,0.1); }
+    .pill.yellow { border-color: var(--yellow); color: var(--yellow); background: rgba(245,158,11,0.1); }
+
+    /* LAYOUT */
+    section {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 5rem 2rem;
+    }
+    .section-label {
+      display: flex; align-items: center; gap: 12px;
+      font-size: 0.75rem; font-weight: 700;
+      text-transform: uppercase; letter-spacing: 0.12em;
+      color: var(--muted); margin-bottom: 0.75rem;
+    }
+    .section-label::after {
+      content: ''; flex: 1; height: 1px; background: var(--border);
+    }
+    h2 {
+      font-size: clamp(1.5rem, 3vw, 2.4rem);
+      font-weight: 800;
+      margin-bottom: 0.75rem;
+      line-height: 1.2;
+    }
+    .lead {
+      font-size: 1.05rem;
+      color: var(--muted);
+      max-width: 700px;
+      margin-bottom: 3rem;
+    }
+    .divider { border: none; border-top: 1px solid var(--border); margin: 4rem 0; }
+
+    /* STEP CARDS */
+    .steps { display: grid; gap: 1.5rem; }
+    .step-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 2rem;
+      position: relative;
+      overflow: hidden;
+      transition: border-color 0.3s, box-shadow 0.3s;
+    }
+    .step-card:hover {
+      border-color: rgba(168,85,247,0.4);
+      box-shadow: 0 0 30px rgba(168,85,247,0.08);
+    }
+    .step-card::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0;
+      width: 3px; height: 100%;
+      background: linear-gradient(180deg, #7c3aed, #a855f7);
+    }
+    .step-header {
+      display: flex; align-items: flex-start; gap: 1.25rem;
+      margin-bottom: 1.25rem;
+    }
+    .step-num {
+      width: 38px; height: 38px; min-width: 38px;
+      border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 0.85rem; font-weight: 800;
+      background: linear-gradient(135deg, #7c3aed, #a855f7);
+      color: #fff;
+      box-shadow: 0 0 16px rgba(168,85,247,0.5);
+    }
+    .step-title { font-size: 1.2rem; font-weight: 700; }
+    .step-desc { color: var(--muted); font-size: 0.95rem; margin-top: 4px; }
+
+    /* FORMULA BOXES */
+    .formula-box {
+      background: var(--formula-bg);
+      border: 1px solid #1e1040;
+      border-radius: 10px;
+      padding: 1.25rem 1.5rem;
+      margin: 1rem 0;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.88rem;
+      color: #c084fc;
+      white-space: pre-wrap;
+      overflow-x: auto;
+    }
+    .formula-box .label {
+      font-family: 'Inter', sans-serif;
+      font-size: 0.72rem;
+      color: var(--dim);
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      display: block;
+      margin-bottom: 0.5rem;
+    }
+    .formula-box .blue { color: #7dd3fc; }
+    .formula-box .teal { color: #5eead4; }
+    .formula-box .green { color: #86efac; }
+    .formula-box .yellow { color: #fde68a; }
+
+    /* CALLOUT */
+    .callout {
+      background: rgba(168,85,247,0.08);
+      border: 1px solid rgba(168,85,247,0.25);
+      border-radius: 12px;
+      padding: 1.25rem 1.5rem;
+      display: flex; gap: 1rem; align-items: flex-start;
+      margin: 1.5rem 0;
+    }
+    .callout-icon { font-size: 1.3rem; flex-shrink: 0; margin-top: 2px; }
+    .callout h4 { font-size: 0.92rem; font-weight: 700; margin-bottom: 4px; }
+    .callout p { font-size: 0.88rem; color: var(--muted); }
+    .callout.blue { background: rgba(59,130,246,0.08); border-color: rgba(59,130,246,0.25); }
+    .callout.teal { background: rgba(20,184,166,0.06); border-color: rgba(20,184,166,0.2); }
+    .callout.green { background: rgba(34,197,94,0.06); border-color: rgba(34,197,94,0.2); }
+    .callout.yellow { background: rgba(245,158,11,0.06); border-color: rgba(245,158,11,0.2); }
+    .callout.red { background: rgba(239,68,68,0.06); border-color: rgba(239,68,68,0.2); }
+
+    /* DUAL SCORING VISUAL */
+    .dual-score {
+      display: grid;
+      grid-template-columns: 1fr 60px 1fr;
+      gap: 1rem;
+      align-items: center;
+      margin: 2rem 0;
+    }
+    .dual-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 1.5rem;
+    }
+    .dual-card.tata { border-color: rgba(59,130,246,0.4); box-shadow: 0 0 20px rgba(59,130,246,0.1); }
+    .dual-card.comp { border-color: rgba(20,184,166,0.4); box-shadow: 0 0 20px rgba(20,184,166,0.1); }
+    .dual-card h4 { font-size: 0.85rem; font-weight: 700; margin-bottom: 0.5rem; }
+    .dual-card.tata h4 { color: #60a5fa; }
+    .dual-card.comp h4 { color: var(--comp-teal); }
+    .dual-card p { font-size: 0.82rem; color: var(--muted); }
+    .dual-vs {
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.4rem; font-weight: 800; color: var(--dim);
+    }
+
+    /* PRICE SCORE VIZ */
+    .price-slider-wrap {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 2rem;
+      margin: 1.5rem 0;
+    }
+    .price-track {
+      height: 10px;
+      background: linear-gradient(90deg, #22c55e, #f59e0b, #ef4444);
+      border-radius: 5px;
+      position: relative;
+      margin: 1.5rem 0;
+    }
+    .price-marker {
+      position: absolute;
+      top: -5px;
+      width: 20px; height: 20px;
+      border-radius: 50%;
+      border: 3px solid var(--bg);
+      transform: translateX(-50%);
+      display: flex; align-items: center; justify-content: center;
+    }
+    .price-labels {
+      display: flex; justify-content: space-between;
+      font-size: 0.75rem; color: var(--muted);
+    }
+    .price-score-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 1rem;
+      margin-top: 1.5rem;
+    }
+    .psg-card {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1rem;
+      text-align: center;
+    }
+    .psg-price { font-size: 1.1rem; font-weight: 700; font-family: 'JetBrains Mono', monospace; }
+    .psg-score { font-size: 2rem; font-weight: 800; font-family: 'JetBrains Mono', monospace; }
+    .psg-label { font-size: 0.72rem; color: var(--muted); margin-top: 2px; }
+
+    /* FINAL BLEND */
+    .blend-visual {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 2rem;
+      margin: 1.5rem 0;
+    }
+    .blend-row {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+    .blend-block {
+      text-align: center;
+      padding: 1rem 1.5rem;
+      border-radius: 12px;
+      border: 2px solid var(--border);
+      min-width: 120px;
+    }
+    .blend-block .num { font-size: 2.5rem; font-weight: 800; font-family: 'JetBrains Mono', monospace; }
+    .blend-block .what { font-size: 0.75rem; color: var(--muted); margin-top: 4px; }
+    .blend-block.feat { border-color: rgba(59,130,246,0.4); background: rgba(59,130,246,0.06); }
+    .blend-block.feat .num { color: #60a5fa; }
+    .blend-block.price-b { border-color: rgba(34,197,94,0.4); background: rgba(34,197,94,0.06); }
+    .blend-block.price-b .num { color: var(--green); }
+    .blend-block.final { border-color: rgba(168,85,247,0.4); background: rgba(168,85,247,0.06); }
+    .blend-block.final .num { color: #c084fc; }
+    .blend-op { font-size: 1.8rem; font-weight: 700; color: var(--dim); }
+    .blend-pct {
+      font-size: 0.8rem; font-weight: 700;
+      padding: 3px 10px;
+      border-radius: 999px;
+      margin-bottom: 4px;
+      display: inline-block;
+    }
+
+    /* WORKED EXAMPLE */
+    .example-wrap {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      overflow: hidden;
+      margin-top: 1.5rem;
+    }
+    .example-header {
+      background: linear-gradient(135deg, #1a0940, #130730);
+      padding: 1.5rem 2rem;
+      border-bottom: 1px solid var(--border);
+    }
+    .example-header h3 { font-size: 1.1rem; font-weight: 700; }
+    .example-header .sub { color: var(--muted); font-size: 0.85rem; margin-top: 4px; }
+    .example-body { padding: 2rem; }
+    .ex-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1.5rem;
+    }
+    .ex-side { }
+    .ex-side h4 {
+      font-size: 0.85rem; font-weight: 700;
+      padding: 8px 12px;
+      border-radius: 8px;
+      margin-bottom: 1rem;
+      display: inline-block;
+    }
+    .ex-side.tata h4 { background: rgba(59,130,246,0.15); color: #60a5fa; }
+    .ex-side.comp h4 { background: rgba(20,184,166,0.15); color: var(--comp-teal); }
+    .ex-row {
+      display: flex; justify-content: space-between;
+      padding: 7px 0;
+      border-bottom: 1px solid rgba(255,255,255,0.04);
+      font-size: 0.85rem;
+    }
+    .ex-row:last-child { border-bottom: none; }
+    .ex-label { color: var(--muted); }
+    .ex-val { font-family: 'JetBrains Mono', monospace; }
+    .ex-val.blue { color: #60a5fa; }
+    .ex-val.teal { color: var(--comp-teal); }
+    .ex-val.green { color: var(--green); }
+    .ex-val.yellow { color: var(--yellow); }
+    .ex-val.purple { color: #c084fc; }
+    .ex-final {
+      margin-top: 1.5rem;
+      padding: 1.25rem;
+      border-radius: 12px;
+      text-align: center;
+      border: 2px solid;
+    }
+    .ex-final.tata { border-color: rgba(59,130,246,0.5); background: rgba(59,130,246,0.05); }
+    .ex-final.comp { border-color: rgba(20,184,166,0.5); background: rgba(20,184,166,0.05); }
+    .ex-final-score {
+      font-size: 3rem; font-weight: 800;
+      font-family: 'JetBrains Mono', monospace;
+    }
+    .ex-final.tata .ex-final-score { color: #60a5fa; }
+    .ex-final.comp .ex-final-score { color: var(--comp-teal); }
+
+    /* KEY DIFFERENCES TABLE */
+    .diff-table { width: 100%; border-collapse: collapse; margin-top: 1.5rem; }
+    .diff-table th, .diff-table td {
+      padding: 12px 16px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.88rem;
+    }
+    .diff-table th { color: var(--dim); font-weight: 600; text-transform: uppercase; font-size: 0.72rem; letter-spacing: 0.06em; }
+    .diff-table tr:hover td { background: rgba(255,255,255,0.02); }
+    .tag {
+      display: inline-flex; align-items: center;
+      padding: 2px 10px; border-radius: 999px;
+      font-size: 0.73rem; font-weight: 600;
+    }
+    .tag.blue { background: rgba(59,130,246,0.15); color: #60a5fa; }
+    .tag.teal { background: rgba(20,184,166,0.15); color: var(--comp-teal); }
+    .tag.purple { background: rgba(168,85,247,0.15); color: #c084fc; }
+    .tag.yellow { background: rgba(245,158,11,0.15); color: var(--yellow); }
+    .tag.green { background: rgba(34,197,94,0.15); color: var(--green); }
+
+    /* FINAL FORMULA RECAP */
+    .recap-box {
+      background: linear-gradient(135deg, #100830, #060a0f);
+      border: 1px solid #2d1060;
+      border-radius: 16px;
+      padding: 2.5rem;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: clamp(0.72rem, 1.5vw, 0.88rem);
+      line-height: 2.2;
+    }
+    .winner-banner {
+      background: linear-gradient(135deg, #0d2f1a, #064014);
+      border: 1px solid rgba(34,197,94,0.4);
+      border-radius: 12px;
+      padding: 1.5rem 2rem;
+      margin-top: 1.5rem;
+      display: flex;
+      align-items: center;
+      gap: 1.5rem;
+    }
+    .winner-banner .icon { font-size: 2.5rem; }
+    .winner-banner h4 { font-size: 1rem; font-weight: 700; color: var(--green); }
+    .winner-banner p { font-size: 0.88rem; color: var(--muted); }
+
+    /* FOOTER */
+    footer {
+      text-align: center;
+      padding: 3rem 2rem;
+      color: var(--dim);
+      font-size: 0.82rem;
+      border-top: 1px solid var(--border);
+    }
+    footer strong { color: var(--muted); }
+
+    /* RESPONSIVE */
+    @media (max-width: 640px) {
+      .dual-score { grid-template-columns: 1fr; }
+      .dual-vs { display: none; }
+      .ex-grid { grid-template-columns: 1fr; }
+      .price-score-grid { grid-template-columns: 1fr; }
+      .blend-row { flex-direction: column; align-items: center; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- HERO -->
+<div class="hero">
+  <div class="grid-overlay"></div>
+  <div class="hero-badge">🧪 &nbsp;Digital Laboratory</div>
+  <h1>How Variant Simulator<br/>Scores Are Calculated</h1>
+  <p>
+    A complete explanation of the dual-scoring engine inside
+    <strong>VariantSimulator.py</strong> — how a custom TATA variant is scored against a competitor, combining <strong>feature richness</strong> and <strong>price competitiveness</strong>.
+  </p>
+  <div class="pill-row">
+    <span class="pill purple">Feature Score × 40%</span>
+    <span class="pill yellow">Price Score × 60%</span>
+    <span class="pill blue">Custom TATA Variant</span>
+    <span class="pill teal">Fixed Competitor Variant</span>
+    <span class="pill green">Blended Final Score</span>
+  </div>
+</div>
+
+<!-- OVERVIEW -->
+<section>
+  <div class="section-label">Overview</div>
+  <h2>What does the Digital Laboratory do?</h2>
+  <p class="lead">
+    The Digital Laboratory lets product teams <strong>simulate a custom TATA variant</strong> — pick and choose features, set a price — and instantly see how it would score against a chosen competitor variant. Think of it as a "what-if analysis" tool.
+  </p>
+
+  <div class="callout">
+    <div class="callout-icon">💡</div>
+    <div>
+      <h4>Simple Analogy (for non-technical audience)</h4>
+      <p>Imagine you are designing a new version of the Tata Punch. You pick which features to include and set the price. The tool immediately tells you: "Given these features and this price, your custom Punch would score 72/100 vs the Hyundai Exter which scores 65/100." It's a sandbox to optimize a variant before launch.</p>
+    </div>
+  </div>
+
+  <div class="callout yellow" style="margin-top:0">
+    <div class="callout-icon">⚠️</div>
+    <div>
+      <h4>Key Difference from Market Positioning</h4>
+      <p>Market Positioning scores feature quality only (0–100 based on weighted features). The Digital Laboratory uses a <strong>blended score</strong> combining features AND price. Price is weighted MORE heavily (60%) because a cheaper variant that is still feature-rich is genuinely more competitive in the market.</p>
+    </div>
+  </div>
+
+  <div class="dual-score">
+    <div class="dual-card tata">
+      <h4>🔵 TATA Custom Variant</h4>
+      <p>User-defined features + user-set price. Scored against TATA model's full feature universe as the benchmark.</p>
+    </div>
+    <div class="dual-vs">VS</div>
+    <div class="dual-card comp">
+      <h4>🟢 Competitor Variant</h4>
+      <p>Fixed variant from the database. Scored independently against competitor model's own feature universe as its benchmark.</p>
+    </div>
+  </div>
+
+  <div class="callout teal">
+    <div class="callout-icon">🔍</div>
+    <div>
+      <h4>Both sides scored independently — against their own model benchmark</h4>
+      <p>TATA is scored against TATA Punch's total features. Competitor is scored against their model's total features. This ensures fair comparison — you're not penalizing the competitor for features TATA doesn't offer, or vice versa.</p>
+    </div>
+  </div>
+</section>
+
+<!-- FEATURE SCORE -->
+<section>
+  <hr class="divider">
+  <div class="section-label">Component 1 of 2</div>
+  <h2>Feature Score (0–100)</h2>
+  <p class="lead">
+    The feature score uses the <strong>same engine as Market Positioning</strong> — with importance weighting, scarcity bonus, and deduplication. Both sides computed independently.
+  </p>
+
+  <div class="steps">
+    <div class="step-card">
+      <div class="step-header">
+        <div class="step-num">1</div>
+        <div>
+          <div class="step-title">Load TATA Model's Full Feature Universe</div>
+          <div class="step-desc">All DISTINCT features from ALL variants of the selected TATA model are loaded — this is the denominator benchmark.</div>
+        </div>
+      </div>
+      <div class="formula-box"><span class="label">SQL Query — Tata Feature Universe (from code: simulate())</span>SELECT DISTINCT feature_name, category_name
+FROM variant_features
+JOIN features, feature_categories, variants
+WHERE model_id = <span class="blue">tata_model_id</span>
+
+<span style="color:#475569">-- This gives ALL features the model CAN possibly have, across all its variants.
+-- This is the "ceiling" — 100% means your custom variant has ALL possible features.</span></div>
+    </div>
+
+    <div class="step-card">
+      <div class="step-header">
+        <div class="step-num">2</div>
+        <div>
+          <div class="step-title">Map Custom Feature Selections to Categories</div>
+          <div class="step-desc">The user sends a dictionary of custom features (which they toggled ON/OFF). These are organized by category to match the scoring engine's structure.</div>
+        </div>
+      </div>
+      <div class="formula-box"><span class="label">Custom Features Format (from code: SimulatePayload)</span>custom_features = {
+  <span class="blue">"safety|6 Airbags"</span>: True,
+  <span class="blue">"comfort &amp; convenience|Panoramic Sunroof"</span>: True,
+  <span class="blue">"safety|360-Degree Camera"</span>: False,
+  ...
+}
+
+<span style="color:#475569">-- Format: "category|feature_name" → True/False
+-- Category is normalized to lowercase before lookup</span></div>
+    </div>
+
+    <div class="step-card">
+      <div class="step-header">
+        <div class="step-num">3</div>
+        <div>
+          <div class="step-title">Score Against Full Universe (Same Engine as Market Positioning)</div>
+          <div class="step-desc">The compute_score() function runs the same logic: importance weighting, scarcity, dedup, then category score formula.</div>
+        </div>
+      </div>
+      <div class="formula-box"><span class="label">compute_score() — from VariantSimulator.py (reuses MarketPositioning logic)</span>For each category:
+  total_w  = SUM of feat_weight for ALL features in the model universe
+  earned_w = SUM of feat_weight for features the CUSTOM variant has
+
+  cat_score = ROUND(earned_w / total_w × 100)   <span style="color:#475569">← 0 to 100</span>
+
+Overall feature_score = ROUND( SUM( cat_score × category_weight ) )
+
+<span style="color:#475569">-- feat_weight = 0.6 × importance + 0.4 × scarcity  (same as Market Positioning)
+-- Dedup: zeroes out inferior features in same group  (same rules)
+-- Category weights are identical to Market Positioning</span></div>
+
+      <div class="callout green" style="margin-top:1rem">
+        <div class="callout-icon">✅</div>
+        <div>
+          <h4>Same formulas, same engine — scores are directly comparable</h4>
+          <p>VariantSimulator deliberately imports and reuses ScoringEngine, CATEGORY_WEIGHTS, FEATURE_IMPORTANCE, DEDUP_GROUPS, and _DEDUP_RANK from MarketPositioning.py. This guarantees that a score of 70 means the same thing in both tools.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="step-card">
+      <div class="step-header">
+        <div class="step-num">4</div>
+        <div>
+          <div class="step-title">Competitor Feature Score — Scored Against Its Own Model</div>
+          <div class="step-desc">The competitor variant is scored separately using the competitor model's full feature universe as the denominator — completely independent of TATA.</div>
+        </div>
+      </div>
+      <div class="formula-box"><span class="label">Competitor Scoring (from code: simulate())</span>Step A: Load ALL features from competitor's model (not just this variant)
+Step B: Load what THIS specific competitor variant actually has
+Step C: Run compute_score() — same function
+
+<span style="color:#475569">-- The competitor is not penalised for features TATA has that it doesn't offer
+-- It is compared against its own model's maximum
+-- This makes the feature score fair and model-relative</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- PRICE SCORE -->
+<section>
+  <hr class="divider">
+  <div class="section-label">Component 2 of 2</div>
+  <h2>Price Score (0–100)</h2>
+  <p class="lead">
+    Price competitiveness is measured by where a variant's price falls within its model's price range. <strong>Cheaper = higher price score.</strong> The cheapest variant gets 100. The most expensive gets 0.
+  </p>
+
+  <div class="formula-box"><span class="label">Price Score Formula (from code: compute_price_score)</span>price_range = max_price - min_price   <span style="color:#475569">← across all variants of the same model</span>
+
+IF price_range == 0:   <span style="color:#475569">← only one variant → it's the best possible price</span>
+    return 100
+
+ratio = (variant_price - min_price) / price_range   <span style="color:#475569">← 0.0 (cheapest) to 1.0 (priciest)</span>
+ratio = CLAMP(ratio, 0.0, 1.0)                       <span style="color:#475569">← safety guard</span>
+
+price_score = ROUND( (1 - ratio) × 100 )             <span style="color:#475569">← invert: cheap → high score</span></div>
+
+  <div class="price-slider-wrap">
+    <div style="font-size:0.85rem;font-weight:600;margin-bottom:1rem;color:var(--muted)">Visual: Price Score across a model's range (Min ₹6L → Max ₹11L)</div>
+    <div class="price-track">
+      <!-- Base: ₹6L = score 100 -->
+      <div class="price-marker" style="left:0%;background:#22c55e"></div>
+      <!-- Mid: ₹8.5L = score 50 -->
+      <div class="price-marker" style="left:50%;background:#f59e0b"></div>
+      <!-- Top: ₹11L = score 0 -->
+      <div class="price-marker" style="left:100%;background:#ef4444"></div>
+    </div>
+    <div class="price-labels">
+      <span>₹6L (Base variant) → Score <strong style="color:#22c55e">100</strong></span>
+      <span>₹8.5L (Mid variant) → Score <strong style="color:#f59e0b">50</strong></span>
+      <span>₹11L (Top variant) → Score <strong style="color:#ef4444">0</strong></span>
+    </div>
+    <div class="price-score-grid" style="margin-top:1.5rem">
+      <div class="psg-card">
+        <div class="psg-price">₹6L (Min)</div>
+        <div class="psg-score" style="color:var(--green)">100</div>
+        <div class="psg-label">ratio = 0.0 → (1-0)×100</div>
+      </div>
+      <div class="psg-card">
+        <div class="psg-price">₹8.5L (Mid)</div>
+        <div class="psg-score" style="color:var(--yellow)">50</div>
+        <div class="psg-label">ratio = 0.5 → (1-0.5)×100</div>
+      </div>
+      <div class="psg-card">
+        <div class="psg-price">₹11L (Max)</div>
+        <div class="psg-score" style="color:var(--red)">0</div>
+        <div class="psg-label">ratio = 1.0 → (1-1.0)×100</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="callout">
+    <div class="callout-icon">📌</div>
+    <div>
+      <h4>Each side uses its own model's min &amp; max — not a cross-brand comparison</h4>
+      <p>TATA Punch price score is computed using Punch's own min/max price range. Competitor's price score uses their model's own range. This means a ₹9L Punch and a ₹9L Hyundai Exter can have different price scores if their model ranges differ.</p>
+    </div>
+  </div>
+</section>
+
+<!-- FINAL BLEND -->
+<section>
+  <hr class="divider">
+  <div class="section-label">The Combination</div>
+  <h2>Blending Feature Score + Price Score → Final Score</h2>
+  <p class="lead">
+    The final score is a weighted combination. Price is given <strong>60% weight</strong> because real-world market competitiveness is heavily price-driven. Features contribute 40%.
+  </p>
+
+  <div class="formula-box"><span class="label">Final Score Formula (from code: simulate())</span>FEATURE_WEIGHT = <span class="blue">0.40</span>   <span style="color:#475569">← 40% — feature richness</span>
+PRICE_WEIGHT   = <span class="green">0.60</span>   <span style="color:#475569">← 60% — price competitiveness</span>
+
+<span class="blue">tata_score</span>  = ROUND( tata_feature_score  × 0.40  +  tata_price_score  × 0.60 )
+<span class="teal">comp_score</span>  = ROUND( comp_feature_score  × 0.40  +  comp_price_score  × 0.60 )</div>
+
+  <div class="blend-visual">
+    <div style="text-align:center;margin-bottom:1.5rem;font-size:0.82rem;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:0.06em">Example: Custom TATA Punch Score Calculation</div>
+    <div class="blend-row">
+      <div class="blend-block feat">
+        <div class="blend-pct" style="background:rgba(59,130,246,0.15);color:#60a5fa">Feature Score</div>
+        <div class="num">68</div>
+        <div class="what">× 40%  =  27.2</div>
+      </div>
+      <div class="blend-op">+</div>
+      <div class="blend-block price-b">
+        <div class="blend-pct" style="background:rgba(34,197,94,0.15);color:#22c55e">Price Score</div>
+        <div class="num">82</div>
+        <div class="what">× 60%  =  49.2</div>
+      </div>
+      <div class="blend-op">=</div>
+      <div class="blend-block final">
+        <div class="blend-pct" style="background:rgba(168,85,247,0.15);color:#c084fc">Final Score</div>
+        <div class="num">76</div>
+        <div class="what">ROUND(27.2 + 49.2)</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="callout yellow">
+    <div class="callout-icon">💰</div>
+    <div>
+      <h4>Why 60% price weight?</h4>
+      <p>In the Indian automotive market, price is the dominant purchase driver — especially in the sub-₹15L segment. A variant that is well-priced relative to competitors will outsell a more feature-rich but expensive option. The 60/40 split reflects this market reality.</p>
+    </div>
+  </div>
+</section>
+
+<!-- WORKED EXAMPLE -->
+<section>
+  <hr class="divider">
+  <div class="section-label">Worked Example</div>
+  <h2>Custom Punch vs Hyundai Exter — full walkthrough</h2>
+  <p class="lead">
+    Let's walk through a complete numerical example of how the Digital Laboratory scores a custom Tata Punch variant against a Hyundai Exter SX(O).
+  </p>
+
+  <div class="example-wrap">
+    <div class="example-header">
+      <h3>Digital Laboratory Simulation — Step by Step</h3>
+      <div class="sub">Custom Tata Punch variant vs Hyundai Exter SX(O)</div>
+    </div>
+    <div class="example-body">
+      <div class="ex-grid">
+        <div class="ex-side tata">
+          <h4>🔵 Custom TATA Punch</h4>
+          <div class="ex-row">
+            <span class="ex-label">Model</span>
+            <span class="ex-val blue">Tata Punch</span>
+          </div>
+          <div class="ex-row">
+            <span class="ex-label">Custom Price</span>
+            <span class="ex-val blue">₹8.50L</span>
+          </div>
+          <div class="ex-row">
+            <span class="ex-label">Punch Min Price (DB)</span>
+            <span class="ex-val">₹6.13L</span>
+          </div>
+          <div class="ex-row">
+            <span class="ex-label">Punch Max Price (DB)</span>
+            <span class="ex-val">₹10.20L</span>
+          </div>
+          <div class="ex-row">
+            <span class="ex-label">Price Range</span>
+            <span class="ex-val">₹4.07L</span>
+          </div>
+          <div class="ex-row">
+            <span class="ex-label">Price Ratio</span>
+            <span class="ex-val yellow">(8.50−6.13)/4.07 = 0.58</span>
+          </div>
+          <div class="ex-row">
+            <span class="ex-label">→ Price Score</span>
+            <span class="ex-val green">ROUND((1−0.58)×100) = <strong>42</strong></span>
+          </div>
+          <div style="border-top:1px solid var(--border);margin:0.75rem 0"></div>
+          <div class="ex-row">
+            <span class="ex-label">Features Selected</span>
+            <span class="ex-val blue">32 (out of 58 total)</span>
+          </div>
+          <div class="ex-row">
+            <span class="ex-label">→ Feature Score</span>
+            <span class="ex-val blue"><strong>68</strong> / 100</span>
+          </div>
+          <div style="border-top:1px solid var(--border);margin:0.75rem 0"></div>
+          <div class="ex-row" style="font-size:0.82rem;color:var(--muted)">
+            <span>Feature Score × 0.40</span>
+            <span class="ex-val">68 × 0.40 = 27.2</span>
+          </div>
+          <div class="ex-row" style="font-size:0.82rem;color:var(--muted)">
+            <span>Price Score × 0.60</span>
+            <span class="ex-val">42 × 0.60 = 25.2</span>
+          </div>
+          <div class="ex-final tata" style="margin-top:1rem">
+            <div style="font-size:0.78rem;color:var(--muted);margin-bottom:0.25rem">FINAL TATA SCORE</div>
+            <div class="ex-final-score">53</div>
+            <div style="font-size:0.8rem;color:var(--muted);margin-top:4px">ROUND(27.2 + 25.2)</div>
+          </div>
+        </div>
+
+        <div class="ex-side comp">
+          <h4>🟢 Hyundai Exter SX(O)</h4>
+          <div class="ex-row">
+            <span class="ex-label">Model</span>
+            <span class="ex-val teal">Hyundai Exter</span>
+          </div>
+          <div class="ex-row">
+            <span class="ex-label">Variant Price (DB)</span>
+            <span class="ex-val teal">₹9.55L</span>
+          </div>
+          <div class="ex-row">
+            <span class="ex-label">Exter Min Price (DB)</span>
+            <span class="ex-val">₹6.13L</span>
+          </div>
+          <div class="ex-row">
+            <span class="ex-label">Exter Max Price (DB)</span>
+            <span class="ex-val">₹10.43L</span>
+          </div>
+          <div class="ex-row">
+            <span class="ex-label">Price Range</span>
+            <span class="ex-val">₹4.30L</span>
+          </div>
+          <div class="ex-row">
+            <span class="ex-label">Price Ratio</span>
+            <span class="ex-val yellow">(9.55−6.13)/4.30 = 0.79</span>
+          </div>
+          <div class="ex-row">
+            <span class="ex-label">→ Price Score</span>
+            <span class="ex-val green">ROUND((1−0.79)×100) = <strong>21</strong></span>
+          </div>
+          <div style="border-top:1px solid var(--border);margin:0.75rem 0"></div>
+          <div class="ex-row">
+            <span class="ex-label">Features in Variant</span>
+            <span class="ex-val teal">38 (out of 62 total)</span>
+          </div>
+          <div class="ex-row">
+            <span class="ex-label">→ Feature Score</span>
+            <span class="ex-val teal"><strong>74</strong> / 100</span>
+          </div>
+          <div style="border-top:1px solid var(--border);margin:0.75rem 0"></div>
+          <div class="ex-row" style="font-size:0.82rem;color:var(--muted)">
+            <span>Feature Score × 0.40</span>
+            <span class="ex-val">74 × 0.40 = 29.6</span>
+          </div>
+          <div class="ex-row" style="font-size:0.82rem;color:var(--muted)">
+            <span>Price Score × 0.60</span>
+            <span class="ex-val">21 × 0.60 = 12.6</span>
+          </div>
+          <div class="ex-final comp" style="margin-top:1rem">
+            <div style="font-size:0.78rem;color:var(--muted);margin-bottom:0.25rem">FINAL COMPETITOR SCORE</div>
+            <div class="ex-final-score">42</div>
+            <div style="font-size:0.8rem;color:var(--muted);margin-top:4px">ROUND(29.6 + 12.6)</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="winner-banner">
+        <div class="icon">🏆</div>
+        <div>
+          <h4>Custom Tata Punch WINS — Score 53 vs 42</h4>
+          <p>Even though Exter had a higher feature score (74 vs 68), the custom Punch wins overall because its price score (42) significantly outperforms Exter's price score (21). The 60% price weight tips the balance — being cheaper in your own range matters more than having slightly more features.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- DIFFERENCES FROM MARKET POSITIONING -->
+<section>
+  <hr class="divider">
+  <div class="section-label">Key Differences</div>
+  <h2>Digital Laboratory vs Market Positioning — what's different?</h2>
+  <p class="lead">Both tools share the same feature scoring engine, but the Digital Laboratory adds price scoring and a user-defined custom variant.</p>
+
+  <table class="diff-table">
+    <thead>
+      <tr>
+        <th>Aspect</th>
+        <th>Market Positioning</th>
+        <th>Digital Laboratory</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><strong>Input Variant</strong></td>
+        <td>Real, existing variant from DB</td>
+        <td>User-customized variant (features toggled by user)</td>
+      </tr>
+      <tr>
+        <td><strong>Score Components</strong></td>
+        <td><span class="tag purple">Feature Score only (100%)</span></td>
+        <td><span class="tag blue">Feature Score 40%</span> + <span class="tag green">Price Score 60%</span></td>
+      </tr>
+      <tr>
+        <td><strong>Price Considered?</strong></td>
+        <td>No (price shown separately as context)</td>
+        <td>Yes — price competitiveness is 60% of final score</td>
+      </tr>
+      <tr>
+        <td><strong>Feature Benchmark</strong></td>
+        <td>Full model universe (all variants)</td>
+        <td>Same — full model universe for both TATA and competitor</td>
+      </tr>
+      <tr>
+        <td><strong>Scoring Engine</strong></td>
+        <td>ScoringEngine from MarketPositioning.py</td>
+        <td>compute_score() in VariantSimulator.py — same formulas, imported</td>
+      </tr>
+      <tr>
+        <td><strong>Competitors</strong></td>
+        <td>Up to 2 rivals compared simultaneously</td>
+        <td>One competitor variant at a time</td>
+      </tr>
+      <tr>
+        <td><strong>Use Case</strong></td>
+        <td>Understand market position of existing variants</td>
+        <td>Simulate and optimize a new variant before launch</td>
+      </tr>
+      <tr>
+        <td><strong>Saved to DB?</strong></td>
+        <td>No</td>
+        <td>Yes — simulations saved to <code style="color:#c084fc">digital_lab_simulations</code> table</td>
+      </tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- FULL FORMULA RECAP -->
+<section>
+  <hr class="divider">
+  <div class="section-label">Quick Recap</div>
+  <h2>The complete formula in one view</h2>
+
+  <div class="recap-box">
+    <span style="color:#94a3b8">── FEATURE SCORING (same as Market Positioning) ──────────────────────────</span><br/>
+    <span style="color:#94a3b8">Step 1:</span> <span style="color:#f472b6">scarcity</span> = 1 + 2 × (1 − prevalence)²<br/>
+    <span style="color:#94a3b8">Step 2:</span> <span style="color:#f472b6">feat_weight</span> = 0.6 × importance + 0.4 × scarcity<br/>
+    <span style="color:#94a3b8">Step 3:</span> <span style="color:#fbbf24">dedup</span> — zero out inferior features in same group<br/>
+    <span style="color:#94a3b8">Step 4:</span> <span style="color:#7dd3fc">feature_score</span> = ROUND(Σ earned_weight / total_weight × 100 × category_weight)<br/>
+    <br/>
+    <span style="color:#94a3b8">── PRICE SCORING (new in Digital Laboratory) ──────────────────────────────</span><br/>
+    <span style="color:#94a3b8">Step 5:</span> <span style="color:#86efac">price_score</span> = ROUND((1 − (price − min_price)/(max_price − min_price)) × 100)<br/>
+    <br/>
+    <span style="color:#94a3b8">── FINAL BLENDED SCORE ────────────────────────────────────────────────────</span><br/>
+    <span style="color:#94a3b8">Step 6:</span> <span style="color:#c084fc">final_score</span> = ROUND(<span style="color:#7dd3fc">feature_score</span> × 0.40 + <span style="color:#86efac">price_score</span> × 0.60)<br/>
+    <br/>
+    <span style="color:#94a3b8">── APPLIED FOR BOTH SIDES (independently) ─────────────────────────────────</span><br/>
+    <span style="color:#60a5fa">tata_score</span>  = ROUND(tata_feature_score × 0.40 + tata_price_score × 0.60)<br/>
+    <span style="color:#5eead4">comp_score</span>  = ROUND(comp_feature_score × 0.40 + comp_price_score × 0.60)
+  </div>
+
+  <div style="margin-top:2rem;display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:1rem;">
+    <div class="callout" style="margin:0;flex-direction:column;gap:0.5rem">
+      <div class="callout-icon">🧪</div>
+      <div><h4>Sandbox Tool</h4><p>Design and test a variant before committing to production</p></div>
+    </div>
+    <div class="callout yellow" style="margin:0;flex-direction:column;gap:0.5rem">
+      <div class="callout-icon">💰</div>
+      <div><h4>Price = 60% Weight</h4><p>Price competitiveness matters more than feature count</p></div>
+    </div>
+    <div class="callout blue" style="margin:0;flex-direction:column;gap:0.5rem">
+      <div class="callout-icon">🔗</div>
+      <div><h4>Same Feature Engine</h4><p>Directly comparable scores with Market Positioning</p></div>
+    </div>
+    <div class="callout teal" style="margin:0;flex-direction:column;gap:0.5rem">
+      <div class="callout-icon">⚖️</div>
+      <div><h4>Fair Comparison</h4><p>Each side scored vs its own model benchmark — not cross-brand</p></div>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <strong>Digital Laboratory — Variant Simulator</strong> — VariantSimulator.py &nbsp;|&nbsp;
+  Final Score = Feature Score × 40% + Price Score × 60%. Each side scored independently. &nbsp;|&nbsp;
+  Built for Tata Motors internal product analysis.
+</footer>
+
+</body>
+</html>

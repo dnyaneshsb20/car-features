@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
-const BASE_URL: string = "http://127.0.0.1:8000";
+// const BASE_URL: string = "http://127.0.0.1:8000"; // local
+const BASE_URL: string = "https://brand-intelligence-db82.onrender.com";
 import { AlertTriangle, CheckCircle, CarFront, Search, LayoutGrid, Zap, Car } from "lucide-react";
 import {
   Chart as ChartJS,

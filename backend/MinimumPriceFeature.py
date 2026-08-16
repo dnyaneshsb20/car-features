@@ -1,18 +1,9 @@
 # menu4_service.py
-import mysql.connector
 import re
 from collections import defaultdict
+from db_utils import get_db_connection
 
 SKIP_VALUES = {"", "no", "not available", "n", "0", "✖", "x", "yes", "available", "y", "1", "standard", "s", "✔", "✓", "na", "n/a", "not applicable"}
-
-def get_db_connection():
-    return mysql.connector.connect(
-        user='root', 
-        password='mysql', 
-        host='127.0.0.1', 
-        port=3306,
-        database='car_scrapping'
-    )
 
 def normalize_value(val):
     """
@@ -92,7 +83,7 @@ def get_categories(vehicle_type="ICE"):
             JOIN variants v ON vf.variant_id = v.variant_id 
             JOIN car_models m ON v.model_id = m.model_id 
             JOIN vehicle_types vt ON m.vehicle_type_id = vt.vehicle_type_id
-            WHERE vt.type_name = %s
+            WHERE vt.type_name = ?
         """
         cursor.execute(query, (vehicle_type,))
         rows = cursor.fetchall()
@@ -123,7 +114,7 @@ def get_features(category, vehicle_type="ICE"):
             JOIN variants v ON vf.variant_id = v.variant_id 
             JOIN car_models m ON v.model_id = m.model_id 
             JOIN vehicle_types vt ON m.vehicle_type_id = vt.vehicle_type_id
-            WHERE fc.category_name = %s AND vt.type_name = %s
+            WHERE fc.category_name = ? AND vt.type_name = ?
         """
         cursor.execute(query, (category, vehicle_type))
         rows = cursor.fetchall()
@@ -163,7 +154,7 @@ def get_feature_values(category, feature, vehicle_type="ICE"):
                 JOIN variants v ON vf.variant_id = v.variant_id 
                 JOIN car_models m ON v.model_id = m.model_id 
                 JOIN vehicle_types vt ON m.vehicle_type_id = vt.vehicle_type_id
-                WHERE vt.type_name = %s
+                WHERE vt.type_name = ?
             """
             cursor.execute(query, (vehicle_type,))
             rows = cursor.fetchall()
@@ -194,7 +185,7 @@ def get_feature_values(category, feature, vehicle_type="ICE"):
             JOIN variants v ON vf.variant_id = v.variant_id 
             JOIN car_models m ON v.model_id = m.model_id 
             JOIN vehicle_types vt ON m.vehicle_type_id = vt.vehicle_type_id
-            WHERE fc.category_name = %s AND f.feature_name = %s AND vt.type_name = %s
+            WHERE fc.category_name = ? AND f.feature_name = ? AND vt.type_name = ?
         """
         cursor.execute(query, (category, feature, vehicle_type))
         rows = cursor.fetchall()
@@ -234,7 +225,7 @@ def menu4_logic(category, feature, feature_value=None, vehicle_type="ICE"):
             JOIN vehicle_types vt ON m.vehicle_type_id = vt.vehicle_type_id
             JOIN features f ON vf.feature_id = f.feature_id
             JOIN feature_categories fc ON f.category_id = fc.category_id
-            WHERE fc.category_name = %s AND f.feature_name = %s AND vt.type_name = %s
+            WHERE fc.category_name = ? AND f.feature_name = ? AND vt.type_name = ?
         """
         cursor.execute(query, (category, feature, vehicle_type))
         rows = cursor.fetchall()
