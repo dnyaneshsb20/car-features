@@ -14,12 +14,10 @@ import AuthGuard from "./components/AuthGuard";
 import Unauthorized from "./components/Unauthorized";
 import Layout from "./components/Layout";
 import NotFound from "./components/NotFound";
-import CustomerIntelligence from "./pages/Competitive-Intelligence/CustomerIntelligence/CustomerIntelligence";
 
 // ── Lazy load all page-level components ──────────────────────────────────────
 const RiskIntelligence        = lazy(() => import("./pages/RiskIntelligence"));
-const StrategicIntelligence   = lazy(() => import("./pages/StrategicIntelligence"));
-const AutoIntelligence        = lazy(() => import("./pages/Strategic Intelligence/Auto Intelligence/AutoIntelligence"));
+const CustomerIntelligence   = lazy(() => import("./pages/CustomerIntelligence"));
 const AuditIntelligence       = lazy(() => import("./pages/AuditIntelligence"));
 const SupplyChainIntelligence = lazy(() => import("./pages/SupplyChainIntelligence"));
 const CompetitiveIntelligence = lazy(() => import("./pages/CompetitiveIntelligence"));
@@ -27,6 +25,7 @@ const CompetitiveIntelligence = lazy(() => import("./pages/CompetitiveIntelligen
 // ── CI sub-routes — lazy loaded individually so each tab is its own chunk ────
 const CommandCenter      = lazy(() => import("./pages/Competitive-Intelligence/CommandCenter/CommandCenter"));
 const MarketingIntelligence  = lazy(() => import("./pages/Competitive-Intelligence/MarketingIntelligence/MarketingIntelligence"));
+const AutoIntelligence        = lazy(() => import("./pages/Competitive-Intelligence/Auto Intelligence/AutoIntelligence"));
 const PriceIntelligence  = lazy(() => import("./pages/Competitive-Intelligence/PriceIntelligence/PriceIntelligence"));
 const SWOTAndTOWS        = lazy(() => import("./pages/Competitive-Intelligence/SWOT-TOWS/SWOTAndTOWS"));
 const ScenarioSimulator  = lazy(() => import("./pages/Competitive-Intelligence/ScenarioSimulator/ScenarioSimulator"));
@@ -44,7 +43,7 @@ const PageLoader = () => (
 );
 
 // ─── Section Guard ────────────────────────────────────────────────────────────
-// Protects main sections (competitive intelligence, risk intelligence, strategic intelligence, supplychain intelligence)
+// Protects main sections (competitive intelligence, risk intelligence, customer intelligence, supplychain intelligence)
 function SectionGuard({ section, children }: { section: MainSection; children: React.ReactNode }) {
   const selectedRole = useSelector((state: RootState) => state.user.selectedRole);
 
@@ -90,7 +89,7 @@ function AppWrapper() {
 
   // Initialize user data from sessionStorage BEFORE rendering any routes
   useEffect(() => {
-    // const sessionUser = JSON.parse(sessionStorage.getItem("tml_user_data") || "{}");
+    //const sessionUser = JSON.parse(sessionStorage.getItem("tml_user_data") || "{}");
      const sessionUser = {
       userPrincipalName: "k0000001.sat@tatamotors.com",
       photoUrl: "",
@@ -159,8 +158,8 @@ function AppWrapper() {
                 element={<CITabGuard tab="finance"><div className="p-6"><h1 className="text-2xl font-bold">Finance</h1></div></CITabGuard>} />
               <Route path="governance"
                 element={<CITabGuard tab="governance"><Governance /></CITabGuard>} />
-               <Route path ="customer-intelligence" 
-                element={<CITabGuard tab="customer-intelligence"><CustomerIntelligence /></CITabGuard>} />
+               <Route path ="auto-intelligence" 
+                element={<CITabGuard tab="auto-intelligence"><AutoIntelligence /></CITabGuard>} />
             </Route>    
 
             {/* Risk Intelligence Route (RENAMED from News Insights) */}
@@ -170,15 +169,12 @@ function AppWrapper() {
                 </SectionGuard>
               } />
             
-            {/* Strategic Intelligence Route (RENAMED from Research Desk) */}
-            <Route path="strategicintelligence" element={
-                <SectionGuard section="strategicintelligence">
-                  <StrategicIntelligence />
+            {/* Customer Intelligence Route */}
+            <Route path="customerintelligence" element={
+                <SectionGuard section="customerintelligence">
+                  <CustomerIntelligence />
                 </SectionGuard>
-              }>
-              <Route index element={<Navigate to="auto-intelligence" replace />} />
-              <Route path="auto-intelligence" element={<AutoIntelligence />} />
-            </Route>
+            } />
 
             {/* Supply Chain Intelligence Route (NEW) */}
             <Route path="supplychainintelligence" element={

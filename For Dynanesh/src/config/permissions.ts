@@ -4,7 +4,7 @@ import type { UserRole } from "../store/userSlice";
 export type MainSection =
   | "competitiveintelligence"
   | "riskintelligence"
-  | "strategicintelligence"
+  | "customerintelligence"
   | "supplychainintelligence"
   | "auditintelligence"
 
@@ -12,7 +12,7 @@ export type MainSection =
 export type CITab =
   | "command-center"
   | "marketing-intelligence"
-  | "customer-intelligence"
+  | "auto-intelligence"
   | "price-intelligence"
   | "market-map"
   | "swot"
@@ -33,7 +33,7 @@ interface RolePermissions {
 const ALL_MAIN_SECTIONS: MainSection[] = [
   "competitiveintelligence",
   "riskintelligence",
-  "strategicintelligence",
+  "customerintelligence",
   "supplychainintelligence",
   "auditintelligence"
 ];
@@ -41,7 +41,7 @@ const ALL_MAIN_SECTIONS: MainSection[] = [
 const ALL_CI_TABS: CITab[] = [
   "command-center",
   "marketing-intelligence",
-  "customer-intelligence",
+  "auto-intelligence",
   "price-intelligence",
   "market-map",
   "swot",
@@ -57,18 +57,17 @@ export const ROLE_PERMISSIONS: Record<NonNullable<UserRole>, RolePermissions> =
     sales_marketing_manager: {
       mainSections: ALL_MAIN_SECTIONS,
       ciTabs: ALL_CI_TABS,
-      // siTabs:ALL_SI_TABS,
     },
 
     // ── Product Line Manager → no supplychainintelligence, no marketing-intelligence ─────────────────────────────
     product_line_manager: {
-      mainSections: ["competitiveintelligence", "riskintelligence"],
-      ciTabs: ALL_CI_TABS.filter((tab) => tab !== "marketing-intelligence"),
+      mainSections: ["competitiveintelligence", "riskintelligence", "customerintelligence"],
+      ciTabs: ALL_CI_TABS,
     },
 
     // ── Purchase & Supply Chain Manager → no competitiveintelligence, no marketing-intelligence, no price-intelligence , no brand-intelligence
     purchase_supply_chain_manager: {
-      mainSections: ["riskintelligence","supplychainintelligence"],
+      mainSections: ["riskintelligence","supplychainintelligence","competitiveintelligence"],
       ciTabs: ALL_CI_TABS.filter(
         (tab) => tab !== "marketing-intelligence" && tab !== "price-intelligence" && tab !== "brand-intelligence"
       ),
@@ -77,7 +76,6 @@ export const ROLE_PERMISSIONS: Record<NonNullable<UserRole>, RolePermissions> =
     admin: {
       mainSections: ALL_MAIN_SECTIONS,
       ciTabs: ALL_CI_TABS,
-      // siTabs:ALL_SI_TABS,
     }
   };
 

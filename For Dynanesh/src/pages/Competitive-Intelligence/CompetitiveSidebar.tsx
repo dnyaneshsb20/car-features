@@ -1,10 +1,11 @@
-import React, { useState } from "react";
+import React, {useState } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { useSelector } from "react-redux";
 import {
   Network, Map, BarChart3, TrendingUp,
   LayoutDashboard, Megaphone, IndianRupee, Shield, BadgeDollarSign, Lock,
-  PanelLeft, Users
+  PanelLeft, Users,
+  Activity
 } from "lucide-react";
 import type { RootState } from "../../store/store";
 import { canAccessCITab } from "../../config/permissions";
@@ -21,7 +22,7 @@ interface MenuItem {
 
 const menuItems: MenuItem[] = [
   { id: "marketing-intelligence",       label: "Marketing Intelligence",   icon: Network,         path: "/spiroai-pv/competitiveintelligence/marketing-intelligence" },
-  { id: "customer-intelligence",       label: "Customer Intelligence",    icon: Users,         path: "/spiroai-pv/competitiveintelligence/customer-intelligence" },
+  { id: "auto-intelligence",       label: "Auto Intelligence",    icon: Activity,         path: "/spiroai-pv/competitiveintelligence/auto-intelligence" },
   { id: "brand-intelligence",    label: "Brand Intelligence",   icon: Megaphone,       path: "/spiroai-pv/competitiveintelligence/brand-intelligence"},
   { id: "command-center",        label: "Command Centre",       icon: LayoutDashboard, path: "/spiroai-pv/competitiveintelligence/command-center" },
   { id: "price-intelligence",    label: "Price Intelligence",   icon: BadgeDollarSign, path: "/spiroai-pv/competitiveintelligence/price-intelligence" },

@@ -49,8 +49,7 @@ const Subheader: React.FC = () => {
     location.pathname.includes("/marketing-intelligence") ||
     location.pathname.includes("/price-intelligence") ||
     location.pathname.includes("/brand-intelligence") ||
-    location.pathname.includes("/customer-intelligence") ||
-    location.pathname.includes("/strategicintelligence");
+    location.pathname.includes("/customerintelligence")
 
   // Close date picker if user navigates to a page with its own date filter
   useEffect(() => {
@@ -60,16 +59,16 @@ const Subheader: React.FC = () => {
   }, [isDateFilterDisabled]);
 
   // Determine active source from URL
-  const getActiveSource = (): "news" | "research" | "competitive" | "supplychain" | "audit" => {
+  const getActiveSource = (): "news" | "customer" | "competitive" | "supplychain" | "audit" => {
     if (location.pathname.includes("/competitiveintelligence")) return "competitive";
-    if (location.pathname.includes("/strategicintelligence")) return "research";
+    if (location.pathname.includes("/customerintelligence")) return "customer";
     if (location.pathname.includes("/supplychainintelligence")) return "supplychain";
     if (location.pathname.includes("/auditintelligence")) return "audit";
     return "news";
   };
 
   const [activeSource, setActiveSource] = useState<
-    "news" | "research" | "competitive" | "supplychain" | "audit"
+    "news" | "customer" | "competitive" | "supplychain" | "audit"
   >(getActiveSource());
 
   // Keep activeSource in sync with URL
@@ -153,12 +152,12 @@ const Subheader: React.FC = () => {
     setShowDatePicker(false);
   };
 
-  const handleSourceChange = (source: "news" | "research" | "competitive" | "supplychain" | "audit") => {
+  const handleSourceChange = (source: "news" | "customer" | "competitive" | "supplychain" | "audit") => {
     // Map source to section key for permission check
     const sectionMap: Record<string, MainSection> = {
       competitive: "competitiveintelligence",
       news: "riskintelligence",
-      research: "strategicintelligence",
+      customer: "customerintelligence",
       supplychain: "supplychainintelligence",
       audit: "auditintelligence",
     };
@@ -176,7 +175,7 @@ const Subheader: React.FC = () => {
 
     switch (source) {
       case "news": navigate(`/spiroai-pv/riskintelligence?${newParams.toString()}`); break;
-      case "research": navigate(`/spiroai-pv/strategicintelligence?${newParams.toString()}`); break;
+      case "customer": navigate(`/spiroai-pv/customerintelligence?${newParams.toString()}`); break;
       case "competitive": navigate(`/spiroai-pv/competitiveintelligence?${newParams.toString()}`); break;
       case "supplychain": navigate(`/spiroai-pv/supplychainintelligence?${newParams.toString()}`); break;
       case "audit": navigate(`/spiroai-pv/auditintelligence?${newParams.toString()}`); break;
@@ -192,13 +191,13 @@ const Subheader: React.FC = () => {
   };
 
   const getCompactSourceDisplay = (): string => {
-    const labels: Record<string, string> = { competitive: "Competitive Intelligence", research: "Strategic Intelligence", news: "Risk Intelligence", supplychain: "Supply Chain Intelligence", audit: "Audit Intelligence" };
+    const labels: Record<string, string> = { competitive: "Competitive Intelligence", customer: "Customer Intelligence", news: "Risk Intelligence", supplychain: "Supply Chain Intelligence", audit: "Audit Intelligence" };
     return labels[activeSource] ?? "Competitive Intelligence";
   };
 
   // ── Render a main-section navigation button with permission awareness ──────
   const renderSourceButton = (
-    source: "competitive" | "news" | "research" | "supplychain" | "audit",
+    source: "competitive" | "news" | "customer" | "supplychain" | "audit",
     label: string,
     section: MainSection
   ) => {
@@ -352,7 +351,7 @@ const Subheader: React.FC = () => {
               {renderSourceButton("competitive", "Competitive\nIntelligence", "competitiveintelligence")}
               {renderSourceButton("supplychain", "SupplyChain\nIntelligence", "supplychainintelligence")}
               {renderSourceButton("news", "Risk\nIntelligence", "riskintelligence")}
-              {renderSourceButton("research", "Strategic\nIntelligence", "strategicintelligence")}
+              {renderSourceButton("customer", "Customer\nIntelligence", "customerintelligence")}
               {renderSourceButton("audit", "Audit\nIntelligence", "auditintelligence")}
             </div>
           </div>

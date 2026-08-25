@@ -1,15 +1,15 @@
 /* ================= FLAT DATA STRUCTURE ================= */
 
 export interface MarketingFlat {
-  "Region": string | null
-  "City": string | null
-  "Area": string | null
-  "OEM": string | null
-  "Dealer Name": string | null
-  "Model Name": string | null
-  "Year": string | null
-  "Month": string | null
-  "Date Range": string | null
+  "Region": string
+  "City": string
+  "Area": string
+  "OEM": string
+  "Dealer Name": string
+  "Model Name": string
+  "Year": string
+  "Month": string
+  "Date Range": string
   "Consumer Offer"?: string | null
   "Exchange Bonus"?: string | null
   "Scrappage"?: string | null
@@ -17,8 +17,8 @@ export interface MarketingFlat {
   "Loyalty Bonus"?: string | null
   "Other Offers"?: string | null
   "Monetary Value": string
-  "Rational": string | null
-  "Source Link"?: string | null
+  "Rational": string
+  "Source Link"?: string
   "Value Proposition"?: string | null
   "Branding Type"?: string | null
   "Branding Methodology"?: string | null

@@ -1,6 +1,6 @@
 # SPIRO AI Frontend - Complete Documentation
 
-A modern React + TypeScript + Vite application for strategic intelligence and risk analysis in the automotive industry.
+A modern React + TypeScript + Vite application for risk analysis in the automotive industry.
 
 ## 📋 Table of Contents
 - [Overview](#overview)
@@ -23,7 +23,7 @@ A modern React + TypeScript + Vite application for strategic intelligence and ri
 
 **SPIRO AI** is an intelligent platform designed for automotive companies to analyze:
 - **Risk Intelligence**: Monitor and analyze risks across supply chains, markets, and operations
-- **Strategic Intelligence**: Track market trends, competitor moves, and strategic opportunities
+- **Customer Intelligence**: Get cutomers feedback
 - **Competitive Intelligence**: Analyze competitor offerings, pricing, governance, and SWOT analysis
 
 The application provides real-time dashboards, scenario simulation, and actionable insights through interactive visualizations.
@@ -83,7 +83,7 @@ SPIRO_Frontend/
 │   │
 │   ├── pages/                  # Page-level components
 │   │   ├── RiskIntelligence.tsx
-│   │   ├── StrategicIntelligence.tsx
+│   │   ├── CustomerIntelligence.tsx
 │   │   ├── CompetitiveIntelligence.tsx
 │   │   ├── SupplyChainIntelligence.tsx
 │   │   ├── AuditIntelligence.tsx
@@ -310,10 +310,6 @@ npm run build
 - **Price Intelligence**: Pricing analysis
 - **Scenario Simulator**: AI-powered what-if analysis using Gemini API
 
-### 3. **Strategic Intelligence**
-- Market trends and signals
-- Supply chain monitoring
-- Actionable recommendations
 
 ### 4. **AI-Powered Chatbot**
 - Context-aware Q&A

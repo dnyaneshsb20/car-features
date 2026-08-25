@@ -5,7 +5,7 @@ import {
 import { 
   CheckSquare, Square, ChevronDown, Activity, Search
 } from 'lucide-react';
-import { strategicIntelligenceData } from '../../../data/strategic-intelligence-data';
+import { autoIntelligenceData } from '../../../data/autointelligence-data';
 import AutoIntelligenceInsightsPanel from './AutoIntelligenceInsightsPanel';
 import type { InsightKey, TagInfo } from '../../../types/autointelligence';
 
@@ -47,7 +47,7 @@ const AutoIntelligenceDashboard: React.FC = () => {
   const [isFilterOpen, setIsFilterOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
 
-  const sourcesList = strategicIntelligenceData.metadata.sources.map(s => s.name);
+  const sourcesList = autoIntelligenceData.metadata.sources.map(s => s.name);
   const filteredSources = sourcesList.filter(src => src.toLowerCase().includes(searchQuery.toLowerCase()));
 
   const handleSourceToggle = (source: string) => {
@@ -68,18 +68,18 @@ const AutoIntelligenceDashboard: React.FC = () => {
     const data: Record<string, string[]> = {};
     const countTotals: Record<string, number> = {};
     
-    if (isAll && strategicIntelligenceData.insights) {
+    if (isAll && autoIntelligenceData.insights) {
       // If we are showing all and there's a global insights object, use it directly
       INSIGHT_KEYS.forEach(k => {
-        data[k] = (strategicIntelligenceData.insights as any)[k] || [];
-        countTotals[k] = (strategicIntelligenceData.insights as any)[k]?.length || 0;
+        data[k] = (autoIntelligenceData.insights as any)[k] || [];
+        countTotals[k] = (autoIntelligenceData.insights as any)[k]?.length || 0;
       });
       return { mergedInsights: data, totals: countTotals };
     }
 
     INSIGHT_KEYS.forEach(k => {
       const perSource = activeSources.map(name => {
-        const src = (strategicIntelligenceData.source_insights as any)?.[name];
+        const src = (autoIntelligenceData.source_insights as any)?.[name];
         return (src && src[k]) ? (src[k] as string[]) : [];
       });
 
