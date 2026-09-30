@@ -15,8 +15,8 @@ import {
 } from "lucide-react";
 import { Spinner } from "../../../components/Spinner";
 import { getOemIcon } from "../../../utils/utils";
-// const BASE_URL: string = "http://127.0.0.1:8000"; // local
-const BASE_URL: string = "https://brand-intelligence-db82.onrender.com";
+const BASE_URL: string = "http://127.0.0.1:8000"; // local
+//const BASE_URL: string = "https://brand-intelligence-db82.onrender.com";
 // const BASE_URL: string = "https://groin-corrode-overall.ngrok-free.dev";
 const DIM_COLORS: Record<string, string> = {
   'Safety': '#2171c7',
@@ -408,7 +408,18 @@ function FeaturePriceBucket({ vehicleType = "ICE" }: { vehicleType?: string }) {
               const isExpanded = expandedCarKey === carKey;
               const totalFeatures = getTotalFeatures(car);
 
-              const activeBucket = selectedBuckets[carKey];
+              const validBuckets = Object.entries(car.features_by_price)
+                .map(([bucket, features]) => ({
+                  bucket,
+                  features,
+                  filteredFeatures: getFilteredFeatures(features, carKey, (f) => featureToCategory[carKey]?.[f] || "Other", false)
+                }))
+                .filter(({ filteredFeatures }) => filteredFeatures.length > 0);
+
+              const activeBucket = (selectedBuckets[carKey] && validBuckets.some(b => b.bucket === selectedBuckets[carKey]))
+                ? selectedBuckets[carKey]
+                : (validBuckets.length > 0 ? validBuckets[0].bucket : undefined);
+
               const filteredFeaturesInActiveBucket = activeBucket
                 ? getFilteredFeatures(car.features_by_price[activeBucket] || [], carKey, (f) => featureToCategory[carKey]?.[f] || "Other")
                 : [];
@@ -687,19 +698,13 @@ function FeaturePriceBucket({ vehicleType = "ICE" }: { vehicleType?: string }) {
                       {/* Price Buckets */}
                       <div className="flex flex-col gap-2 mb-3">
                         <div className="flex gap-1.5 w-full overflow-x-auto pb-1 custom-scrollbar">
-                          {(() => {
-                            const validBuckets = Object.entries(car.features_by_price)
-                              .map(([bucket, features]) => ({ bucket, features, filteredFeatures: getFilteredFeatures(features, carKey, (f) => featureToCategory[carKey]?.[f] || "Other", false) }))
-                              .filter(({ filteredFeatures }) => filteredFeatures.length > 0);
-                            if (validBuckets.length === 0) {
-                              return (
-                                <div className="flex items-center gap-2 p-2 bg-red-50 text-red-500 rounded-[8px] w-full text-[11px] font-medium border border-red-100">
-                                  <XCircle className="w-4 h-4 opacity-80" />
-                                  No features match the selected filters for this car.
-                                </div>
-                              );
-                            }
-                            return validBuckets.map(({ bucket, filteredFeatures }) => {
+                          {validBuckets.length === 0 ? (
+                            <div className="flex items-center gap-2 p-2 bg-red-50 text-red-500 rounded-[8px] w-full text-[11px] font-medium border border-red-100">
+                              <XCircle className="w-4 h-4 opacity-80" />
+                              No features match the selected filters for this car.
+                            </div>
+                          ) : (
+                            validBuckets.map(({ bucket, filteredFeatures }) => {
                               const colors = bucketColors[bucket] || { bg: "#f1f5f9", border: "#94a3b8", text: "#475569" };
                               const isActive = activeBucket === bucket;
                               return (
@@ -713,15 +718,15 @@ function FeaturePriceBucket({ vehicleType = "ICE" }: { vehicleType?: string }) {
                                   style={isActive ? { background: colors.border, color: "#fff", borderColor: colors.border } : { background: colors.bg, color: colors.text, borderColor: colors.border }}
                                 >
                                   <span className="font-bold">{bucket}</span>
-                                  <span className="inline-flex items-center justify-center min-w-[14px] h-4 rounded-[7px] text-[8px] font-bold bg-[rgba(255,255,255,0.35)]">{filteredFeatures.length}</span>
+                                  <span className={`inline-flex items-center justify-center min-w-[14px] h-4 rounded-[7px] text-[8px] font-bold ${isActive ? 'bg-white/30 text-white' : 'bg-black/10 text-inherit'}`}>{filteredFeatures.length}</span>
                                 </button>
                               );
-                            });
-                          })()}
+                            })
+                          )}
                         </div>
                       </div>
                       {/* Search Input */}
-                      {activeBucket && (car.features_by_price[activeBucket]?.length || 0) > 5 && (
+                      {activeBucket && (filteredFeaturesInActiveBucket.length > 5 || featureSearch.trim().length > 0) && (
                         <div className="flex items-center gap-1.5 bg-white border border-blue-600 shadow-[0_0_0_2px_rgba(37,99,235,0.1)] -translate-y-[0.5px] rounded-[7px] p-[5px_8px] mb-2 transition-all duration-300">
                           <LucideSearch className="text-[#94a3b8] text-[11px] flex-shrink-0" />
                           <input

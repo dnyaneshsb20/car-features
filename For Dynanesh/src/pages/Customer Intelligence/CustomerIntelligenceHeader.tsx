@@ -18,11 +18,13 @@ interface HeaderProps {
   setIsIngesting: (val: boolean) => void;
   onRefresh: () => void;
   isRefreshing: boolean;
-  hasCustomData: boolean; // true briefly after a successful file ingestion
+  hasCustomData: boolean;
   onDownloadJson: () => void;
   models: { car_model: string; reviewCount: number }[];
   selectedModel?: string;
   onModelChange: (carModel: string) => void;
+  spiroType: "risk" | "opportunity";
+  setSpiroType: (value: "risk" | "opportunity") => void;
 }
 
 export default function CustomerIntelligenceHeader({
@@ -35,7 +37,9 @@ export default function CustomerIntelligenceHeader({
   onDownloadJson,
   models,
   selectedModel,
-  onModelChange
+  onModelChange,
+  spiroType,
+  setSpiroType
 }: HeaderProps) {
   const [isExportingPpt, setIsExportingPpt] = useState(false);
 
@@ -54,7 +58,8 @@ export default function CustomerIntelligenceHeader({
   // Translate view id into readable title
   const getTitle = () => {
     switch (currentView) {
-      case "business-objective": return "Business Objective & Research Scoping";
+      case "important-updates": return "Important Updates";
+      case "news-insights": return "News Insights";
       case "study-setup": return "Study Setup & Platform Metrics";
       case "framework": return "Insights Mining Taxonomy Framework";
       case "category-drivers": return "Category Drivers & Sentiment Matrix";
@@ -118,79 +123,108 @@ export default function CustomerIntelligenceHeader({
           )}
         </div>
 
-        {/* Right Side: Primary Actions */}
-        <div className="flex items-center gap-2 shrink-0">
-          {/* Real model selector, backed by GET /api/models */}
-          {models.length > 0 && (
-            <select
-              id="model-selector"
-              value={selectedModel || ""}
-              onChange={(e) => onModelChange(e.target.value)}
-              className="bg-white border border-slate-200 text-xs text-slate-700 font-semibold rounded px-3 py-1.5 focus:outline-none focus:ring-1 focus:ring-blue-500 cursor-pointer hover:bg-slate-50 transition-colors"
-            >
-              {models.map((m) => (
-                <option key={m.car_model} value={m.car_model}>
-                  {m.car_model} ({m.reviewCount})
-                </option>
-              ))}
-            </select>
-          )}
+        {/* Center: Risk/Opportunity Tabs (Only for news-insights) */}
+        {currentView === "news-insights" && (
+          <div className="flex items-center justify-center absolute left-1/2 -translate-x-1/2">
+            <div className="flex items-center p-1 bg-slate-100 border border-slate-200 rounded-lg">
+              <button
+                type="button"
+                onClick={() => setSpiroType("risk")}
+                className={`px-5 py-1.5 rounded-md text-xs font-bold transition-all ${spiroType === "risk"
+                  ? "bg-red-500 text-white shadow-sm"
+                  : "text-slate-600 hover:text-slate-900 hover:bg-white"
+                  }`}
+              >
+                Risk
+              </button>
 
-          {/* Toggle Ingestion Core */}
-          <button
-            id="toggle-ingestion-btn"
-            onClick={() => setIsIngesting(!isIngesting)}
-            disabled={true}
-            title="Ingestion is currently disabled for production"
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-semibold transition-all duration-150 border opacity-50 cursor-not-allowed ${
-              isIngesting
+              <button
+                type="button"
+                onClick={() => setSpiroType("opportunity")}
+                className={`px-5 py-1.5 rounded-md text-xs font-bold transition-all ${spiroType === "opportunity"
+                  ? "bg-emerald-500 text-white shadow-sm"
+                  : "text-slate-600 hover:text-slate-900 hover:bg-white"
+                  }`}
+              >
+                Opportunity
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Right Side: Model Selector, Ingestion, Refresh, Export (Only for non-news-insights views) */}
+        {currentView !== "news-insights" && (
+          <div className="flex items-center gap-2 shrink-0">
+            {models.length > 0 && (
+              <select
+                id="model-selector"
+                value={selectedModel || ""}
+                onChange={(e) => onModelChange(e.target.value)}
+                className="bg-white border border-slate-200 text-xs text-slate-700 font-semibold rounded px-3 py-1.5 focus:outline-none focus:ring-1 focus:ring-blue-500 cursor-pointer hover:bg-slate-50 transition-colors"
+              >
+                {models.map((m) => (
+                  <option key={m.car_model} value={m.car_model}>
+                    {m.car_model} ({m.reviewCount})
+                  </option>
+                ))}
+              </select>
+            )}
+
+            {/* Toggle Ingestion Core */}
+            <button
+              id="toggle-ingestion-btn"
+              onClick={() => setIsIngesting(!isIngesting)}
+              disabled={true}
+              title="Ingestion is currently disabled for production"
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-semibold transition-all duration-150 border opacity-50 cursor-not-allowed ${isIngesting
                 ? "bg-blue-600 border-blue-600 text-white shadow-sm"
                 : "bg-slate-100 border-slate-200 text-slate-700"
-            }`}
-          >
-            <Upload className="w-3.5 h-3.5" />
-            <span>{isIngesting ? "Hide Data Ingestion" : "Ingest New Reviews"}</span>
-          </button>
+                }`}
+            >
+              <Upload className="w-3.5 h-3.5" />
+              <span>{isIngesting ? "Hide Data Ingestion" : "Ingest New Reviews"}</span>
+            </button>
 
-          {/* Refresh from backend */}
-          <button
-            id="refresh-data-btn"
-            onClick={onRefresh}
-            title="Re-fetch the dashboard from the backend"
-            disabled={isRefreshing}
-            className="flex items-center justify-center px-3 py-1.5 rounded border border-slate-200 bg-white text-slate-600 hover:text-slate-900 hover:bg-slate-50 text-xs font-semibold gap-1 disabled:opacity-50"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 text-slate-500 ${isRefreshing ? "animate-spin" : ""}`} />
-            <span>Refresh</span>
-          </button>
+            {/* Refresh from backend */}
+            <button
+              id="refresh-data-btn"
+              onClick={onRefresh}
+              title="Re-fetch the dashboard from the backend"
+              disabled={isRefreshing}
+              className="flex items-center justify-center px-3 py-1.5 rounded border border-slate-200 bg-white text-slate-600 hover:text-slate-900 hover:bg-slate-50 text-xs font-semibold gap-1 disabled:opacity-50"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 text-slate-500 ${isRefreshing ? "animate-spin" : ""}`} />
+              <span>Refresh</span>
+            </button>
 
-          {/* Download JSON Schema */}
-          <button
-            id="export-json-btn"
-            onClick={onDownloadJson}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 text-xs font-bold"
-          >
-            <FileJson className="w-3.5 h-3.5 text-slate-500" />
-            <span className="hidden sm:inline">Export Schema JSON</span>
-            <span className="sm:hidden">JSON</span>
-          </button>
+            {/* Download JSON Schema */}
+            <button
+              id="export-json-btn"
+              onClick={onDownloadJson}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 text-xs font-bold"
+            >
+              <FileJson className="w-3.5 h-3.5 text-slate-500" />
+              <span className="hidden sm:inline">Export Schema JSON</span>
+              <span className="sm:hidden">JSON</span>
+            </button>
 
-          {/* Export PPT - generates a live .pptx from the current dashboard data via the backend */}
-          <button
-            id="export-ppt-btn"
-            onClick={handleExportPpt}
-            disabled={isExportingPpt}
-            title="Generate and download a PowerPoint summary of the current dashboard"
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded bg-blue-600 text-white hover:bg-blue-700 text-xs font-bold shadow-sm disabled:opacity-60 disabled:cursor-wait transition-colors"
-          >
-            {isExportingPpt ? (
-              <Loader2 className="w-3.5 h-3.5 animate-spin" />
-            ) : (
-              <Download className="w-3.5 h-3.5" />
-            )}
-            <span>{isExportingPpt ? "Generating..." : "Export to PPT"}</span>
-          </button>
-        </div>
+            {/* Export PPT */}
+            <button
+              id="export-ppt-btn"
+              onClick={handleExportPpt}
+              disabled={isExportingPpt}
+              title="Generate and download a PowerPoint summary of the current dashboard"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded bg-blue-600 text-white hover:bg-blue-700 text-xs font-bold shadow-sm disabled:opacity-60 disabled:cursor-wait transition-colors"
+            >
+              {isExportingPpt ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              ) : (
+                <Download className="w-3.5 h-3.5" />
+              )}
+              <span>{isExportingPpt ? "Generating..." : "Export to PPT"}</span>
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );

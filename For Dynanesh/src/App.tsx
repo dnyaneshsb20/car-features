@@ -34,10 +34,14 @@ const BrandIntelligence  = lazy(() => import("./pages/Competitive-Intelligence/B
 
 // ── Reusable page-level spinner ───────────────────────────────────────────────
 const PageLoader = () => (
-  <div className="min-h-[60vh] flex items-center justify-center">
-    <div className="text-center space-y-3">
-      <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-blue-500 mx-auto" />
-      <p className="text-sm text-muted-foreground">Loading...</p>
+  <div className="min-h-screen bg-background flex flex-col">
+    <div className="flex-1 flex items-center justify-center">
+      <div className="text-center space-y-3">
+        <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-blue-500 mx-auto" />
+        <p className="text-sm text-muted-foreground">
+          Loading your screen...
+        </p>
+      </div>
     </div>
   </div>
 );
@@ -203,7 +207,7 @@ function AppWrapper() {
 function App() {
   return (
     <Provider store={store}>
-      <PersistGate loading={<div>Loading...</div>} persistor={persistor}>
+      <PersistGate loading={<PageLoader />} persistor={persistor}>
         <AppWrapper />
       </PersistGate>
     </Provider>

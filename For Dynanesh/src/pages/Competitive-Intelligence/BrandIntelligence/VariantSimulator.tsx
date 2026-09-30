@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
-// const BASE_URL: string = "http://127.0.0.1:8000"; // local
-const BASE_URL: string = "https://brand-intelligence-db82.onrender.com";
+const BASE_URL: string = "http://127.0.0.1:8000"; // local
+//const BASE_URL: string = "https://brand-intelligence-db82.onrender.com";
 import { FlaskConical, CarFront, AlertTriangle, TrendingUp, Save, CheckCircle, ArrowLeftRight, Car } from "lucide-react";
 
 // ─────────────────────────────────────────────────────────────────────────────

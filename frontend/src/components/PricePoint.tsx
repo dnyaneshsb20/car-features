@@ -603,6 +603,15 @@ function PricePoint({ vehicleType = "ICE" }: { vehicleType?: string }) {
         </div>
       )}
 
+      {!loading && searchInfo && cars.length === 0 && (
+        <div className="bg-amber-50 border-l-4 border-amber-500 p-4 rounded-[12px] mb-[30px] flex items-center gap-3 animate-fadeIn">
+          <FaChartLine className="text-[22px] text-amber-600" />
+          <p className="text-[14px] text-amber-800 font-medium m-0">
+            No vehicles found for <strong className="font-semibold text-amber-900">{searchInfo.segment}</strong> in <strong className="font-semibold text-amber-900">{searchInfo.range}</strong>.
+          </p>
+        </div>
+      )}
+
       <div className="flex flex-col gap-[30px]">
         {[...cars].sort((a, b) => {
           const aIsTata = a.oem.toLowerCase().includes('tata') ? 0 : 1;

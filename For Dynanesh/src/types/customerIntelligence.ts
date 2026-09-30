@@ -152,7 +152,16 @@ export interface MavenmagnetDashboardData {
   };
   category_progression: {
     months: string[];
-    drivers: { name: string; positive: number[]; negative: number[] }[];
+    drivers: {
+      name: string;
+      positive: number[];
+      negative: number[];
+      neutral: number[];
+      total_count: number[];
+      positive_count: number[];
+      negative_count: number[];
+      neutral_count: number[];
+    }[];
   };
   actionable_recommendations: ActionableRecommendation[];
   competitor_benchmarks?: CompetitorSentiment[];

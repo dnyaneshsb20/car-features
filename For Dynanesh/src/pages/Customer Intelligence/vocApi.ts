@@ -1,6 +1,6 @@
 import type { MavenmagnetDashboardData } from "../../types/customerIntelligence";
 
-const API_BASE = import.meta.env.VITE_API_BASE_URL || "https://voice-cust.onrender.com";
+const API_BASE = "https://voice-cust.onrender.com";
 
 export async function fetchModels(): Promise<{ car_model: string; reviewCount: number }[]> {
   const res = await fetch(`${API_BASE}/api/models`);

@@ -16,8 +16,8 @@ import {
 import { Spinner } from "../../../components/Spinner";
 import { getOemIcon } from "../../../utils/utils";
 
-// const BASE_URL: string = "http://127.0.0.1:8000"; // local
-const BASE_URL: string = "https://brand-intelligence-db82.onrender.com";
+const BASE_URL: string = "http://127.0.0.1:8000"; // local
+//const BASE_URL: string = "https://brand-intelligence-db82.onrender.com";
 // const BASE_URL: string = "https://groin-corrode-overall.ngrok-free.dev";
 
 const DIM_COLORS: Record<string, string> = {
@@ -552,6 +552,15 @@ function PricePoint({ vehicleType = "ICE" }: { vehicleType?: string }) {
             <FileSpreadsheet className="text-[14px] transition-transform duration-300 group-hover:scale-110" />
             Export to Excel
           </button>
+        </div>
+      )}
+
+      {!loading && searchInfo && cars.length === 0 && (
+        <div className="bg-amber-50 border-l-4 border-amber-500 p-4 rounded-[8px] mb-4 flex items-center gap-3 animate-fadeIn">
+          <BarChart2 className="text-[20px] text-amber-600" />
+          <p className="text-[13px] text-amber-800 font-medium m-0">
+            No vehicles found for <strong className="font-semibold text-amber-900">{searchInfo.segment}</strong> in <strong className="font-semibold text-amber-900">{searchInfo.range}</strong>.
+          </p>
         </div>
       )}
 

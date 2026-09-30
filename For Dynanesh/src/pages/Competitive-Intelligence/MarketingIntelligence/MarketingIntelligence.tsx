@@ -1,6 +1,5 @@
 import { useMemo, useState, useEffect, useRef } from 'react';
 import { TrendingUp, ExternalLink } from 'lucide-react';
-import { marketingintelligencedata } from '../../../data/marketingintelligence-data';
 import type { MarketingFlat, MarketingComparisonRow, MarketingRow } from '../../../types/marketingintelligence';
 import MarketingFiltersPanel from './MarketingFiltersPanel';
 import MarketingComparativeMatrix from './MarketingComparativeMatrix';
@@ -8,10 +7,12 @@ import MarketingExhaustiveMatrix from './MarketingExhaustiveMatrix';
 import MarketIntensityMap from './MarketIntensityMap';
 import MarketIntelligenceDashboard from './MarketIntelligenceDashboard';
 import { cloneRow } from '../../../utils/utils';
+import axios from 'axios';
+import { allOems, cities, regions, tmlModels } from '../../../utils/eventHelpers';
 
 // --- API Configuration ---
 export const API_BASE_URL = 'https://market-intelligence-api-lhna.onrender.com';
-// export const API_BASE_URL = 'http://127.0.0.1:8000';
+export const API_BASE_COMPARATIVE = 'https://market-intel-2tqi.onrender.com/offers/search';
 
 /* ─────────────────── HELPERS ─────────────────── */
 
@@ -72,35 +73,13 @@ export default function MarketingIntelligence() {
 
   const [syncTime, setSyncTime] = useState('Just now');
   const [selectedRow, setSelectedRow] = useState<MarketingComparisonRow | null>(null);
-  const [, setIsRefreshing] = useState(false);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [apiData, setApiData] = useState<MarketingFlat[]>([]);
+  const [isMatrixLoading, setIsMatrixLoading] = useState<boolean>(false);
+  const [matrixError, setMatrixError] = useState<string | null>(null);
 
   const exhaustiveRef = useRef<HTMLDivElement | null>(null);
   const filtersRef = useRef<HTMLDivElement | null>(null);
-
-  /* ── Dropdown Options ── */
-  const regions = useMemo((): string[] => {
-    const set = new Set<string>();
-    (marketingintelligencedata as MarketingFlat[]).forEach((r) => { if (r.Region) set.add(r.Region); });
-    return ['all', ...Array.from(set)];
-  }, []);
-
-  const cities = useMemo((): string[] => {
-    const set = new Set<string>();
-    (marketingintelligencedata as MarketingFlat[]).forEach((r) => {
-      if (r.City && (region === 'all' || r.Region === region)) set.add(r.City);
-    });
-    return ['all', ...Array.from(set)];
-  }, [region]);
-
-  const allOems = useMemo((): string[] => {
-    const set = new Set<string>();
-    (marketingintelligencedata as MarketingFlat[]).forEach((r) => {
-      if (r.OEM && !normalize(r.OEM).includes('tata')) set.add(r.OEM);
-    });
-    return ['all', ...Array.from(set)];
-  }, []);
-
-  const tmlModels = ['Altroz', 'Punch', 'Nexon', 'Sierra', 'Harrier', 'Safari'];
 
   /* ── Date Filter Indices ── */
   const filterStart = monthInputToIndex(fromMonth);
@@ -112,12 +91,73 @@ export default function MarketingIntelligence() {
     [rangeStart, rangeEnd] = [rangeEnd, rangeStart];
   }
 
+  /* ── Fetch Data from API ── */
+  useEffect(() => {
+    const fetchData = async () => {
+      if (tmlModel === 'all') {
+        setApiData([]);
+        return;
+      }
+
+      setIsMatrixLoading(true);
+      setMatrixError(null);
+
+      try {
+        const payload = {
+          region: region === 'all' ? null : region,
+          city: city === 'all' ? null : city,
+          oem: oem === 'all' ? null : oem,
+          model_name: tmlModel === 'all' ? null : tmlModel,
+          month_from: fromMonth,
+          month_to: toMonth,
+        };
+
+        const response = await axios.post(API_BASE_COMPARATIVE, payload);
+
+        // Transform API response to match `marketingintelligencedata` structure
+        const transformedData: MarketingFlat[] = response.data.results.map((item: any) => ({
+          Region: item.region,
+          City: item.city,
+          OEM: item.oem,
+          'Model Name': item.model_name,
+          'Dealer Name': item.dealer_name,
+          Area: item.area,
+          Year: item.year.toString(),
+          Month: item.month,
+          'Date Range': item.date_range,
+          'Monetary Value': item.total_offer,
+          Rational: item.rational,
+          'Source Link': item.source_link,
+          'Value Proposition': item.value_proposition,
+          'Branding Type': item.branding_type,
+          'Branding Methodology': item.branding_methodology,
+          'Tata Competitor': item.tata_competitor,
+          'Consumer Offer': item.consumer_offer,
+          'Exchange Bonus': item.exchange_bonus,
+          'Scrappage': item.scrappage,
+          'Corporate': item.corporate_offer,
+          'Loyalty Bonus': item.loyalty_bonus,
+          'Other Offers': item.other_offer,
+        }));
+
+        setApiData(transformedData);
+      } catch (err) {
+        setMatrixError('Failed to fetch data. Please try again.');
+        console.error(err);
+      } finally {
+        setIsMatrixLoading(false);
+      }
+    };
+
+    fetchData();
+  }, [region, city, oem, tmlModel, fromMonth, toMonth]);
+
   /* ── Matrix Logic ── */
   const matrixRows = useMemo((): MarketingComparisonRow[] => {
     if (tmlModel === 'all') return [];
 
     // Competitor rows — matched via "Tata Competitor" field
-    const competitorRows = (marketingintelligencedata as MarketingFlat[]).filter((r) => {
+    const competitorRows = apiData.filter((r) => {
       if (normalize(r.OEM).includes('tata')) return false;
       if (normalize(r['Tata Competitor']) !== normalize(tmlModel)) return false;
       if (region !== 'all' && r.Region !== region) return false;
@@ -132,7 +172,7 @@ export default function MarketingIntelligence() {
     });
 
     // Tata rows — matched via OEM = Tata and Model Name = tmlModel
-    const tataRows = (marketingintelligencedata as MarketingFlat[]).filter((r) => {
+    const tataRows = apiData.filter((r) => {
       if (!normalize(r.OEM).includes('tata')) return false;
       if (normalize(r['Model Name']) !== normalize(tmlModel)) return false;
       if (region !== 'all' && r.Region !== region) return false;
@@ -239,7 +279,7 @@ export default function MarketingIntelligence() {
     };
 
     return [tataHeaderRow, ...competitorMatrix];
-  }, [tmlModel, region, city, oem, rangeStart, rangeEnd]);
+  }, [tmlModel, region, city, oem, rangeStart, rangeEnd, apiData]);
 
   /* ── Exhaustive Table Rows ── */
   const detailedRows = useMemo((): MarketingRow[] => {
@@ -374,6 +414,19 @@ export default function MarketingIntelligence() {
             </div>
 
             <div>
+              {isMatrixLoading ? (
+                <div className="h-[20vh] flex items-center justify-center">
+                  <div className="flex items-center gap-1">
+                    <span className="w-2 h-2 bg-gray-500 rounded-full animate-bounce [animation-delay:-0.3s]" />
+                    <span className="w-2 h-2 bg-gray-500 rounded-full animate-bounce [animation-delay:-0.15s]" />
+                    <span className="w-2 h-2 bg-gray-500 rounded-full animate-bounce" />
+                  </div>
+                </div>
+              ) : matrixError ? (
+                <div className="h-[20vh] flex items-center justify-center text-red-500">
+                  <p>{matrixError}</p>
+                </div>
+              ) : (
               <MarketingComparativeMatrix
                 rows={matrixRows}
                 selectedRow={selectedRow}
@@ -381,6 +434,7 @@ export default function MarketingIntelligence() {
                 tmlModel={tmlModel}
                 exhaustiveRef={exhaustiveRef}
               />
+            )}
             </div>
           </div>
 

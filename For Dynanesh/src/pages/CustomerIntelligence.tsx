@@ -7,7 +7,7 @@ import CustomerIntelligenceHeader from "./Customer Intelligence/CustomerIntellig
 import CustomerIntelligenceSidebar from "./Customer Intelligence/CustomerIntelligenceSidebar";
 
 export default function CustomerIntelligence() {
-  const [currentView, setCurrentView] = useState<string>("business-objective");
+  const [currentView, setCurrentView] = useState<string>("important-updates");
   const [activeData, setActiveData] = useState<MavenmagnetDashboardData | null>(null);
   const [isIngesting, setIsIngesting] = useState<boolean>(false);
   const [isLoading, setIsLoading] = useState<boolean>(true);
@@ -19,6 +19,7 @@ export default function CustomerIntelligence() {
 
   // Shows a transient "just ingested" badge after a successful upload
   const [recentlyIngested, setRecentlyIngested] = useState<boolean>(false);
+  const [spiroType, setSpiroType] = useState<"risk" | "opportunity">("risk");
 
   const loadDashboard = useCallback(async (carModel?: string) => {
     setIsLoading(true);
@@ -30,7 +31,7 @@ export default function CustomerIntelligence() {
       console.error(err);
       setLoadError(
         err.message ||
-          "Could not reach the VOC backend. Is it running at the configured API base URL?"
+        "Could not reach the VOC backend. Is it running at the configured API base URL?"
       );
     } finally {
       setIsLoading(false);
@@ -51,7 +52,7 @@ export default function CustomerIntelligence() {
         console.error(err);
         setLoadError(
           err.message ||
-            "Could not reach the VOC backend. Is it running at the configured API base URL?"
+          "Could not reach the VOC backend. Is it running at the configured API base URL?"
         );
         setIsLoading(false);
       }
@@ -104,10 +105,6 @@ export default function CustomerIntelligence() {
         <div className="max-w-md text-center space-y-3 bg-white border border-rose-200 rounded-lg p-6 shadow-sm">
           <p className="font-bold text-rose-700 text-sm">Could not load dashboard data</p>
           <p className="text-xs text-slate-500">{loadError}</p>
-          <p className="text-xs text-slate-400">
-            Make sure the FastAPI backend is running (<code>uvicorn app.main:app --port 8000</code>)
-            and <code>VITE_API_BASE_URL</code> points at it.
-          </p>
           <button
             onClick={() => loadDashboard(selectedModel)}
             className="px-4 py-2 rounded bg-blue-600 text-white text-xs font-bold hover:bg-blue-700"
@@ -129,7 +126,7 @@ export default function CustomerIntelligence() {
           currentView={currentView}
           setCurrentView={setCurrentView}
           postsCount={activeData.mavenmagnet_dashboard_mapping.postsAggregated}
-          selectedModel={selectedModel || "Altroz"}
+          selectedModel={selectedModel}
         />
       </div>
 
@@ -150,10 +147,12 @@ export default function CustomerIntelligence() {
           models={models}
           selectedModel={selectedModel}
           onModelChange={handleModelChange}
+          spiroType={spiroType}
+          setSpiroType={setSpiroType}
         />
 
         {/* Workspace Body */}
-        <main className="flex-1 p-3 space-y-4">
+        <main className="flex-1 p-2 space-y-6">
           {loadError && (
             <div className="p-3 bg-amber-50 border border-amber-200 rounded text-xs font-semibold text-amber-700">
               Last refresh failed: {loadError}. Showing previously loaded data.
@@ -170,7 +169,11 @@ export default function CustomerIntelligence() {
 
           {/* Active View content */}
           <div className="transition-all duration-300">
-            <CustomerIntelligenceViews currentView={currentView} data={activeData} />
+            <CustomerIntelligenceViews
+              currentView={currentView}
+              data={activeData}
+              spiroType={spiroType}
+            />
           </div>
         </main>
       </div>
