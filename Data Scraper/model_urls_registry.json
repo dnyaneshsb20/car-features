@@ -7,7 +7,7 @@
     "Punch": {
         "url": "https://www.cardekho.com/tata/punch",
         "source": "sitemap",
-        "last_updated": "2026-09-25 16:59:41"
+        "last_updated": "2026-10-12 22:44:11"
     },
     "Amaze": {
         "url": "https://www.cardekho.com/honda/amaze",
@@ -27,7 +27,7 @@
     "Sierra": {
         "url": "https://www.cardekho.com/carmodels/Tata/Tata_Sierra",
         "source": "sitemap",
-        "last_updated": "2026-09-25 17:07:00"
+        "last_updated": "2026-10-12 22:59:28"
     },
     "Curvv": {
         "url": "https://www.cardekho.com/tata/curvv",
@@ -227,7 +227,7 @@
     "Punch.ev": {
         "url": "https://www.cardekho.com/tata/punch-ev",
         "source": "sitemap",
-        "last_updated": "2026-09-25 17:07:38"
+        "last_updated": "2026-10-12 22:44:11"
     },
     "Tiago.ev": {
         "url": "https://www.cardekho.com/tata/tiago-ev",
@@ -252,7 +252,7 @@
     "Sierra.ev": {
         "url": "https://www.cardekho.com/carmodels/Tata/Tata_Sierra_EV",
         "source": "sitemap",
-        "last_updated": "2026-09-25 17:07:43"
+        "last_updated": "2026-10-12 22:59:29"
     },
     "\u00eb-C3": {
         "url": "https://www.cardekho.com/citroen/ec3",
@@ -270,9 +270,9 @@
         "last_updated": "2026-09-25 17:07:45"
     },
     "BE 6": {
-        "url": "https://www.cardekho.com/overview/Mahindra_BE_6/Mahindra_BE_6_FE_79kWh.htm",
+        "url": "https://www.cardekho.com/mahindra/be-6-sporteq",
         "source": "sitemap",
-        "last_updated": "2026-09-29 21:29:50"
+        "last_updated": "2026-10-07 06:52:20"
     },
     "XEV 9e": {
         "url": "https://www.cardekho.com/mahindra/xev-9e",

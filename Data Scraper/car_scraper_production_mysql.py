@@ -23,6 +23,13 @@ import urllib.request
 import urllib.error
 
 try:
+    import openpyxl
+    from openpyxl.styles import Font
+except ImportError:
+    openpyxl = None
+    Font = None
+
+try:
     import requests
 except ImportError:
     requests = None
@@ -40,53 +47,71 @@ except ImportError:
 BASE_URL = "https://www.cardekho.com"
 DEBUG_DIR = Path("debug_captures")
 
+# -------------------------------------------------------------
+# EXCEL EXPORT MASTER SWITCH
+# -------------------------------------------------------------
+# Set to True  -> Scrapes and saves directly into Variant_Features_ICE.xlsx (or EV)
+# Set to False -> Saves ONLY to SQLite database, Excel is completely untouched.
+ENABLE_EXCEL_EXPORT = True
+EXCEL_ICE_FILE = "Variant_Features_ICE.xlsx"
+EXCEL_EV_FILE = "Variant_Features_EV.xlsx"
+
 # ---------------------------------------
 # CAR NAMES TO SCRAPE
 # ---------------------------------------
 
 COMPANY_MODELS = {
     "TATA": {
-        "Punch", "Nexon", "Sierra", "Altroz", "Harrier", "Safari", "Tiago", "Tigor", "Curvv", "Aeris"
+        #"Punch", 
+        #"Nexon", 
+        "Sierra", 
+        #"Altroz", 
+        #"Harrier", 
+        #"Safari", 
+        #"Tiago", 
+        #"Tigor", 
+        #"Curvv", 
+        #"Aeris"
     },
-    "HYUNDAI": {
-        "Exter", "Venue", "Creta", "i20", "i20 N Line", "Alcazar", "Grand i10 Nios", "Aura"
-    },
-    "MARUTI SUZUKI": {
-        "Fronx", "Brezza", "Grand Vitara", "Baleno", "Wagon R", "Celerio", "Swift", "Dzire", "Victoris"
-    },
-    "RENAULT": {
-        "Kiger", "Duster"
-    },
-    "NISSAN": {
-        "Magnite"
-    },
-    "TOYOTA": {
-        "Urban Cruiser Taisor", "Urban Cruiser Hyryder", "Glanza"
-    },
-    "KIA": {
-        "Sonet", "Seltos"
-    },
-    "MAHINDRA": {
-        "3XO", "Scorpio-N", "XUV 7XO"
-    },
-    "SKODA": {
-        "Kushaq"
-    },
-    "VOLKSWAGEN": {
-        "Taigun"
-    },
-    "JEEP": {
-        "Compass"
-    },
-    "MG MOTOR": {
-        "Hector Plus", "Astor"
-    },
-    "HONDA": {
-        "Amaze", "Elevate"
-    },
-    "CITROEN": {
-        "Basalt"
-    }
+    # "HYUNDAI": {
+    #     "Exter", "Venue", "Creta", "i20", "i20 N Line", "Alcazar", "Grand i10 Nios", "Aura"
+    # },
+    # "MARUTI SUZUKI": {
+    #     "Fronx", "Brezza", "Grand Vitara", "Baleno", "Wagon R", "Celerio", "Swift", "Dzire", "Victoris"
+    # },
+    # "RENAULT": {
+    #     "Kiger", "Duster"
+    # },
+    # "NISSAN": {
+    #     "Magnite"
+    # },
+    # "TOYOTA": {
+    #     "Urban Cruiser Taisor", "Urban Cruiser Hyryder", "Glanza"
+    # },
+    # "KIA": {
+    #     "Sonet", "Seltos"
+    # },
+    # "MAHINDRA": {
+    #     "3XO", "Scorpio-N", "XUV 7XO"
+    # },
+    # "SKODA": {
+    #     "Kushaq"
+    # },
+    # "VOLKSWAGEN": {
+    #     "Taigun"
+    # },
+    # "JEEP": {
+    #     "Compass"
+    # },
+    # "MG MOTOR": {
+    #     "Hector Plus", "Astor"
+    # },
+    # "HONDA": {
+    #     "Amaze", "Elevate"
+    # },
+    # "CITROEN": {
+    #     "Basalt"
+    # }
 }
 
 # ---------------------------------------
@@ -95,32 +120,38 @@ COMPANY_MODELS = {
 
 EV_MODELS = {
     "TATA": {
-        "Punch.ev", "Nexon.ev", "Curvv.ev", "Tiago.ev", "Harrier.ev", "Tigor.ev", "Sierra.ev"
+        #"Punch.ev", 
+        #"Nexon.ev", 
+        #"Curvv.ev", 
+        #"Tiago.ev", 
+        #"Harrier.ev", 
+        #"Tigor.ev", 
+        "Sierra.ev"
     },
-    "CITROEN": {
-        "ë-C3"
-    },
-    "MAHINDRA": {
-        "XUV400 EV", "XUV 3XO EV", "BE 6", "XEV 9e"
-    },
-    "MG MOTOR": {
-        "ZS EV", "Windsor EV", "Comet EV"
-    },
-    "HYUNDAI": {
-        "Creta Electric"
-    },
-    "MARUTI SUZUKI": {
-        "e Vitara"
-    },
-    "VINFAST": {
-        "VF7", "VF6"
-    },
-    "TOYOTA": {
-        "Urban Cruiser Ebella"
-    },
-    "BYD": {
-        "Atto 3"
-    }
+    # "CITROEN": {
+    #     "ë-C3"
+    # },
+    # "MAHINDRA": {
+    #     "XUV400 EV", "XUV 3XO EV", "BE 6", "XEV 9e"
+    # },
+    # "MG MOTOR": {
+    #     "ZS EV", "Windsor EV", "Comet EV"
+    # },
+    # "HYUNDAI": {
+    #     "Creta Electric"
+    # },
+    # "MARUTI SUZUKI": {
+    #     "e Vitara"
+    # },
+    # "VINFAST": {
+    #     "VF7", "VF6"
+    # },
+    # "TOYOTA": {
+    #     "Urban Cruiser Ebella"
+    # },
+    # "BYD": {
+    #     "Atto 3"
+    # }
 }
 
 # ---------------------------------------
@@ -396,19 +427,19 @@ def discover_variant_sitemap():
 def fetch_model_groups():
     """Downloads the variant sitemap (or loads from cache) and groups every real, 
     live variant URL by its Brand_Model token."""
-    CACHE_FILE = "sitemap_cache.json"
+    CACHE_FILE = Path(__file__).resolve().parent / "sitemap_cache.json"
     CACHE_EXPIRY = 24 * 60 * 60  # 24 hours
     
-    # 1. Cache Check (COMMENTED OUT FOR TESTING)
-    # if os.path.exists(CACHE_FILE):
-    #     try:
-    #         with open(CACHE_FILE, "r") as f:
-    #             cached_data = json.load(f)
-    #         if time.time() - cached_data.get("timestamp", 0) < CACHE_EXPIRY:
-    #             print(f"Using cached sitemap data from {CACHE_FILE}...")
-    #             return cached_data.get("model_groups", {})
-    #     except Exception as e:
-    #         print(f"    [Cache read failed]: {e}")
+    # 1. Cache Check
+    if CACHE_FILE.exists():
+        try:
+            with open(CACHE_FILE, "r", encoding="utf-8") as f:
+                cached_data = json.load(f)
+            if time.time() - cached_data.get("timestamp", 0) < CACHE_EXPIRY:
+                print(f"Using cached sitemap data from {CACHE_FILE.name}...")
+                return cached_data.get("model_groups", {})
+        except Exception as e:
+            print(f"    [Cache read failed]: {e}")
 
     # print(f"Fetching {SITEMAP_URL} (this may take a moment, it can be large)...")
     
@@ -445,12 +476,12 @@ def fetch_model_groups():
     
     # 4. Save Cache
     try:
-        with open(CACHE_FILE, "w") as f:
+        with open(CACHE_FILE, "w", encoding="utf-8") as f:
             json.dump({
                 "timestamp": time.time(),
                 "model_groups": groups
             }, f)
-        print(f"Saved sitemap data to cache ({CACHE_FILE}).")
+        print(f"Saved sitemap data to cache ({CACHE_FILE.name}).")
     except Exception as e:
         print(f"    [Cache write failed]: {e}")
         
@@ -606,19 +637,15 @@ def resolve_car_url(car_name, model_groups, registry=None):
             if registry is not None:
                 prev = registry.get(car_name)
                 if prev and (prev.get("source") != "sitemap" or prev.get("url") != url):
-                    print(f"    [Sitemap Sync] '{car_name}' is now active in sitemap! Upgraded from {prev.get('source')} to sitemap.")
-                    registry[car_name] = {
-                        "url": url,
-                        "source": "sitemap",
-                        "last_updated": datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-                    }
-                    save_url_registry(registry)
-                elif not prev:
-                    registry[car_name] = {
-                        "url": url,
-                        "source": "sitemap",
-                        "last_updated": datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-                    }
+                    print(f"    [Sitemap Sync] '{car_name}' URL/source updated! ({prev.get('source')} -> sitemap)")
+                
+                # ALWAYS update URL, source, and last_updated timestamp on every run
+                registry[car_name] = {
+                    "url": url,
+                    "source": "sitemap",
+                    "last_updated": datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+                }
+                save_url_registry(registry)
             return url
 
     # 2. FALLBACK: Registry check (only if not found in sitemap)
@@ -626,7 +653,15 @@ def resolve_car_url(car_name, model_groups, registry=None):
         entry = registry[car_name]
         fallback_url = entry.get("url") if isinstance(entry, dict) else str(entry)
         source = entry.get("source", "manual") if isinstance(entry, dict) else "manual"
-        print(f"    [Registry Fallback] '{car_name}' not yet in sitemap; using verified {source} link: {fallback_url}")
+        
+        # ALWAYS update last_updated timestamp on every run
+        registry[car_name] = {
+            "url": fallback_url,
+            "source": source,
+            "last_updated": datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        }
+        save_url_registry(registry)
+        print(f"    [Registry Fallback] '{car_name}' verified via {source} link (checked now): {fallback_url}")
         return fallback_url
 
     return None
@@ -879,9 +914,198 @@ def save_to_db_4nf(company, model_name, variant_name, price, tag, features, v_ty
         cursor.close()
         conn.close()
 
+# -------------------------------------------------------------
+# EXCEL EXPORT (EXACT MATCH FOR Variant_Features_ICE.xlsx)
+# -------------------------------------------------------------
+
+def format_price_for_excel(raw_price):
+    """Formats price strings to match Variant_Features_ICE.xlsx format (e.g. '₹8.35 Lakh')."""
+    if raw_price is None:
+        return "Not Available"
+    p_str = str(raw_price).replace("*", "").replace("₹", "").strip()
+    if not p_str or p_str.lower() in ("n/a", "none"):
+        return "Not Available"
+    m = re.search(r"(\d+\.?\d*)", p_str)
+    if m:
+        num = m.group(1)
+        return f"₹{num} Lakh" if "lakh" in p_str.lower() or float(num) < 1000 else f"₹{num}"
+    return f"₹{p_str}"
+
+
+def format_value_for_excel(val):
+    """Converts boolean indicators to checkmark (\u2714) and cross (\u2716), preserving text specs."""
+    if val is None:
+        return "Not Available"
+    v_clean = str(val).strip()
+    if v_clean.lower() in ("yes", "true"):
+        return "✔"  # \u2714
+    if v_clean.lower() in ("no", "false"):
+        return "✖"  # \u2716
+    if not v_clean or v_clean.lower() in ("none", "null", "n/a"):
+        return "Not Available"
+    return v_clean
+
+
+def save_model_to_excel(company: str, model: str, model_data: dict, v_type: str = "ICE"):
+    """
+    Saves or updates scraped model variants and features in Variant_Features_ICE.xlsx
+    (or Variant_Features_EV.xlsx for EV), maintaining 100% exact format parity:
+      - Sheet per Company (uppercase, e.g. TATA, HYUNDAI)
+      - Bold Header: ['Model Name', 'Feature Category', 'Feature', <Variant 1>, <Variant 2>, ...]
+      - Alphabetical Feature Categories with 'PRICE' in alphabetical position and 'TAG' at the end
+      - Category label printed only on the first row of each category (None for subsequent rows)
+      - Values: '✔' for Yes, '✖' for No, '₹X.XX Lakh' for Price, exact text specs otherwise
+      - Separator blank row after each car model block
+      - Updates existing model block in-place or appends if new
+    """
+    if not openpyxl:
+        print("    [Excel Warning] openpyxl library not installed. Skipping Excel export.")
+        return
+
+    script_dir = Path(__file__).resolve().parent
+    target_filename = EXCEL_EV_FILE if str(v_type).upper() == "EV" else EXCEL_ICE_FILE
+    excel_path = script_dir / target_filename
+
+    if excel_path.exists():
+        wb = openpyxl.load_workbook(str(excel_path))
+    else:
+        wb = openpyxl.Workbook()
+        if "Sheet" in wb.sheetnames:
+            wb.remove(wb["Sheet"])
+
+    sheet_name = company.upper().strip()
+    if sheet_name in wb.sheetnames:
+        ws = wb[sheet_name]
+    else:
+        if "Sheet" in wb.sheetnames and len(wb.sheetnames) == 1:
+            ws = wb["Sheet"]
+            ws.title = sheet_name
+        else:
+            ws = wb.create_sheet(title=sheet_name)
+
+    sorted_variants = sorted(model_data.keys())
+    if not sorted_variants:
+        return
+
+    # 1. Collect all categories, features, and values for this model
+    cat_features = {}
+    feat_lookup = {}  # (variant, category, feature) -> value
+
+    for v_name, v_info in model_data.items():
+        price = v_info.get("price", "Not Available")
+        tag = v_info.get("tag", "Not Available")
+
+        # PRICE and TAG categories
+        cat_features.setdefault("PRICE", set()).add("Price")
+        feat_lookup[(v_name, "PRICE", "Price")] = price
+
+        cat_features.setdefault("TAG", set()).add("Tag")
+        feat_lookup[(v_name, "TAG", "Tag")] = tag
+
+        for f in v_info.get("features", []):
+            cat = str(f.get("category", "Other")).strip()
+            feat = str(f.get("feature", "")).strip()
+            val = f.get("value", "Not Available")
+            if feat:
+                cat_features.setdefault(cat, set()).add(feat)
+                feat_lookup[(v_name, cat, feat)] = val
+
+    # Sort categories: alphabetical, with TAG placed at the very end
+    other_cats = sorted([c for c in cat_features.keys() if c != "TAG"])
+    ordered_cats = other_cats + (["TAG"] if "TAG" in cat_features else [])
+
+    # 2. Build rows for this model's block
+    block_rows = []
+    # Header Row (Bold)
+    header_row = ["Model Name", "Feature Category", "Feature"] + sorted_variants
+    block_rows.append((header_row, True))
+
+    # Data Rows
+    for cat in ordered_cats:
+        sorted_feats = sorted(cat_features[cat])
+        first_feat = True
+        for feat in sorted_feats:
+            cat_label = cat if first_feat else None
+            first_feat = False
+
+            row_vals = [model, cat_label, feat]
+            for v_name in sorted_variants:
+                raw_val = feat_lookup.get((v_name, cat, feat), "Not Available")
+                if cat == "PRICE" and feat == "Price":
+                    val_formatted = format_price_for_excel(raw_val)
+                elif cat == "TAG" and feat == "Tag":
+                    val_formatted = str(raw_val).strip() if raw_val and str(raw_val).strip() else "Not Available"
+                else:
+                    val_formatted = format_value_for_excel(raw_val)
+                row_vals.append(val_formatted)
+
+            block_rows.append((row_vals, False))
+
+    # Blank separator row after model block
+    block_rows.append(([None] * len(header_row), False))
+
+    # 3. Check if model block already exists in sheet
+    start_r = None
+    end_r = None
+    r = 1
+    while r <= ws.max_row:
+        if ws.cell(r, 1).value == "Model Name":
+            next_m = ws.cell(r + 1, 1).value
+            if next_m and str(next_m).strip().lower() == str(model).strip().lower():
+                start_r = r
+                scan_r = r + 1
+                while scan_r <= ws.max_row:
+                    if ws.cell(scan_r, 1).value == "Model Name":
+                        break
+                    scan_r += 1
+                end_r = scan_r - 1
+                while end_r > start_r and all(ws.cell(end_r, c).value is None for c in range(1, ws.max_column + 1)):
+                    end_r -= 1
+                # If followed by a blank separator row, include it in deletion to preserve single-row spacing
+                if end_r + 1 <= ws.max_row and all(ws.cell(end_r + 1, c).value is None for c in range(1, min(10, ws.max_column + 1))):
+                    end_r += 1
+                break
+        r += 1
+
+    bold_font = Font(bold=True)
+    regular_font = Font(bold=False)
+
+    if start_r is not None and end_r is not None:
+        print(f"    [Excel] Updating existing '{model}' block in {target_filename} (Rows {start_r}-{end_r})...")
+        ws.delete_rows(start_r, end_r - start_r + 1)
+        insert_at = start_r
+    else:
+        # Check if worksheet is empty (only default row 1 with None values)
+        is_empty = (ws.max_row <= 1 and all(ws.cell(1, col).value is None for col in range(1, 10)))
+        if is_empty:
+            insert_at = 1
+        else:
+            insert_at = ws.max_row + 1
+            if ws.max_row >= 1 and ws.cell(ws.max_row, 1).value is not None:
+                ws.cell(insert_at, 1).value = None
+                insert_at += 1
+        print(f"    [Excel] Appending new '{model}' block in {target_filename} at Row {insert_at}...")
+
+    ws.insert_rows(insert_at, amount=len(block_rows))
+    for idx, (row_data, is_b) in enumerate(block_rows):
+        cur_row = insert_at + idx
+        for col_idx, cell_val in enumerate(row_data, start=1):
+            cell = ws.cell(cur_row, col_idx)
+            cell.value = cell_val
+            cell.font = bold_font if is_b else regular_font
+
+    # Ensure no leading blank rows exist at the top of the worksheet
+    while ws.max_row > 1 and all(ws.cell(1, col).value is None for col in range(1, min(15, ws.max_column + 1))):
+        ws.delete_rows(1, 1)
+
+    try:
+        wb.save(str(excel_path))
+        print(f"    [Excel Success] Saved '{model}' ({len(sorted_variants)} variants, {len(block_rows)} rows) into {target_filename}!")
+    except PermissionError:
+        print(f"    [Excel Warning] Permission denied for '{target_filename}'. Please close the file in Excel so it can be saved!")
+
 # ---------------------------------------
 # SCRAPER CLASS
-
 # ---------------------------------------
 
 
@@ -965,8 +1189,58 @@ class FeatureScraper:
         # 1. NEW CARDEKHO STRUCTURE: Extract variants via JSON-LD schema
         # (Fastest, 100% reliable, captures exact variant URLs and prices)
         # -------------------------------------------------------------
+        content = self.page.content()
+
+        # -------------------------------------------------------------
+        # 0. EXTRACT TAGS & BADGES FROM CARDEKHO PAGE STATE
+        # (Captures: Base Model, Top Model, Top Selling, Top Pick, Recently Launched, Waiting Period)
+        # -------------------------------------------------------------
+        variant_tags_map = {}
+        variant_waiting_map = {}
         try:
-            content = self.page.content()
+            m_state = re.search(r'window\.__INITIAL_STATE__\s*=\s*(\{.*?\});\s*(?:window\.|\n|<)', content, re.DOTALL)
+            if m_state:
+                state_data = json.loads(m_state.group(1))
+                variant_list = state_data.get("variantTable", {}).get("variantList", [])
+                for v in variant_list:
+                    v_title = (v.get("title") or v.get("carVariantId") or "").strip()
+                    v_slug = (v.get("variantSlug") or "").strip().lower()
+
+                    tags = []
+                    # 1. Lifecycle & Popularity tags
+                    if v.get("isRecentLaunch") and "Recently Launched" not in tags:
+                        tags.append("Recently Launched")
+                    if v.get("topSelling") and "Top Selling" not in tags:
+                        tags.append("Top Selling")
+                    if v.get("topPickVariant") and "Top Pick" not in tags and "Best Pick" not in tags:
+                        tags.append("Top Pick")
+
+                    # 2. Hierarchy tags (Base Model, Top Model, etc.)
+                    raw_tag = v.get("tag")
+                    if raw_tag and str(raw_tag).strip().lower() not in ("none", "null", "not available", ""):
+                        clean_t = str(raw_tag).strip()
+                        if clean_t not in tags:
+                            tags.append(clean_t)
+
+                    tag_str = ", ".join(tags) if tags else "Not Available"
+                    waiting = v.get("waitingPeriod") or "Not Available"
+
+                    if v_title:
+                        clean_k = re.sub(r'[^a-z0-9]', '', v_title.lower())
+                        variant_tags_map[clean_k] = tag_str
+                        variant_waiting_map[clean_k] = waiting
+                    if v_slug:
+                        slug_k = re.sub(r'[^a-z0-9]', '', v_slug)
+                        variant_tags_map[slug_k] = tag_str
+                        variant_waiting_map[slug_k] = waiting
+        except Exception as e:
+            print(f"    [Tags Parse Info]: {e}")
+
+        # -------------------------------------------------------------
+        # 1. NEW CARDEKHO STRUCTURE: Extract variants via JSON-LD schema
+        # (Fastest, 100% reliable, captures exact variant URLs and prices)
+        # -------------------------------------------------------------
+        try:
             json_scripts = re.findall(r'<script[^>]*type=["\']application/ld\+json["\'][^>]*>(.*?)</script>', content, re.DOTALL | re.IGNORECASE)
             json_variants = []
             for js in json_scripts:
@@ -975,12 +1249,6 @@ class FeatureScraper:
                         data = json.loads(js)
                         items = data if isinstance(data, list) else data.get("@graph", [data])
                         for it in items:
-                            # [AUTOMATION COMMENTED OUT]: Website JSON-LD bodyType segment override
-                            # if "bodyType" in it and (not self.segment or self.segment == "Unknown"):
-                            #     bt = str(it.get("bodyType", "")).lower()
-                            #     if "suv" in bt: self.segment = normalize_segment("Sub-Compact SUV")
-                            #     elif "hatchback" in bt: self.segment = normalize_segment("Hatchback")
-                            #     elif "sedan" in bt: self.segment = normalize_segment("Sedan")
                             if "hasVariant" in it and isinstance(it["hasVariant"], list):
                                 for v in it["hasVariant"]:
                                     v_name = v.get("name", "").strip()
@@ -995,13 +1263,19 @@ class FeatureScraper:
                                     clean_name = re.sub(r'^(?:' + re.escape(self.company) + r')\s+', '', v_name, flags=re.IGNORECASE).strip()
                                     if not clean_name.lower().startswith(self.model_name.lower()):
                                         clean_name = f"{self.model_name} {clean_name}"
+
+                                    clean_k = re.sub(r'[^a-z0-9]', '', clean_name.lower())
+                                    url_slug = re.sub(r'[^a-z0-9]', '', v_url.split("/")[-1].replace(".htm", "").lower())
+                                    matched_tag = variant_tags_map.get(clean_k, variant_tags_map.get(url_slug, "Not Available"))
+                                    matched_waiting = variant_waiting_map.get(clean_k, variant_waiting_map.get(url_slug, "Not Available"))
                                     
                                     if v_url:
-                                        json_variants.append([clean_name, v_url, v_price, "Not Available", "Not Available"])
+                                        json_variants.append([clean_name, v_url, v_price, matched_tag, matched_waiting])
                     except Exception:
                         continue
             if json_variants:
-                print(f"    [Success] Extracted {len(json_variants)} variants from JSON-LD schema.")
+                tagged_count = sum(1 for v in json_variants if v[3] != "Not Available")
+                print(f"    [Success] Extracted {len(json_variants)} variants from JSON-LD schema (with {tagged_count} active tags).")
                 return json_variants
         except Exception as e:
             print(f"    [JSON-LD parsing error]: {e}")
@@ -1083,12 +1357,19 @@ class FeatureScraper:
                         if not clean_name.lower().startswith(self.model_name.lower()):
                             clean_name = f"{self.model_name} {clean_name}"
 
-                        card_data.append([clean_name, href, price, tag, "Not Available"])
+                        clean_k = re.sub(r'[^a-z0-9]', '', clean_name.lower())
+                        url_slug = re.sub(r'[^a-z0-9]', '', href.split("/")[-1].replace(".htm", "").lower()) if href else ""
+                        if tag == "Not Available":
+                            tag = variant_tags_map.get(clean_k, variant_tags_map.get(url_slug, "Not Available"))
+                        waiting = variant_waiting_map.get(clean_k, variant_waiting_map.get(url_slug, "Not Available"))
+
+                        card_data.append([clean_name, href, price, tag, waiting])
                     except Exception as card_err:
                         continue
 
                 if card_data:
-                    print(f"    [Success] Extracted {len(card_data)} variants from DOM .vCard elements.")
+                    tagged_count = sum(1 for v in card_data if v[3] != "Not Available")
+                    print(f"    [Success] Extracted {len(card_data)} variants from DOM .vCard elements (with {tagged_count} active tags).")
                     return card_data
         except Exception as e:
             print(f"    [DOM .vCard extraction error]: {e}")
@@ -1151,6 +1432,14 @@ class FeatureScraper:
                 }
                 return data;
             }""")
+
+            # Enrich tags and waiting period with variant_tags_map
+            for v in variant_links:
+                clean_k = re.sub(r'[^a-z0-9]', '', v[0].lower())
+                url_slug = re.sub(r'[^a-z0-9]', '', v[1].split("/")[-1].replace(".htm", "").lower()) if v[1] else ""
+                if v[3] == "Not Available":
+                    v[3] = variant_tags_map.get(clean_k, variant_tags_map.get(url_slug, "Not Available"))
+                v[4] = variant_waiting_map.get(clean_k, variant_waiting_map.get(url_slug, "Not Available"))
         except Exception as e:
             print(f"    [Variant extraction failed via JS] {e}")
 
@@ -1255,15 +1544,30 @@ def process_mapping_sql(mapping, v_type):
                 scraper.close()
                 continue
 
+            model_data = {}  # Collect scraped data for Excel export
             for variant_name, url, price, tag, waiting in variants:
                 print(f"    - Variant: {variant_name}")
                 try:
                     features = scraper.get_features(variant_name, url, price, tag, waiting)
                     save_to_db_4nf(company, model, variant_name, price, tag, features, v_type, scraper.segment)
+                    
+                    if ENABLE_EXCEL_EXPORT:
+                        model_data[variant_name] = {
+                            "price": price,
+                            "tag": tag,
+                            "features": features
+                        }
                     time.sleep(1)
                 except Exception as e:
                     print(f"    [Failed to get features for {variant_name}] {e}")
                     continue
+
+            # Save this model's variants into Excel matching Variant_Features_ICE.xlsx exact format
+            if ENABLE_EXCEL_EXPORT and model_data:
+                try:
+                    save_model_to_excel(company, model, model_data, v_type)
+                except Exception as ex_err:
+                    print(f"    [Excel Save Failed for {model}]: {ex_err}")
 
             scraper.close()
 
