@@ -1,0 +1,339 @@
+{
+  "purpose": "Read-only sitemap discovery check. Does not establish historical fitment dates, page correctness, or data-reuse permission.",
+  "sitemaps": [
+    {
+      "url": "https://www.cardekho.com/sitemap.xml",
+      "checked_at_utc": "2026-10-19T03:57:24.846191+00:00",
+      "http_status": 200,
+      "final_url": "https://www.cardekho.com/sitemap.xml",
+      "content_type": "application/xml",
+      "result": "OK",
+      "bytes": 6387,
+      "sha256": "c55dee0c3de721fd32f1cb62e58aa35947d46478e0eda9c3c6e12a2f0f3cd3e1",
+      "root_kind": "sitemapindex",
+      "entries": 49,
+      "target_matches": {
+        "creta_2020_2024": {
+          "count": 0,
+          "examples": []
+        },
+        "seltos_2019_2023": {
+          "count": 0,
+          "examples": []
+        },
+        "city_2020_2023": {
+          "count": 0,
+          "examples": []
+        }
+      },
+      "year_range_url_count": 0,
+      "year_range_examples": [],
+      "archive_named_links": [],
+      "relevant_model_examples": [],
+      "local_xml": "cardekho_sitemap_audit\\sitemap.xml",
+      "child_sitemaps": [
+        "https://www.cardekho.com/car-model-variant-sitemap.xml",
+        "https://www.cardekho.com/upcoming-model-variant-sitemap.xml",
+        "https://www.cardekho.com/usedcars-sitemap.xml",
+        "https://www.cardekho.com/dealers-sc-cc-sitemap.xml",
+        "https://www.cardekho.com/carreviews-sitemap.xml",
+        "https://www.cardekho.com/car-videos-sitemap.xml",
+        "https://www.cardekho.com/brochure-sitemap.xml",
+        "https://www.cardekho.com/google-car-news-sitemap.xml",
+        "https://www.cardekho.com/google-hindi-car-news-sitemap.xml",
+        "https://www.cardekho.com/car-model-price-sitemap.xml",
+        "https://www.cardekho.com/carcompare-sitemap.xml",
+        "https://www.cardekho.com/carcompare-sitemap-hi.xml",
+        "https://www.cardekho.com/carcompare-sitemap-ta.xml",
+        "https://www.cardekho.com/carcompare-sitemap-kn.xml",
+        "https://www.cardekho.com/carcompare-sitemap-ml.xml",
+        "https://www.cardekho.com/carcompare-sitemap-te.xml",
+        "https://www.cardekho.com/video-sitemap.xml",
+        "https://www.cardekho.com/image-sitemap.xml",
+        "https://www.cardekho.com/picture-sitemap.xml",
+        "https://www.cardekho.com/road-test-sitemap.xml",
+        "https://www.cardekho.com/service-cost-spare-part-sitemap.xml",
+        "https://www.cardekho.com/features-stories-sitemap.xml",
+        "https://www.cardekho.com/driving-school-sitemap.xml",
+        "https://www.cardekho.com/car-model-deep-linking-sitemap.xml",
+        "https://www.cardekho.com/car-model-emi-sitemap.xml",
+        "https://www.cardekho.com/new-cars-indexed-url.xml",
+        "https://www.cardekho.com/service-center-sitemap.xml",
+        "https://www.cardekho.com/charging-station-sitemap.xml",
+        "https://www.cardekho.com/color-detail-sitemap.xml",
+        "https://www.cardekho.com/cardekho-usedcar-sitemap/city-bodytype.xml",
+        "https://www.cardekho.com/cardekho-usedcar-sitemap/city-transmission.xml",
+        "https://www.cardekho.com/cardekho-usedcar-sitemap/city-fuel.xml",
+        "https://www.cardekho.com/cardekho-usedcar-sitemap/city-model.xml",
+        "https://www.cardekho.com/cardekho-usedcar-sitemap/city-brand.xml",
+        "https://www.cardekho.com/cardekho-usedcar-sitemap/used-car-urls.xml",
+        "https://www.cardekho.com/cardekho-usedcar-sitemap/city.xml",
+        "https://www.cardekho.com/cardekho-usedcar-sitemap/other.xml",
+        "https://www.cardekho.com/webstory.xml",
+        "https://www.cardekho.com/fuel-stations.xml",
+        "https://www.cardekho.com/fuel-price.xml",
+        "https://www.cardekho.com/google-all-car-news-detail-sitemap.xml",
+        "https://www.cardekho.com/google-all-hindi-car-news-detail-sitemap.xml",
+        "https://www.cardekho.com/google-car-news-category-sitemap.xml",
+        "https://www.cardekho.com/google-hindi-car-news-category-sitemap.xml",
+        "https://www.cardekho.com/dealership-detail-sitemap-1.xml",
+        "https://www.cardekho.com/dealership-detail-sitemap-2.xml",
+        "https://www.cardekho.com/carreviews-sitemap-1.xml",
+        "https://www.cardekho.com/car-model-price-sitemap-1.xml",
+        "https://www.cardekho.com/google-all-car-news-detail-sitemap-1.xml"
+      ],
+      "english_overview_urls": 0,
+      "english_overview_model_groups": 0
+    },
+    {
+      "url": "https://www.cardekho.com/car-model-variant-sitemap.xml",
+      "checked_at_utc": "2026-10-19T03:57:24.860132+00:00",
+      "http_status": 200,
+      "final_url": "https://www.cardekho.com/car-model-variant-sitemap.xml",
+      "content_type": "application/xml",
+      "result": "OK",
+      "bytes": 5661644,
+      "sha256": "f0390741f32d9ff90bcc4e082f8965dd55f1c550a2c568d7c34186e341f9a5a5",
+      "root_kind": "urlset",
+      "entries": 20856,
+      "target_matches": {
+        "creta_2020_2024": {
+          "count": 0,
+          "examples": []
+        },
+        "seltos_2019_2023": {
+          "count": 0,
+          "examples": []
+        },
+        "city_2020_2023": {
+          "count": 0,
+          "examples": []
+        }
+      },
+      "year_range_url_count": 0,
+      "year_range_examples": [],
+      "archive_named_links": [],
+      "relevant_model_examples": [
+        "https://www.cardekho.com/honda/city",
+        "https://www.cardekho.com/hi/honda/city",
+        "https://www.cardekho.com/te/honda/city",
+        "https://www.cardekho.com/ta/honda/city",
+        "https://www.cardekho.com/ml/honda/city",
+        "https://www.cardekho.com/kn/honda/city",
+        "https://www.cardekho.com/honda/city/mileage",
+        "https://www.cardekho.com/hi/honda/city/mileage"
+      ],
+      "local_xml": "cardekho_sitemap_audit\\car-model-variant-sitemap.xml",
+      "english_overview_urls": 2149,
+      "english_overview_model_groups": 296
+    },
+    {
+      "url": "https://www.cardekho.com/car-model-price-sitemap.xml",
+      "checked_at_utc": "2026-10-19T03:57:25.080632+00:00",
+      "http_status": 200,
+      "final_url": "https://www.cardekho.com/car-model-price-sitemap.xml",
+      "content_type": "application/xml",
+      "result": "OK",
+      "bytes": 7714835,
+      "sha256": "03bac2cd0609a440168a3b2f068640c74b52e8ac14d09714cc64acaf495c0e56",
+      "root_kind": "urlset",
+      "entries": 49557,
+      "target_matches": {
+        "creta_2020_2024": {
+          "count": 0,
+          "examples": []
+        },
+        "seltos_2019_2023": {
+          "count": 0,
+          "examples": []
+        },
+        "city_2020_2023": {
+          "count": 0,
+          "examples": []
+        }
+      },
+      "year_range_url_count": 0,
+      "year_range_examples": [],
+      "archive_named_links": [],
+      "relevant_model_examples": [
+        "https://www.cardekho.com/honda/city/price-in-agra",
+        "https://www.cardekho.com/honda/city/price-in-ahmedabad",
+        "https://www.cardekho.com/honda/city/price-in-ahmednagar",
+        "https://www.cardekho.com/honda/city/price-in-ajmer",
+        "https://www.cardekho.com/honda/city/price-in-akola",
+        "https://www.cardekho.com/honda/city/price-in-alappuzha",
+        "https://www.cardekho.com/honda/city/price-in-aligarh",
+        "https://www.cardekho.com/honda/city/price-in-allahabad"
+      ],
+      "local_xml": "cardekho_sitemap_audit\\car-model-price-sitemap.xml",
+      "english_overview_urls": 0,
+      "english_overview_model_groups": 0
+    },
+    {
+      "url": "https://www.cardekho.com/car-model-deep-linking-sitemap.xml",
+      "checked_at_utc": "2026-10-19T03:57:26.777065+00:00",
+      "http_status": 200,
+      "final_url": "https://www.cardekho.com/car-model-deep-linking-sitemap.xml",
+      "content_type": "application/xml",
+      "result": "OK",
+      "bytes": 1283090,
+      "sha256": "003dcbf4d4d48abf647b5a37999773267f1cbc6cb266fc4afa91c964eb776f7c",
+      "root_kind": "urlset",
+      "entries": 1776,
+      "target_matches": {
+        "creta_2020_2024": {
+          "count": 0,
+          "examples": []
+        },
+        "seltos_2019_2023": {
+          "count": 0,
+          "examples": []
+        },
+        "city_2020_2023": {
+          "count": 0,
+          "examples": []
+        }
+      },
+      "year_range_url_count": 0,
+      "year_range_examples": [],
+      "archive_named_links": [],
+      "relevant_model_examples": [
+        "https://www.cardekho.com/honda/city",
+        "https://www.cardekho.com/hi/honda/city",
+        "https://www.cardekho.com/te/honda/city",
+        "https://www.cardekho.com/ta/honda/city",
+        "https://www.cardekho.com/ml/honda/city",
+        "https://www.cardekho.com/kn/honda/city",
+        "https://www.cardekho.com/hyundai/creta",
+        "https://www.cardekho.com/hi/hyundai/creta"
+      ],
+      "local_xml": "cardekho_sitemap_audit\\car-model-deep-linking-sitemap.xml",
+      "english_overview_urls": 0,
+      "english_overview_model_groups": 0
+    },
+    {
+      "url": "https://www.cardekho.com/new-cars-indexed-url.xml",
+      "checked_at_utc": "2026-10-19T03:57:27.898935+00:00",
+      "http_status": 200,
+      "final_url": "https://www.cardekho.com/new-cars-indexed-url.xml",
+      "content_type": "application/xml",
+      "result": "OK",
+      "bytes": 63869,
+      "sha256": "6ac9f3716979263c979f19241fcefa5c21aecd0b7e0dcd8839d6a2f29602861e",
+      "root_kind": "urlset",
+      "entries": 228,
+      "target_matches": {
+        "creta_2020_2024": {
+          "count": 0,
+          "examples": []
+        },
+        "seltos_2019_2023": {
+          "count": 0,
+          "examples": []
+        },
+        "city_2020_2023": {
+          "count": 0,
+          "examples": []
+        }
+      },
+      "year_range_url_count": 0,
+      "year_range_examples": [],
+      "archive_named_links": [],
+      "relevant_model_examples": [],
+      "local_xml": "cardekho_sitemap_audit\\new-cars-indexed-url.xml",
+      "english_overview_urls": 0,
+      "english_overview_model_groups": 0
+    },
+    {
+      "url": "https://www.cardekho.com/brochure-sitemap.xml",
+      "checked_at_utc": "2026-10-19T03:57:28.147625+00:00",
+      "http_status": 200,
+      "final_url": "https://www.cardekho.com/brochure-sitemap.xml",
+      "content_type": "application/xml",
+      "result": "OK",
+      "bytes": 229166,
+      "sha256": "dff46dac07be86d20ab3e8eb0730af9614088d14a4e1da13e9bc6e0d017ddffe",
+      "root_kind": "urlset",
+      "entries": 1506,
+      "target_matches": {
+        "creta_2020_2024": {
+          "count": 0,
+          "examples": []
+        },
+        "seltos_2019_2023": {
+          "count": 0,
+          "examples": []
+        },
+        "city_2020_2023": {
+          "count": 0,
+          "examples": []
+        }
+      },
+      "year_range_url_count": 0,
+      "year_range_examples": [],
+      "archive_named_links": [],
+      "relevant_model_examples": [
+        "https://www.cardekho.com/honda/city/brochures",
+        "https://www.cardekho.com/hi/honda/city/brochures",
+        "https://www.cardekho.com/te/honda/city/brochures",
+        "https://www.cardekho.com/ta/honda/city/brochures",
+        "https://www.cardekho.com/ml/honda/city/brochures",
+        "https://www.cardekho.com/kn/honda/city/brochures",
+        "https://www.cardekho.com/hyundai/creta/brochures",
+        "https://www.cardekho.com/hi/hyundai/creta/brochures"
+      ],
+      "local_xml": "cardekho_sitemap_audit\\brochure-sitemap.xml",
+      "english_overview_urls": 0,
+      "english_overview_model_groups": 0
+    }
+  ],
+  "existing_scraper_cache": {
+    "timestamp_raw": 1792202667.4760664,
+    "model_groups": 296,
+    "variant_urls": 2146,
+    "year_range_groups": [],
+    "selected_groups": {
+      "Honda_City": {
+        "count": 8,
+        "examples": [
+          "https://www.cardekho.com/overview/Honda_City/Honda_City_SV.htm",
+          "https://www.cardekho.com/overview/Honda_City/Honda_City_V.htm",
+          "https://www.cardekho.com/overview/Honda_City/Honda_City_V_CVT.htm"
+        ]
+      },
+      "Hyundai_Creta": {
+        "count": 54,
+        "examples": [
+          "https://www.cardekho.com/overview/Hyundai_Creta/Hyundai_Creta_E.htm",
+          "https://www.cardekho.com/overview/Hyundai_Creta/Hyundai_Creta_EX_Summer_Edition.htm",
+          "https://www.cardekho.com/overview/Hyundai_Creta/Hyundai_Creta_EX.htm"
+        ]
+      },
+      "Hyundai_Creta_Electric": {
+        "count": 29,
+        "examples": [
+          "https://www.cardekho.com/overview/Hyundai_Creta_Electric/Hyundai_Creta_Electric_Excellence.htm",
+          "https://www.cardekho.com/overview/Hyundai_Creta_Electric/Hyundai_Creta_Electric_Excellence_DT.htm",
+          "https://www.cardekho.com/overview/Hyundai_Creta_Electric/Hyundai_Creta_Electric_Excellence_HC.htm"
+        ]
+      },
+      "Hyundai_Creta_N_Line": {
+        "count": 4,
+        "examples": [
+          "https://www.cardekho.com/overview/Hyundai_Creta_N_Line/Hyundai_Creta_N_Line_N10.htm",
+          "https://www.cardekho.com/overview/Hyundai_Creta_N_Line/Hyundai_Creta_N_Line_N10_DCT.htm",
+          "https://www.cardekho.com/overview/Hyundai_Creta_N_Line/Hyundai_Creta_N_Line_N10_DCT_Dual_Tone.htm"
+        ]
+      },
+      "Kia_Seltos": {
+        "count": 38,
+        "examples": [
+          "https://www.cardekho.com/overview/Kia_Seltos/Kia_Seltos_HTE.htm",
+          "https://www.cardekho.com/overview/Kia_Seltos/Kia_Seltos_HTE_(O).htm",
+          "https://www.cardekho.com/overview/Kia_Seltos/Kia_Seltos_HTE_Diesel.htm"
+        ]
+      }
+    }
+  },
+  "production_scraper_sha256_at_audit": "a1526208b0ffdbfdbbcccd8b54f15da7979af16918888c6eff359ab45ddc5be6"
+}

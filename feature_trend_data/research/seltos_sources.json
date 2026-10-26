@@ -1,0 +1,1321 @@
+{
+  "schema_version": "research-candidates.v1",
+  "model": "Kia Seltos",
+  "market": "India",
+  "vehicle_scope": "ICE petrol, turbo-petrol and diesel; do not mix overseas or hybrid specifications",
+  "research_date": "2026-10-18",
+  "status": "Candidates for human/source review, not accepted normalized observations",
+  "date_policy": "Retrieval, PDF metadata, filename year, launch event and fitment effective date are different fields. No absent status follows from an omitted bullet.",
+  "sources": [
+    {
+      "source_id": "kia_seltos_facelift_mobile_2023_candidate",
+      "url": "https://www.kia.com/content/dam/kia2/in/en/images/common/Kia-Seltos-16-Page-Brochure-2023_Mobile.pdf",
+      "publisher": "Kia India",
+      "title_as_extracted": "Kia Seltos 16 Page Brochure 2023_Mobile",
+      "format": "pdf",
+      "physical_pdf_pages": 20,
+      "retrieved_on": "2026-10-18",
+      "inspection_method": "Official URL opened with web PDF text extraction; page numbers below are one-based physical PDF pages",
+      "document_date": null,
+      "effective_date": null,
+      "temporal_evidence": {
+        "page": 20,
+        "section": "Brochure disclaimer / Scratch Care promotion",
+        "date_mentioned": "2023-12-31",
+        "meaning": "Promotion retail-eligibility cutoff, supporting historical era; not publication or equipment effective date",
+        "historical_gate": "Exact historical fitment endpoint unresolved"
+      },
+      "feature_candidates": [
+        {
+          "feature_id": "camera_360",
+          "page": 17,
+          "section": "GTX+/GTX+(S) feature progression; disclaimer p20",
+          "short_excerpt": "GTX+ Only",
+          "applicability": "GTX+ positive; GTX+(S) and X-Line(S) explicitly excluded by footnote; inspect inherited X-Line row p17"
+        },
+        {
+          "feature_id": "front_seat_ventilation",
+          "page": 16,
+          "section": "HTX+ additions",
+          "short_excerpt": "Front Ventilated Seats",
+          "applicability": "HTX+ positive; verify inherited higher trims and powertrain roster p18"
+        },
+        {
+          "feature_id": "wireless_phone_charging",
+          "page": 16,
+          "section": "HTX+ additions",
+          "short_excerpt": "Smartphone Wireless Charger",
+          "applicability": "HTX+ positive"
+        },
+        {
+          "feature_id": "panoramic_sunroof",
+          "page": 15,
+          "section": "HTK+ additions; HTX progression p16",
+          "short_excerpt": "G1.5T only",
+          "applicability": "HTK+ limited to turbo-petrol; HTX lists roof without that qualifier"
+        },
+        {
+          "feature_id": "adaptive_cruise_control",
+          "page": 17,
+          "section": "GTX+/GTX+(S) ADAS additions",
+          "short_excerpt": "Stop & Go",
+          "applicability": "Inspect GT/X-Line inheritance and permitted automatic configurations p18; ordinary cruise differs"
+        },
+        {
+          "feature_id": "autonomous_emergency_braking",
+          "page": 17,
+          "section": "GTX+/GTX+(S) ADAS additions",
+          "short_excerpt": "Forward Collision Avoidance Assist",
+          "applicability": "Vehicle/pedestrian/cyclist/junction-turning capability listed; warning alone is insufficient"
+        },
+        {
+          "feature_id": "electronic_stability_control",
+          "page": 14,
+          "section": "Safety package across variants, continued marketing pp8-9",
+          "short_excerpt": "ESC",
+          "applicability": "Explicit all-variant standard package; verify visual heading alignment"
+        },
+        {
+          "feature_id": "touchscreen_size",
+          "page": 15,
+          "additional_pages": [
+            16
+          ],
+          "section": "HTK technology; HTX technology",
+          "short_excerpt": "10.25",
+          "applicability": "HTK 8.0-inch; HTX 10.25-inch infotainment screen. Do not use cluster size"
+        }
+      ],
+      "quality": "Primary OEM Indian feature progression with exceptions; exact-date gate remains open",
+      "conflicts": [
+        "Same filename year appears on materially different older brochures",
+        "S editions change camera fitment",
+        "Brochure disclaimer says illustrated equipment may vary"
+      ],
+      "rights_status": "Public official download; no separate bulk redistribution licence established",
+      "accepted_for_metrics": false,
+      "downloaded_source_id": "kia_seltos_facelift_brochure",
+      "sha256": "43f7fa046eeca58cb7bfe7f6ba7b7a5ccc888fa391c41818dfdb6d61f4d2d704",
+      "stored_path": "sources/raw/kia_seltos_facelift_brochure/43f7fa046eeca58cb7bf.pdf",
+      "retrieved_at_utc": "2026-10-18T11:16:37+00:00",
+      "pdf_metadata": {
+        "/CreationDate": "D:20240119182838+09'00'",
+        "/Creator": "Adobe Illustrator 28.1 (Macintosh)",
+        "/GTS_PDFXConformance": "PDF/X-1a:2001",
+        "/GTS_PDFXVersion": "PDF/X-1:2001",
+        "/ModDate": "D:20240119220741Z",
+        "/Producer": "Adobe PDF library 17.00",
+        "/Title": "Kia Seltos 16 Page Brochure 2023_Mobile",
+        "/Trapped": "/false"
+      }
+    },
+    {
+      "source_id": "kia_seltos_facelift_mobile_2023_alternate",
+      "url": "https://www.kia.com/content/dam/kia2/in/en/our-vehicles/showroom/selto-teaser/seltos-xline/Kia_Seltos_16_Page_Brochure2023_Mobile.pdf",
+      "publisher": "Kia India",
+      "title_as_extracted": "Kia Seltos 16 Page Brochure 2023_Mobile",
+      "format": "pdf",
+      "physical_pdf_pages": 20,
+      "retrieved_on": "2026-10-18",
+      "document_date": null,
+      "effective_date": null,
+      "quality": "Alternative official historical-looking brochure. Compare bytes and complete variant roster; do not assume identical revision",
+      "accepted_for_metrics": false
+    },
+    {
+      "source_id": "kia_seltos_prefacelift_2023_filename_conflict",
+      "url": "https://www.kia.com/content/dam/kia2/in/en/our-vehicles/showroom/Seltos_16_Page_Brochure_2023_Desktop.pdf",
+      "publisher": "Kia India",
+      "title_as_extracted": "01 Seltos 16 Page Brochure 2023",
+      "format": "pdf",
+      "physical_pdf_pages": 9,
+      "retrieved_on": "2026-10-18",
+      "document_date": null,
+      "effective_date": null,
+      "inspection_locators": [
+        {
+          "page": 8,
+          "section": "Standard packs and engine/transmission roster"
+        },
+        {
+          "page": 9,
+          "section": "General disclaimer"
+        }
+      ],
+      "quality": "Official older revision; regular electric roof, distinct engine/variant scope. Filename does not prove facelift or observation date",
+      "conflicts": [
+        "Do not merge with panoramic-roof/17-function-ADAS facelift brochure",
+        "Absence of an ADAS bullet does not establish NOT_AVAILABLE"
+      ],
+      "accepted_for_metrics": false,
+      "downloaded_source_id": "kia_seltos_legacy_brochure",
+      "sha256": "b855708040f9e2b287cb88c4c0c9b40e1f651d8cc09503ca8fc29abe304743fe",
+      "stored_path": "sources/raw/kia_seltos_legacy_brochure/b855708040f9e2b287cb.pdf",
+      "retrieved_at_utc": "2026-10-18T11:16:33+00:00",
+      "pdf_metadata": {
+        "/CreationDate": "D:20230331180244+05'30'",
+        "/Creator": "Adobe Illustrator 27.2 (Macintosh)",
+        "/GTS_PDFXConformance": "PDF/X-1a:2001",
+        "/GTS_PDFXVersion": "PDF/X-1:2001",
+        "/ModDate": "D:20230410105630+05'30'",
+        "/Producer": "Adobe PDF library 17.00",
+        "/Title": "01 Seltos 16 Page Brochure 2023",
+        "/Trapped": "/False"
+      }
+    },
+    {
+      "source_id": "kia_seltos_current_mobile_2026",
+      "url": "https://www.kia.com/content/dam/kia2/in/en/our-vehicles/new-seltos/showroom/brochure/Kia_Seltos_Brochure_2026_Mobile.pdf",
+      "publisher": "Kia India",
+      "title_as_extracted": "Kia Seltos Brochure 2026_M",
+      "format": "pdf",
+      "physical_pdf_pages": 22,
+      "retrieved_on": "2026-10-18",
+      "inspection_method": "Official showroom brochure link followed; PDF text inspected. Physical page numbers are one-based",
+      "document_date": null,
+      "effective_date": null,
+      "temporal_evidence": {
+        "kind": "Current link observed on retrieval date",
+        "historical_gate": "Do not backdate this revision to January 2026 or premiere"
+      },
+      "feature_candidates": [
+        {
+          "feature_id": "camera_360",
+          "page": 18,
+          "section": "HTX(A)/GTX(A) ADAS packs",
+          "short_excerpt": "360 Degree Camera",
+          "applicability": "A packs positive; inspect inherited O/X-Line scope p19"
+        },
+        {
+          "feature_id": "front_seat_ventilation",
+          "page": 17,
+          "additional_pages": [
+            18
+          ],
+          "section": "HTK(O) conditional additions; HTX additions",
+          "short_excerpt": "Automatic only",
+          "applicability": "HTK(O) automatic only; HTX lists ventilation separately"
+        },
+        {
+          "feature_id": "wireless_phone_charging",
+          "page": 17,
+          "section": "HTK(O) premium pack",
+          "short_excerpt": "Smartphone Wireless Charger",
+          "applicability": "HTK(O) positive"
+        },
+        {
+          "feature_id": "panoramic_sunroof",
+          "page": 17,
+          "section": "HTK(O) premium pack",
+          "short_excerpt": "Dual Pane Panoramic Sunroof",
+          "applicability": "HTK(O) positive"
+        },
+        {
+          "feature_id": "adaptive_cruise_control",
+          "page": 18,
+          "section": "HTX(A)/GTX(A) ADAS packs",
+          "short_excerpt": "Stop and Go",
+          "applicability": "HTX(A) explicitly automatic only; GTX(A) roster requires configuration check p20"
+        },
+        {
+          "feature_id": "autonomous_emergency_braking",
+          "page": 18,
+          "section": "HTX(A)/GTX(A) ADAS packs",
+          "short_excerpt": "FCA",
+          "applicability": "Car/pedestrian/cyclist, direct-oncoming and junction-turning capabilities distinguished"
+        },
+        {
+          "feature_id": "electronic_stability_control",
+          "page": 19,
+          "section": "24-feature standard safety package",
+          "short_excerpt": "ESC",
+          "applicability": "Explicit standard package"
+        },
+        {
+          "feature_id": "touchscreen_size",
+          "page": 17,
+          "additional_pages": [
+            18,
+            19
+          ],
+          "section": "HTE; HTX; GTX(O)",
+          "short_excerpt": "12.3",
+          "applicability": "HTE 10.25-inch infotainment; HTX 12.3-inch; exclude climate/cluster screens"
+        }
+      ],
+      "quality": "Primary current OEM Indian feature progression; source revision date unspecified",
+      "conflicts": [
+        "Current brochure includes O/Hi-Tech versions and 28-function ADAS; cannot assign all current content to original launch",
+        "Do not conflate styling packs with equipment identity"
+      ],
+      "rights_status": "Public official download; no separate bulk redistribution licence established",
+      "accepted_for_metrics": false
+    },
+    {
+      "source_id": "kia_seltos_current_desktop_2026",
+      "url": "https://www.kia.com/content/dam/kia2/in/en/our-vehicles/new-seltos/showroom/brochure/Kia_Seltos_Brochure_2026_Desktop.pdf",
+      "publisher": "Kia India",
+      "title_as_extracted": "Kia Seltos brochure",
+      "format": "pdf",
+      "physical_pdf_pages": 11,
+      "retrieved_on": "2026-10-18",
+      "document_date": null,
+      "effective_date": null,
+      "inspection_locators": [
+        {
+          "page": 10,
+          "section": "Variant progression, safety, powertrains"
+        },
+        {
+          "page": 11,
+          "section": "General disclaimer"
+        }
+      ],
+      "quality": "Current desktop companion to mobile; compare revision/hash before treating as equivalent",
+      "accepted_for_metrics": false,
+      "downloaded_source_id": "kia_seltos_current_brochure",
+      "sha256": "632dc70f28421980f8cce0f6122245de6ae43c377fbfd68757f61517733be04e",
+      "stored_path": "sources/raw/kia_seltos_current_brochure/632dc70f28421980f8cc.pdf",
+      "retrieved_at_utc": "2026-10-18T11:16:32+00:00",
+      "pdf_metadata": {
+        "/CreationDate": "D:20261001213223+05'30'",
+        "/Creator": "Adobe Illustrator 29.8 (Macintosh)",
+        "/GTS_PDFXConformance": "PDF/X-1a:2001",
+        "/GTS_PDFXVersion": "PDF/X-1:2001",
+        "/ModDate": "D:20261001220555+05'30'",
+        "/Producer": "Adobe PDF library 17.00",
+        "/Title": "",
+        "/Trapped": "/False"
+      }
+    },
+    {
+      "source_id": "kia_seltos_current_showroom",
+      "url": "https://www.kia.com/in/our-vehicles/seltos/showroom.html",
+      "publisher": "Kia India",
+      "title_as_extracted": "All-New Kia Seltos Starting Price and Features",
+      "format": "html",
+      "retrieved_on": "2026-10-18",
+      "document_date": null,
+      "effective_date": null,
+      "inspection_locators": [
+        {
+          "section": "Detailed Information / Download Brochure",
+          "purpose": "Official discovery links to 2026 desktop/mobile documents"
+        },
+        {
+          "section": "Safety / ADAS / Comfort",
+          "purpose": "Corroborating marketing only; not all-trim fitment"
+        }
+      ],
+      "quality": "Dynamic current page; official brochure links resolved from this page",
+      "accepted_for_metrics": false,
+      "downloaded_source_id": "kia_seltos_current_showroom",
+      "sha256": "0ca0140f45533fae7c3e3f08a179e44fe03df144684128fdb23037346bb9a9ba",
+      "stored_path": "sources/raw/kia_seltos_current_showroom/0ca0140f45533fae7c3e.html",
+      "retrieved_at_utc": "2026-10-18T11:16:28+00:00",
+      "pdf_metadata": {}
+    },
+    {
+      "source_id": "kia_seltos_current_specs",
+      "url": "https://www.kia.com/in/our-vehicles/seltos/specs.html",
+      "publisher": "Kia India",
+      "title_as_extracted": "All-New Kia Seltos Specs, Dimensions and Safety Features",
+      "format": "html",
+      "retrieved_on": "2026-10-18",
+      "document_date": null,
+      "effective_date": null,
+      "inspection_locators": [
+        {
+          "section": "HTK(O), HTX, ADAS and standard safety feature lists"
+        }
+      ],
+      "quality": "Dynamic all-trim page with repeated/hidden content; requires DOM heading-to-column validation",
+      "conflicts": [
+        "Text extraction repeats equipment and mixes short and long lists; do not infer per-trim negatives from omitted bullets"
+      ],
+      "accepted_for_metrics": false
+    },
+    {
+      "source_id": "kia_seltos_facelift_2023_event_anchor",
+      "url": "https://www.kia.com/in/utility/k-code-term-condition.html",
+      "publisher": "Kia India",
+      "title_as_extracted": "Terms of Use - Kia India / K-Code programme",
+      "format": "html",
+      "retrieved_on": "2026-10-18",
+      "document_date": null,
+      "effective_date": null,
+      "temporal_evidence": {
+        "section": "2. About Program",
+        "program_starts": "2023-07-04",
+        "program_ends": "2023-07-14",
+        "booking_day": "2023-07-14",
+        "meaning": "Official dated facelift booking programme, not brochure fitment validity"
+      },
+      "quality": "Useful dated India facelift context; no feature facts accepted from this terms page",
+      "accepted_for_metrics": false
+    },
+    {
+      "source_id": "kia_seltos_second_generation_event_anchor",
+      "url": "https://org-worldwide.kia.com/en/vehicle/vehicle-stories/seltos-world-premiere",
+      "publisher": "Kia global",
+      "title_as_extracted": "The all-new Kia Seltos Digital World Premiere",
+      "format": "html",
+      "retrieved_on": "2026-10-18",
+      "document_date": null,
+      "effective_date": null,
+      "temporal_evidence": {
+        "section": "World premiere heading",
+        "event_date": "2025-12-10",
+        "meaning": "Global unveiling event only"
+      },
+      "quality": "Official event-date evidence; not India on-sale date or configuration fitment",
+      "accepted_for_metrics": false
+    },
+    {
+      "source_id": "kia_seltos_current_india_dated_pr",
+      "url": "https://www.kia.com/in/discover-kia/news/news-pr/detail.html?id=575",
+      "publisher": "Kia India",
+      "title_as_extracted": "Kia India Records Best-Ever March Sales at 29,112 Units with 14% Y-o-Y Growth; Delivers Strongest-Ever Q1 Growth of 11.6%",
+      "format": "html",
+      "retrieved_on": "2026-10-18",
+      "document_date": "2026-04-01",
+      "effective_date": null,
+      "temporal_evidence": {
+        "section": "Dateline / new Seltos paragraph",
+        "meaning": "Dated official Indian reference to current-generation Seltos; no exact current-brochure revision linkage"
+      },
+      "quality": "Contextual dated primary evidence, not a full historical configuration table",
+      "accepted_for_metrics": false
+    }
+  ],
+  "unresolved": [
+    "A dated India 2023 launch/specification release linking the exact facelift brochure revision was not located in accessible official results",
+    "Publication metadata and hashes must be obtained from downloaded bytes; metadata must remain separate from equipment validity",
+    "No two verified historical effective dates are established by this candidate list",
+    "All trim inheritance, S/O/A exceptions, powertrain cells and disclaimers need visual review before normalization"
+  ],
+  "grade_rosters": [
+    {
+      "source_id": "kia_seltos_facelift_brochure",
+      "page": 18,
+      "grades": [
+        "HTE",
+        "HTK",
+        "HTK+",
+        "HTX",
+        "HTX+",
+        "GTX+(S)",
+        "GTX+",
+        "X-Line(S)",
+        "X-Line"
+      ],
+      "powertrain_codes": {
+        "G15_6MT": "Smartstream G1.5 petrol 6MT",
+        "G15_IVT": "Smartstream G1.5 petrol IVT",
+        "G15T_6iMT": "Smartstream G1.5 T-GDi petrol 6iMT",
+        "G15T_7DCT": "Smartstream G1.5 T-GDi petrol 7DCT",
+        "D15_6MT": "1.5 CRDi diesel 6MT",
+        "D15_6iMT": "1.5 CRDi diesel 6iMT",
+        "D15_6AT": "1.5 CRDi diesel 6AT"
+      },
+      "permitted_by_grade": {
+        "HTE": [
+          "G15_6MT",
+          "D15_6MT",
+          "D15_6iMT"
+        ],
+        "HTK": [
+          "G15_6MT",
+          "D15_6MT",
+          "D15_6iMT"
+        ],
+        "HTK+": [
+          "G15_6MT",
+          "G15T_6iMT",
+          "D15_6MT",
+          "D15_6iMT"
+        ],
+        "HTX": [
+          "G15_6MT",
+          "G15_IVT",
+          "D15_6MT",
+          "D15_6iMT",
+          "D15_6AT"
+        ],
+        "HTX+": [
+          "G15T_6iMT",
+          "G15T_7DCT",
+          "D15_6MT",
+          "D15_6iMT"
+        ],
+        "GTX+(S)": [
+          "G15T_7DCT",
+          "D15_6AT"
+        ],
+        "GTX+": [
+          "G15T_7DCT",
+          "D15_6AT"
+        ],
+        "X-Line(S)": [
+          "G15T_7DCT",
+          "D15_6AT"
+        ],
+        "X-Line": [
+          "G15T_7DCT",
+          "D15_6AT"
+        ]
+      },
+      "review_status": "VISUALLY_REVIEWED_SOURCE_ROSTER",
+      "configuration_count": 27,
+      "visual_evidence_path": "review/page_previews/seltos-facelift-p18.png"
+    },
+    {
+      "source_id": "kia_seltos_current_brochure",
+      "page": 10,
+      "grades": [
+        "HTE",
+        "HTE(O)",
+        "HTK",
+        "HTK(O)",
+        "HTX",
+        "HTX(A)",
+        "GTX",
+        "GTX(A)",
+        "GTX(O)",
+        "X-Line(A)",
+        "X-Line(O)"
+      ],
+      "powertrain_codes": {
+        "G15_6MT": "Smartstream G1.5 petrol 6MT",
+        "G15_IVT": "Smartstream G1.5 petrol IVT",
+        "G15T_7DCT": "Smartstream G1.5 T-GDi petrol 7DCT",
+        "D15_6MT": "1.5 CRDi diesel 6MT",
+        "D15_6AT": "1.5 CRDi diesel 6AT"
+      },
+      "permitted_by_grade": {
+        "HTE": [
+          "G15_6MT",
+          "D15_6MT"
+        ],
+        "HTE(O)": [
+          "G15_6MT",
+          "G15_IVT",
+          "D15_6MT",
+          "D15_6AT"
+        ],
+        "HTK": [
+          "G15_6MT",
+          "G15_IVT",
+          "D15_6MT",
+          "D15_6AT"
+        ],
+        "HTK(O)": [
+          "G15_6MT",
+          "G15_IVT",
+          "G15T_7DCT",
+          "D15_6MT",
+          "D15_6AT"
+        ],
+        "HTX": [
+          "G15_6MT",
+          "G15_IVT",
+          "G15T_7DCT",
+          "D15_6MT",
+          "D15_6AT"
+        ],
+        "HTX(A)": [
+          "G15_6MT",
+          "G15_IVT",
+          "G15T_7DCT",
+          "D15_6MT",
+          "D15_6AT"
+        ],
+        "GTX": [
+          "G15_IVT",
+          "G15T_7DCT",
+          "D15_6AT"
+        ],
+        "GTX(A)": [
+          "G15_IVT",
+          "G15T_7DCT",
+          "D15_6AT"
+        ],
+        "GTX(O)": [
+          "G15T_7DCT",
+          "D15_6AT"
+        ],
+        "X-Line(A)": [
+          "G15_IVT",
+          "G15T_7DCT",
+          "D15_6AT"
+        ],
+        "X-Line(O)": [
+          "G15T_7DCT",
+          "D15_6AT"
+        ]
+      },
+      "review_status": "VISUALLY_REVIEWED_SOURCE_ROSTER",
+      "caution": "X-Line styling-pack/base-equipment relation requires visual review; do not collapse into GTX",
+      "configuration_count": 38,
+      "visual_evidence_path": "review/page_previews/seltos-current-p10.png"
+    }
+  ],
+  "source_claims": [
+    {
+      "claim_id": "seltos_old_camera_yes",
+      "source_id": "kia_seltos_facelift_brochure",
+      "model": "Seltos",
+      "market": "India",
+      "feature_id": "camera_360",
+      "grades": [
+        "GTX+",
+        "X-Line"
+      ],
+      "powertrains": "ALL_PERMITTED_IN_SOURCE_ROSTER",
+      "source_page": 17,
+      "section": "Explicit named-grade camera bullet",
+      "reported_status": "AVAILABLE_REPORTED",
+      "effective_date": null,
+      "evidence_status": "VISUALLY_REVIEWED_SOURCE_CLAIM",
+      "negative_policy": "Other configurations remain UNKNOWN unless explicitly stated",
+      "additional_pages": [
+        20
+      ],
+      "accepted_for_metrics": false,
+      "fitment_basis": "Named-grade/additive OEM equipment table, not model-wide marketing",
+      "standard_inclusion_decision": "REVIEWABLE_REPORTED_INCLUSION",
+      "visual_evidence_paths": [
+        "review/page_previews/seltos-facelift-p17.png"
+      ]
+    },
+    {
+      "claim_id": "seltos_old_camera_no_s",
+      "source_id": "kia_seltos_facelift_brochure",
+      "model": "Seltos",
+      "market": "India",
+      "feature_id": "camera_360",
+      "grades": [
+        "GTX+(S)",
+        "X-Line(S)"
+      ],
+      "powertrains": "ALL_PERMITTED_IN_SOURCE_ROSTER",
+      "source_page": 20,
+      "section": "Double-caret exclusion linked to camera bullets p17",
+      "reported_status": "NOT_AVAILABLE_REPORTED",
+      "effective_date": null,
+      "evidence_status": "VISUALLY_REVIEWED_EXPLICIT_NAMED_GRADE_EXCLUSION_WITH_TEXT_FOOTNOTE",
+      "negative_policy": "Other configurations remain UNKNOWN unless explicitly stated",
+      "additional_pages": [
+        17
+      ],
+      "accepted_for_metrics": false,
+      "fitment_basis": "Named-grade/additive OEM equipment table, not model-wide marketing",
+      "standard_inclusion_decision": "NOT_AVAILABLE_REPORTED",
+      "visual_evidence_paths": [
+        "review/page_previews/seltos-facelift-p17.png"
+      ]
+    },
+    {
+      "claim_id": "seltos_old_vent",
+      "source_id": "kia_seltos_facelift_brochure",
+      "model": "Seltos",
+      "market": "India",
+      "feature_id": "front_seat_ventilation",
+      "grades": [
+        "HTX+",
+        "GTX+(S)",
+        "GTX+",
+        "X-Line(S)",
+        "X-Line"
+      ],
+      "powertrains": "ALL_PERMITTED_IN_SOURCE_ROSTER",
+      "source_page": 16,
+      "section": "HTX+ additions",
+      "reported_status": "AVAILABLE_REPORTED",
+      "effective_date": null,
+      "evidence_status": "VISUALLY_REVIEWED_SOURCE_CLAIM",
+      "negative_policy": "Other configurations remain UNKNOWN unless explicitly stated",
+      "inheritance_path": [
+        "HTX+ additions p16",
+        "GTX+/GTX+(S) add to HTX+ p17",
+        "X-Line/X-Line(S) add to GTX+ p17; respect exceptions"
+      ],
+      "additional_pages": [
+        17
+      ],
+      "accepted_for_metrics": false,
+      "fitment_basis": "Named-grade/additive OEM equipment table, not model-wide marketing",
+      "standard_inclusion_decision": "REVIEWABLE_REPORTED_INCLUSION",
+      "visual_evidence_paths": [
+        "review/page_previews/seltos-facelift-p16.png",
+        "review/page_previews/seltos-facelift-p17.png"
+      ]
+    },
+    {
+      "claim_id": "seltos_old_charge",
+      "source_id": "kia_seltos_facelift_brochure",
+      "model": "Seltos",
+      "market": "India",
+      "feature_id": "wireless_phone_charging",
+      "grades": [
+        "HTX+",
+        "GTX+(S)",
+        "GTX+",
+        "X-Line(S)",
+        "X-Line"
+      ],
+      "powertrains": "ALL_PERMITTED_IN_SOURCE_ROSTER",
+      "source_page": 16,
+      "section": "HTX+ additions",
+      "reported_status": "AVAILABLE_REPORTED",
+      "effective_date": null,
+      "evidence_status": "VISUALLY_REVIEWED_SOURCE_CLAIM",
+      "negative_policy": "Other configurations remain UNKNOWN unless explicitly stated",
+      "inheritance_path": [
+        "HTX+ additions p16",
+        "GTX+/GTX+(S) add to HTX+ p17",
+        "X-Line/X-Line(S) add to GTX+ p17; respect exceptions"
+      ],
+      "additional_pages": [
+        17
+      ],
+      "accepted_for_metrics": false,
+      "fitment_basis": "Named-grade/additive OEM equipment table, not model-wide marketing",
+      "standard_inclusion_decision": "REVIEWABLE_REPORTED_INCLUSION",
+      "visual_evidence_paths": [
+        "review/page_previews/seltos-facelift-p16.png",
+        "review/page_previews/seltos-facelift-p17.png"
+      ]
+    },
+    {
+      "claim_id": "seltos_old_roof_htk_turbo",
+      "source_id": "kia_seltos_facelift_brochure",
+      "model": "Seltos",
+      "market": "India",
+      "feature_id": "panoramic_sunroof",
+      "grades": [
+        "HTK+"
+      ],
+      "powertrains": [
+        "G15T_6iMT"
+      ],
+      "source_page": 15,
+      "section": "HTK+ additions",
+      "reported_status": "AVAILABLE_REPORTED",
+      "effective_date": null,
+      "evidence_status": "VISUALLY_REVIEWED_SOURCE_CLAIM",
+      "negative_policy": "Other configurations remain UNKNOWN unless explicitly stated",
+      "conditions": "Explicit turbo-petrol-only qualifier; no negative inferred for other HTK+ configurations",
+      "accepted_for_metrics": false,
+      "fitment_basis": "Named-grade/additive OEM equipment table, not model-wide marketing",
+      "standard_inclusion_decision": "REVIEWABLE_REPORTED_INCLUSION",
+      "visual_evidence_paths": [
+        "review/page_previews/seltos-facelift-p15.png"
+      ]
+    },
+    {
+      "claim_id": "seltos_old_roof_htx_above",
+      "source_id": "kia_seltos_facelift_brochure",
+      "model": "Seltos",
+      "market": "India",
+      "feature_id": "panoramic_sunroof",
+      "grades": [
+        "HTX",
+        "HTX+",
+        "GTX+(S)",
+        "GTX+",
+        "X-Line(S)",
+        "X-Line"
+      ],
+      "powertrains": "ALL_PERMITTED_IN_SOURCE_ROSTER",
+      "source_page": 16,
+      "section": "HTX additions",
+      "reported_status": "AVAILABLE_REPORTED",
+      "effective_date": null,
+      "evidence_status": "VISUALLY_REVIEWED_SOURCE_CLAIM",
+      "negative_policy": "Other configurations remain UNKNOWN unless explicitly stated",
+      "inheritance_path": [
+        "HTX adds to HTK+ p16",
+        "HTX+ additions p16",
+        "GTX+/GTX+(S) add to HTX+ p17",
+        "X-Line/X-Line(S) add to GTX+ p17; respect exceptions"
+      ],
+      "additional_pages": [
+        17
+      ],
+      "accepted_for_metrics": false,
+      "fitment_basis": "Named-grade/additive OEM equipment table, not model-wide marketing",
+      "standard_inclusion_decision": "REVIEWABLE_REPORTED_INCLUSION",
+      "visual_evidence_paths": [
+        "review/page_previews/seltos-facelift-p16.png",
+        "review/page_previews/seltos-facelift-p17.png"
+      ]
+    },
+    {
+      "claim_id": "seltos_old_acc",
+      "source_id": "kia_seltos_facelift_brochure",
+      "model": "Seltos",
+      "market": "India",
+      "feature_id": "adaptive_cruise_control",
+      "grades": [
+        "GTX+(S)",
+        "GTX+",
+        "X-Line(S)",
+        "X-Line"
+      ],
+      "powertrains": [
+        "G15T_7DCT",
+        "D15_6AT"
+      ],
+      "source_page": 17,
+      "section": "GTX+/GTX+(S) ADAS additions",
+      "reported_status": "AVAILABLE_REPORTED",
+      "effective_date": null,
+      "evidence_status": "VISUALLY_REVIEWED_SOURCE_CLAIM",
+      "negative_policy": "Other configurations remain UNKNOWN unless explicitly stated",
+      "inheritance_path": [
+        "GTX+/GTX+(S) ADAS p17",
+        "X-Line/X-Line(S) adds to GTX+ p17"
+      ],
+      "conditions": "Adaptive cruise with stop/go; ordinary cruise excluded",
+      "additional_pages": [
+        18
+      ],
+      "accepted_for_metrics": false,
+      "fitment_basis": "Named-grade/additive OEM equipment table, not model-wide marketing",
+      "standard_inclusion_decision": "REVIEWABLE_REPORTED_INCLUSION",
+      "visual_evidence_paths": [
+        "review/page_previews/seltos-facelift-p17.png",
+        "review/page_previews/seltos-facelift-p18.png"
+      ]
+    },
+    {
+      "claim_id": "seltos_old_fca",
+      "source_id": "kia_seltos_facelift_brochure",
+      "model": "Seltos",
+      "market": "India",
+      "feature_id": "autonomous_emergency_braking",
+      "grades": [
+        "GTX+(S)",
+        "GTX+",
+        "X-Line(S)",
+        "X-Line"
+      ],
+      "powertrains": [
+        "G15T_7DCT",
+        "D15_6AT"
+      ],
+      "source_page": 17,
+      "section": "GTX+/GTX+(S) ADAS additions",
+      "reported_status": "AVAILABLE_REPORTED",
+      "effective_date": null,
+      "evidence_status": "VISUALLY_REVIEWED_SOURCE_CLAIM",
+      "negative_policy": "Other configurations remain UNKNOWN unless explicitly stated",
+      "inheritance_path": [
+        "GTX+/GTX+(S) ADAS p17",
+        "X-Line/X-Line(S) adds to GTX+ p17"
+      ],
+      "conditions": "Collision-avoidance capability: vehicle, pedestrian, cyclist and junction-turning; keep subtypes",
+      "additional_pages": [
+        18
+      ],
+      "accepted_for_metrics": false,
+      "fitment_basis": "Named-grade/additive OEM equipment table, not model-wide marketing",
+      "standard_inclusion_decision": "REVIEWABLE_REPORTED_INCLUSION",
+      "visual_evidence_paths": [
+        "review/page_previews/seltos-facelift-p17.png",
+        "review/page_previews/seltos-facelift-p18.png"
+      ]
+    },
+    {
+      "claim_id": "seltos_old_esc",
+      "source_id": "kia_seltos_facelift_brochure",
+      "model": "Seltos",
+      "market": "India",
+      "feature_id": "electronic_stability_control",
+      "grades": [
+        "HTE",
+        "HTK",
+        "HTK+",
+        "HTX",
+        "HTX+",
+        "GTX+(S)",
+        "GTX+",
+        "X-Line(S)",
+        "X-Line"
+      ],
+      "powertrains": "ALL_PERMITTED_IN_SOURCE_ROSTER",
+      "source_page": 17,
+      "section": "15-feature package; p8 states standard across variants",
+      "reported_status": "STANDARD_REPORTED",
+      "effective_date": null,
+      "evidence_status": "VISUALLY_REVIEWED_PACKAGE_LIST_WITH_TEXT_ALL_VARIANTS_STATEMENT",
+      "negative_policy": "Other configurations remain UNKNOWN unless explicitly stated",
+      "additional_pages": [
+        8
+      ],
+      "accepted_for_metrics": false,
+      "fitment_basis": "Named-grade/additive OEM equipment table, not model-wide marketing",
+      "standard_inclusion_decision": "STANDARD_REPORTED",
+      "visual_evidence_paths": [
+        "review/page_previews/seltos-facelift-p17.png"
+      ]
+    },
+    {
+      "claim_id": "seltos_old_screen_8",
+      "source_id": "kia_seltos_facelift_brochure",
+      "model": "Seltos",
+      "market": "India",
+      "feature_id": "touchscreen_size",
+      "grades": [
+        "HTK",
+        "HTK+"
+      ],
+      "powertrains": "ALL_PERMITTED_IN_SOURCE_ROSTER",
+      "source_page": 15,
+      "section": "HTK infotainment additions",
+      "reported_status": "AVAILABLE_REPORTED",
+      "effective_date": null,
+      "evidence_status": "VISUALLY_REVIEWED_SOURCE_CLAIM",
+      "negative_policy": "Other configurations remain UNKNOWN unless explicitly stated",
+      "value": 8.0,
+      "unit": "inch",
+      "inheritance_path": [
+        "HTK+ adds to HTK p15"
+      ],
+      "conditions": "Infotainment display, not instrument cluster",
+      "accepted_for_metrics": false,
+      "fitment_basis": "Named-grade/additive OEM equipment table, not model-wide marketing",
+      "standard_inclusion_decision": "REVIEWABLE_REPORTED_INCLUSION",
+      "visual_evidence_paths": [
+        "review/page_previews/seltos-facelift-p15.png"
+      ]
+    },
+    {
+      "claim_id": "seltos_old_screen_10_25",
+      "source_id": "kia_seltos_facelift_brochure",
+      "model": "Seltos",
+      "market": "India",
+      "feature_id": "touchscreen_size",
+      "grades": [
+        "HTX",
+        "HTX+",
+        "GTX+(S)",
+        "GTX+",
+        "X-Line(S)",
+        "X-Line"
+      ],
+      "powertrains": "ALL_PERMITTED_IN_SOURCE_ROSTER",
+      "source_page": 16,
+      "section": "HTX infotainment upgrade",
+      "reported_status": "AVAILABLE_REPORTED",
+      "effective_date": null,
+      "evidence_status": "VISUALLY_REVIEWED_SOURCE_CLAIM",
+      "negative_policy": "Other configurations remain UNKNOWN unless explicitly stated",
+      "value": 10.25,
+      "unit": "inch",
+      "inheritance_path": [
+        "HTX+ additions p16",
+        "GTX+/GTX+(S) add to HTX+ p17",
+        "X-Line/X-Line(S) add to GTX+ p17; respect exceptions"
+      ],
+      "conditions": "Larger infotainment bullet replaces earlier screen; do not count both sizes",
+      "additional_pages": [
+        17
+      ],
+      "accepted_for_metrics": false,
+      "fitment_basis": "Named-grade/additive OEM equipment table, not model-wide marketing",
+      "standard_inclusion_decision": "REVIEWABLE_REPORTED_INCLUSION",
+      "visual_evidence_paths": [
+        "review/page_previews/seltos-facelift-p16.png",
+        "review/page_previews/seltos-facelift-p17.png"
+      ]
+    },
+    {
+      "claim_id": "seltos_now_camera_a",
+      "source_id": "kia_seltos_current_brochure",
+      "model": "Seltos",
+      "market": "India",
+      "feature_id": "camera_360",
+      "grades": [
+        "HTX(A)",
+        "GTX(A)",
+        "GTX(O)"
+      ],
+      "powertrains": "ALL_PERMITTED_IN_SOURCE_ROSTER",
+      "source_page": 10,
+      "section": "Named ADAS-pack camera bullets",
+      "reported_status": "AVAILABLE_REPORTED",
+      "effective_date": null,
+      "evidence_status": "VISUALLY_REVIEWED_SOURCE_CLAIM",
+      "negative_policy": "Other configurations remain UNKNOWN unless explicitly stated",
+      "inheritance_path": [
+        "GTX(O) adds to GTX(A)"
+      ],
+      "conditions": "No automatic-only label on camera; X-Line base-equipment mapping remains unresolved",
+      "accepted_for_metrics": false,
+      "fitment_basis": "Named-grade/additive OEM equipment table, not model-wide marketing",
+      "standard_inclusion_decision": "REVIEWABLE_REPORTED_INCLUSION",
+      "visual_evidence_paths": [
+        "review/page_previews/seltos-current-p10.png"
+      ]
+    },
+    {
+      "claim_id": "seltos_now_vent_htko_auto",
+      "source_id": "kia_seltos_current_brochure",
+      "model": "Seltos",
+      "market": "India",
+      "feature_id": "front_seat_ventilation",
+      "grades": [
+        "HTK(O)"
+      ],
+      "powertrains": [
+        "G15_IVT",
+        "G15T_7DCT",
+        "D15_6AT"
+      ],
+      "source_page": 10,
+      "section": "HTK(O) premium-pack automatic-only subsection",
+      "reported_status": "AVAILABLE_REPORTED",
+      "effective_date": null,
+      "evidence_status": "VISUALLY_REVIEWED_SOURCE_CLAIM",
+      "negative_policy": "Other configurations remain UNKNOWN unless explicitly stated",
+      "accepted_for_metrics": false,
+      "fitment_basis": "Named-grade/additive OEM equipment table, not model-wide marketing",
+      "standard_inclusion_decision": "REVIEWABLE_REPORTED_INCLUSION",
+      "visual_evidence_paths": [
+        "review/page_previews/seltos-current-p10.png"
+      ]
+    },
+    {
+      "claim_id": "seltos_now_vent_htx_above",
+      "source_id": "kia_seltos_current_brochure",
+      "model": "Seltos",
+      "market": "India",
+      "feature_id": "front_seat_ventilation",
+      "grades": [
+        "HTX",
+        "HTX(A)",
+        "GTX",
+        "GTX(A)",
+        "GTX(O)"
+      ],
+      "powertrains": "ALL_PERMITTED_IN_SOURCE_ROSTER",
+      "source_page": 10,
+      "section": "HTX explicitly lists ventilation",
+      "reported_status": "AVAILABLE_REPORTED",
+      "effective_date": null,
+      "evidence_status": "VISUALLY_REVIEWED_SOURCE_CLAIM",
+      "negative_policy": "Other configurations remain UNKNOWN unless explicitly stated",
+      "inheritance_path": [
+        "HTX adds to HTK(O)",
+        "HTX(A) adds to HTX; GTX adds to HTX",
+        "GTX(A) adds to GTX; GTX(O) adds to GTX(A)"
+      ],
+      "conditions": "HTX ventilation bullet is outside its automatic-only driver-power-seat qualifier",
+      "accepted_for_metrics": false,
+      "fitment_basis": "Named-grade/additive OEM equipment table, not model-wide marketing",
+      "standard_inclusion_decision": "REVIEWABLE_REPORTED_INCLUSION",
+      "visual_evidence_paths": [
+        "review/page_previews/seltos-current-p10.png"
+      ]
+    },
+    {
+      "claim_id": "seltos_now_charge",
+      "source_id": "kia_seltos_current_brochure",
+      "model": "Seltos",
+      "market": "India",
+      "feature_id": "wireless_phone_charging",
+      "grades": [
+        "HTK(O)",
+        "HTX",
+        "HTX(A)",
+        "GTX",
+        "GTX(A)",
+        "GTX(O)"
+      ],
+      "powertrains": "ALL_PERMITTED_IN_SOURCE_ROSTER",
+      "source_page": 10,
+      "section": "HTK(O) premium-pack additions",
+      "reported_status": "AVAILABLE_REPORTED",
+      "effective_date": null,
+      "evidence_status": "VISUALLY_REVIEWED_SOURCE_CLAIM",
+      "negative_policy": "Other configurations remain UNKNOWN unless explicitly stated",
+      "inheritance_path": [
+        "HTX adds to HTK(O)",
+        "HTX(A) adds to HTX; GTX adds to HTX",
+        "GTX(A) adds to GTX; GTX(O) adds to GTX(A)"
+      ],
+      "accepted_for_metrics": false,
+      "fitment_basis": "Named-grade/additive OEM equipment table, not model-wide marketing",
+      "standard_inclusion_decision": "REVIEWABLE_REPORTED_INCLUSION",
+      "visual_evidence_paths": [
+        "review/page_previews/seltos-current-p10.png"
+      ]
+    },
+    {
+      "claim_id": "seltos_now_roof",
+      "source_id": "kia_seltos_current_brochure",
+      "model": "Seltos",
+      "market": "India",
+      "feature_id": "panoramic_sunroof",
+      "grades": [
+        "HTK(O)",
+        "HTX",
+        "HTX(A)",
+        "GTX",
+        "GTX(A)",
+        "GTX(O)"
+      ],
+      "powertrains": "ALL_PERMITTED_IN_SOURCE_ROSTER",
+      "source_page": 10,
+      "section": "HTK(O) premium-pack additions",
+      "reported_status": "AVAILABLE_REPORTED",
+      "effective_date": null,
+      "evidence_status": "VISUALLY_REVIEWED_SOURCE_CLAIM",
+      "negative_policy": "Other configurations remain UNKNOWN unless explicitly stated",
+      "inheritance_path": [
+        "HTX adds to HTK(O)",
+        "HTX(A) adds to HTX; GTX adds to HTX",
+        "GTX(A) adds to GTX; GTX(O) adds to GTX(A)"
+      ],
+      "accepted_for_metrics": false,
+      "fitment_basis": "Named-grade/additive OEM equipment table, not model-wide marketing",
+      "standard_inclusion_decision": "REVIEWABLE_REPORTED_INCLUSION",
+      "visual_evidence_paths": [
+        "review/page_previews/seltos-current-p10.png"
+      ]
+    },
+    {
+      "claim_id": "seltos_now_acc_htxa_auto",
+      "source_id": "kia_seltos_current_brochure",
+      "model": "Seltos",
+      "market": "India",
+      "feature_id": "adaptive_cruise_control",
+      "grades": [
+        "HTX(A)"
+      ],
+      "powertrains": [
+        "G15_IVT",
+        "G15T_7DCT",
+        "D15_6AT"
+      ],
+      "source_page": 10,
+      "section": "HTX(A) automatic-only ADAS subsection",
+      "reported_status": "AVAILABLE_REPORTED",
+      "effective_date": null,
+      "evidence_status": "VISUALLY_REVIEWED_SOURCE_CLAIM",
+      "negative_policy": "Other configurations remain UNKNOWN unless explicitly stated",
+      "conditions": "Do not assign SCC to HTX(A) manuals from generic ADAS heading",
+      "accepted_for_metrics": false,
+      "fitment_basis": "Named-grade/additive OEM equipment table, not model-wide marketing",
+      "standard_inclusion_decision": "REVIEWABLE_REPORTED_INCLUSION",
+      "visual_evidence_paths": [
+        "review/page_previews/seltos-current-p10.png"
+      ]
+    },
+    {
+      "claim_id": "seltos_now_acc_gtxa_o",
+      "source_id": "kia_seltos_current_brochure",
+      "model": "Seltos",
+      "market": "India",
+      "feature_id": "adaptive_cruise_control",
+      "grades": [
+        "GTX(A)",
+        "GTX(O)"
+      ],
+      "powertrains": [
+        "G15_IVT",
+        "G15T_7DCT",
+        "D15_6AT"
+      ],
+      "source_page": 10,
+      "section": "GTX(A) ADAS; GTX(O) inheritance",
+      "reported_status": "AVAILABLE_REPORTED",
+      "effective_date": null,
+      "evidence_status": "VISUALLY_REVIEWED_SOURCE_CLAIM",
+      "negative_policy": "Other configurations remain UNKNOWN unless explicitly stated",
+      "inheritance_path": [
+        "GTX(O) adds to GTX(A)"
+      ],
+      "conditions": "Intersect with grade roster: GTX(O) has no G15_IVT configuration",
+      "accepted_for_metrics": false,
+      "fitment_basis": "Named-grade/additive OEM equipment table, not model-wide marketing",
+      "standard_inclusion_decision": "REVIEWABLE_REPORTED_INCLUSION",
+      "visual_evidence_paths": [
+        "review/page_previews/seltos-current-p10.png"
+      ]
+    },
+    {
+      "claim_id": "seltos_now_fca",
+      "source_id": "kia_seltos_current_brochure",
+      "model": "Seltos",
+      "market": "India",
+      "feature_id": "autonomous_emergency_braking",
+      "grades": [
+        "HTX(A)",
+        "GTX(A)",
+        "GTX(O)"
+      ],
+      "powertrains": "ALL_PERMITTED_IN_SOURCE_ROSTER",
+      "source_page": 10,
+      "section": "ADAS-pack collision-avoidance bullets",
+      "reported_status": "AVAILABLE_REPORTED",
+      "effective_date": null,
+      "evidence_status": "VISUALLY_REVIEWED_SOURCE_CLAIM",
+      "negative_policy": "Other configurations remain UNKNOWN unless explicitly stated",
+      "inheritance_path": [
+        "GTX(O) adds to GTX(A)"
+      ],
+      "conditions": "Car/pedestrian/cyclist, direct-oncoming and junction-turning; not limited by SCC automatic-only label",
+      "accepted_for_metrics": false,
+      "fitment_basis": "Named-grade/additive OEM equipment table, not model-wide marketing",
+      "standard_inclusion_decision": "REVIEWABLE_REPORTED_INCLUSION",
+      "visual_evidence_paths": [
+        "review/page_previews/seltos-current-p10.png"
+      ]
+    },
+    {
+      "claim_id": "seltos_now_esc",
+      "source_id": "kia_seltos_current_brochure",
+      "model": "Seltos",
+      "market": "India",
+      "feature_id": "electronic_stability_control",
+      "grades": [
+        "HTE",
+        "HTE(O)",
+        "HTK",
+        "HTK(O)",
+        "HTX",
+        "HTX(A)",
+        "GTX",
+        "GTX(A)",
+        "GTX(O)",
+        "X-Line(A)",
+        "X-Line(O)"
+      ],
+      "powertrains": "ALL_PERMITTED_IN_SOURCE_ROSTER",
+      "source_page": 10,
+      "section": "24-feature standard safety package",
+      "reported_status": "STANDARD_REPORTED",
+      "effective_date": null,
+      "evidence_status": "VISUALLY_REVIEWED_SOURCE_CLAIM",
+      "negative_policy": "Other configurations remain UNKNOWN unless explicitly stated",
+      "accepted_for_metrics": false,
+      "fitment_basis": "Named-grade/additive OEM equipment table, not model-wide marketing",
+      "standard_inclusion_decision": "STANDARD_REPORTED",
+      "visual_evidence_paths": [
+        "review/page_previews/seltos-current-p10.png"
+      ]
+    },
+    {
+      "claim_id": "seltos_now_screen_10_25",
+      "source_id": "kia_seltos_current_brochure",
+      "model": "Seltos",
+      "market": "India",
+      "feature_id": "touchscreen_size",
+      "grades": [
+        "HTE",
+        "HTE(O)",
+        "HTK",
+        "HTK(O)"
+      ],
+      "powertrains": "ALL_PERMITTED_IN_SOURCE_ROSTER",
+      "source_page": 10,
+      "section": "HTE infotainment bullet",
+      "reported_status": "AVAILABLE_REPORTED",
+      "effective_date": null,
+      "evidence_status": "VISUALLY_REVIEWED_SOURCE_CLAIM",
+      "negative_policy": "Other configurations remain UNKNOWN unless explicitly stated",
+      "value": 10.25,
+      "unit": "inch",
+      "inheritance_path": [
+        "HTE(O) adds to HTE",
+        "HTK adds to HTE(O)",
+        "HTK(O) adds to HTK"
+      ],
+      "accepted_for_metrics": false,
+      "fitment_basis": "Named-grade/additive OEM equipment table, not model-wide marketing",
+      "standard_inclusion_decision": "REVIEWABLE_REPORTED_INCLUSION",
+      "visual_evidence_paths": [
+        "review/page_previews/seltos-current-p10.png"
+      ]
+    },
+    {
+      "claim_id": "seltos_now_screen_12_3",
+      "source_id": "kia_seltos_current_brochure",
+      "model": "Seltos",
+      "market": "India",
+      "feature_id": "touchscreen_size",
+      "grades": [
+        "HTX",
+        "HTX(A)",
+        "GTX",
+        "GTX(A)",
+        "GTX(O)"
+      ],
+      "powertrains": "ALL_PERMITTED_IN_SOURCE_ROSTER",
+      "source_page": 10,
+      "section": "HTX infotainment upgrade; GTX(O) navigation cockpit",
+      "reported_status": "AVAILABLE_REPORTED",
+      "effective_date": null,
+      "evidence_status": "VISUALLY_REVIEWED_SOURCE_CLAIM",
+      "negative_policy": "Other configurations remain UNKNOWN unless explicitly stated",
+      "value": 12.3,
+      "unit": "inch",
+      "inheritance_path": [
+        "HTX adds to HTK(O)",
+        "HTX(A) adds to HTX; GTX adds to HTX",
+        "GTX(A) adds to GTX; GTX(O) adds to GTX(A)"
+      ],
+      "conditions": "Infotainment only; 5-inch climate and separate cluster excluded",
+      "accepted_for_metrics": false,
+      "fitment_basis": "Named-grade/additive OEM equipment table, not model-wide marketing",
+      "standard_inclusion_decision": "REVIEWABLE_REPORTED_INCLUSION",
+      "visual_evidence_paths": [
+        "review/page_previews/seltos-current-p10.png"
+      ]
+    }
+  ],
+  "claim_statistics": {
+    "claim_groups": 22,
+    "feature_ids": [
+      "adaptive_cruise_control",
+      "autonomous_emergency_braking",
+      "camera_360",
+      "electronic_stability_control",
+      "front_seat_ventilation",
+      "panoramic_sunroof",
+      "touchscreen_size",
+      "wireless_phone_charging"
+    ],
+    "brochure_revisions": 2,
+    "accepted_normalized_observations": 0,
+    "grade_feature_claims_before_powertrain_expansion": 93,
+    "source_roster_configuration_counts": {
+      "kia_seltos_facelift_brochure": 27,
+      "kia_seltos_current_brochure": 38
+    }
+  },
+  "visual_review": {
+    "performed_on": "2026-10-18",
+    "pages": [
+      "seltos-current-p10",
+      "seltos-facelift-p15",
+      "seltos-facelift-p16",
+      "seltos-facelift-p17",
+      "seltos-facelift-p18"
+    ],
+    "findings": [
+      "Camera exception scoped specifically to S editions",
+      "Current HTX(A) adaptive cruise automatic-only; FCA/camera above qualifier",
+      "Current HTK(O) ventilation automatic-only; HTX ventilation separately included",
+      "Old HTK+ panoramic roof turbo-petrol only",
+      "Additive grade paths and both source powertrain grids visually checked"
+    ],
+    "unresolved": [
+      "Current X-Line styling-pack to equipment-base mapping remains deliberately unresolved",
+      "PDF dates are metadata; exact fitment effective dates remain null"
+    ]
+  }
+}

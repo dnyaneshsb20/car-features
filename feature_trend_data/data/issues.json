@@ -1,0 +1,44 @@
+[
+  {
+    "issue_id": "issue_5966ba2182c8",
+    "model": "All",
+    "severity": "review",
+    "detail": "These are source-checked document claims, not approved historical fitment facts. No observation has an accepted exact effective date or complete market roster; historical metrics remain disabled."
+  },
+  {
+    "issue_id": "issue_32007d8eab42",
+    "model": "Creta",
+    "severity": "review",
+    "detail": "August 2023 brochure omits 360/SVM, adaptive cruise and FCA/AEB rows. These historical statuses remain UNKNOWN, not confirmed absence."
+  },
+  {
+    "issue_id": "issue_6ffbd737236c",
+    "model": "Creta",
+    "severity": "review",
+    "detail": "Current brochure edition label is Aug 2026, but PDF metadata indicates later processing. Metadata and retrieval are not the equipment effective date."
+  },
+  {
+    "issue_id": "issue_9862a55aae2b",
+    "model": "Creta",
+    "severity": "review",
+    "detail": "Current SCC starred cells are IVT/AT/DCT only. The prose disclaimer contains older SX(O)/SX Tech names not present in the current grade header. Preserve this mismatch for review."
+  },
+  {
+    "issue_id": "issue_a070add1a772",
+    "model": "Seltos",
+    "severity": "review",
+    "detail": "A 2023 filename is used by different older/facelift documents. The facelift PDF contains a 2023 promotion and 2024 PDF metadata. Exact historical fitment date is unresolved."
+  },
+  {
+    "issue_id": "issue_08eccc21c4d7",
+    "model": "All",
+    "severity": "review",
+    "detail": "No comparable current/historical price observations or complete equipment-configuration rosters have been accepted; no entry-price or adoption claim is generated."
+  },
+  {
+    "issue_id": "issue_774073c42c17",
+    "model": "All",
+    "severity": "review",
+    "detail": "Original documents are retained for local evidence review. No paid subscription, portal credentials, CarDekho scrape or production scraper was used."
+  }
+]

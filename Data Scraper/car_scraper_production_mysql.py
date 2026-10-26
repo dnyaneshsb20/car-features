@@ -51,8 +51,8 @@ DEBUG_DIR = Path("debug_captures")
 # EXCEL EXPORT MASTER SWITCH
 # -------------------------------------------------------------
 # Set to True  -> Scrapes and saves directly into Variant_Features_ICE.xlsx (or EV)
-# Set to False -> Saves ONLY to SQLite database, Excel is completely untouched.
-ENABLE_EXCEL_EXPORT = True
+# ENABLE_EXCEL_EXPORT = True
+ENABLE_EXCEL_EXPORT = False
 EXCEL_ICE_FILE = "Variant_Features_ICE.xlsx"
 EXCEL_EV_FILE = "Variant_Features_EV.xlsx"
 
@@ -62,56 +62,56 @@ EXCEL_EV_FILE = "Variant_Features_EV.xlsx"
 
 COMPANY_MODELS = {
     "TATA": {
-        #"Punch", 
-        #"Nexon", 
+        "Punch", 
+        "Nexon", 
         "Sierra", 
-        #"Altroz", 
-        #"Harrier", 
-        #"Safari", 
-        #"Tiago", 
-        #"Tigor", 
-        #"Curvv", 
-        #"Aeris"
+        "Altroz", 
+        "Harrier", 
+        "Safari", 
+        "Tiago", 
+        "Tigor", 
+        "Curvv", 
+        "Aeris"
     },
-    # "HYUNDAI": {
-    #     "Exter", "Venue", "Creta", "i20", "i20 N Line", "Alcazar", "Grand i10 Nios", "Aura"
-    # },
-    # "MARUTI SUZUKI": {
-    #     "Fronx", "Brezza", "Grand Vitara", "Baleno", "Wagon R", "Celerio", "Swift", "Dzire", "Victoris"
-    # },
-    # "RENAULT": {
-    #     "Kiger", "Duster"
-    # },
-    # "NISSAN": {
-    #     "Magnite"
-    # },
-    # "TOYOTA": {
-    #     "Urban Cruiser Taisor", "Urban Cruiser Hyryder", "Glanza"
-    # },
-    # "KIA": {
-    #     "Sonet", "Seltos"
-    # },
-    # "MAHINDRA": {
-    #     "3XO", "Scorpio-N", "XUV 7XO"
-    # },
-    # "SKODA": {
-    #     "Kushaq"
-    # },
-    # "VOLKSWAGEN": {
-    #     "Taigun"
-    # },
-    # "JEEP": {
-    #     "Compass"
-    # },
-    # "MG MOTOR": {
-    #     "Hector Plus", "Astor"
-    # },
-    # "HONDA": {
-    #     "Amaze", "Elevate"
-    # },
-    # "CITROEN": {
-    #     "Basalt"
-    # }
+    "HYUNDAI": {
+        "Exter", "Venue", "Creta", "i20", "i20 N Line", "Alcazar", "Grand i10 Nios", "Aura"
+    },
+    "MARUTI SUZUKI": {
+        "Fronx", "Brezza", "Grand Vitara", "Baleno", "Wagon R", "Celerio", "Swift", "Dzire", "Victoris"
+    },
+    "RENAULT": {
+        "Kiger", "Duster"
+    },
+    "NISSAN": {
+        "Magnite"
+    },
+    "TOYOTA": {
+        "Urban Cruiser Taisor", "Urban Cruiser Hyryder", "Glanza"
+    },
+    "KIA": {
+        "Sonet", "Seltos"
+    },
+    "MAHINDRA": {
+        "3XO", "Scorpio-N", "XUV 7XO"
+    },
+    "SKODA": {
+        "Kushaq"
+    },
+    "VOLKSWAGEN": {
+        "Taigun"
+    },
+    "JEEP": {
+        "Compass"
+    },
+    "MG MOTOR": {
+        "Hector Plus", "Astor"
+    },
+    "HONDA": {
+        "Amaze", "Elevate"
+    },
+    "CITROEN": {
+        "Basalt"
+    }
 }
 
 # ---------------------------------------
@@ -120,38 +120,38 @@ COMPANY_MODELS = {
 
 EV_MODELS = {
     "TATA": {
-        #"Punch.ev", 
-        #"Nexon.ev", 
-        #"Curvv.ev", 
-        #"Tiago.ev", 
-        #"Harrier.ev", 
-        #"Tigor.ev", 
+        "Punch.ev", 
+        "Nexon.ev", 
+        "Curvv.ev", 
+        "Tiago.ev", 
+        "Harrier.ev", 
+        "Tigor.ev", 
         "Sierra.ev"
     },
-    # "CITROEN": {
-    #     "ë-C3"
-    # },
-    # "MAHINDRA": {
-    #     "XUV400 EV", "XUV 3XO EV", "BE 6", "XEV 9e"
-    # },
-    # "MG MOTOR": {
-    #     "ZS EV", "Windsor EV", "Comet EV"
-    # },
-    # "HYUNDAI": {
-    #     "Creta Electric"
-    # },
-    # "MARUTI SUZUKI": {
-    #     "e Vitara"
-    # },
-    # "VINFAST": {
-    #     "VF7", "VF6"
-    # },
-    # "TOYOTA": {
-    #     "Urban Cruiser Ebella"
-    # },
-    # "BYD": {
-    #     "Atto 3"
-    # }
+    "CITROEN": {
+        "ë-C3"
+    },
+    "MAHINDRA": {
+        "XUV400 EV", "XUV 3XO EV", "BE 6", "XEV 9e"
+    },
+    "MG MOTOR": {
+        "ZS EV", "Windsor EV", "Comet EV"
+    },
+    "HYUNDAI": {
+        "Creta Electric"
+    },
+    "MARUTI SUZUKI": {
+        "e Vitara"
+    },
+    "VINFAST": {
+        "VF7", "VF6"
+    },
+    "TOYOTA": {
+        "Urban Cruiser Ebella"
+    },
+    "BYD": {
+        "Atto 3"
+    }
 }
 
 # ---------------------------------------
@@ -958,6 +958,9 @@ def save_model_to_excel(company: str, model: str, model_data: dict, v_type: str 
       - Separator blank row after each car model block
       - Updates existing model block in-place or appends if new
     """
+    # Excel export disabled for now
+    return
+
     if not openpyxl:
         print("    [Excel Warning] openpyxl library not installed. Skipping Excel export.")
         return
@@ -1544,30 +1547,30 @@ def process_mapping_sql(mapping, v_type):
                 scraper.close()
                 continue
 
-            model_data = {}  # Collect scraped data for Excel export
+            # model_data = {}  # Collect scraped data for Excel export (disabled)
             for variant_name, url, price, tag, waiting in variants:
                 print(f"    - Variant: {variant_name}")
                 try:
                     features = scraper.get_features(variant_name, url, price, tag, waiting)
                     save_to_db_4nf(company, model, variant_name, price, tag, features, v_type, scraper.segment)
                     
-                    if ENABLE_EXCEL_EXPORT:
-                        model_data[variant_name] = {
-                            "price": price,
-                            "tag": tag,
-                            "features": features
-                        }
+                    # if ENABLE_EXCEL_EXPORT:
+                    #     model_data[variant_name] = {
+                    #         "price": price,
+                    #         "tag": tag,
+                    #         "features": features
+                    #     }
                     time.sleep(1)
                 except Exception as e:
                     print(f"    [Failed to get features for {variant_name}] {e}")
                     continue
 
-            # Save this model's variants into Excel matching Variant_Features_ICE.xlsx exact format
-            if ENABLE_EXCEL_EXPORT and model_data:
-                try:
-                    save_model_to_excel(company, model, model_data, v_type)
-                except Exception as ex_err:
-                    print(f"    [Excel Save Failed for {model}]: {ex_err}")
+            # Save this model's variants into Excel matching Variant_Features_ICE.xlsx exact format (commented out for now)
+            # if ENABLE_EXCEL_EXPORT and model_data:
+            #     try:
+            #         save_model_to_excel(company, model, model_data, v_type)
+            #     except Exception as ex_err:
+            #         print(f"    [Excel Save Failed for {model}]: {ex_err}")
 
             scraper.close()
 

@@ -1,0 +1,711 @@
+{
+  "schema_version": "source_research_v1",
+  "prepared_date_local": "2026-10-18",
+  "timezone": "Asia/Kolkata",
+  "market": "India",
+  "model": "ICE Hyundai Creta",
+  "purpose": "Reviewable primary-source claims only; not normalized accepted fitment facts or a trend dataset.",
+  "method": "Official webpages/PDFs inspected through browsing; downloaded official PDF bytes already collected by the root were independently read with pypdf/pdfplumber without repository imports. PDF table column positions checked against grade headings. No application, scraper or live DB was changed.",
+  "sources": [
+    {
+      "source_id": "hyundai_creta_2023_brochure",
+      "url": "https://www.hyundai.com/content/dam/hyundai/in/en/data/common/Hyundai-CRETA-Brochure-2023.pdf",
+      "title": "Hyundai India CRETA brochure - Adventure edition, August 2023",
+      "source_type": "official_brochure",
+      "local_path": "feature_trend_data/sources/raw/hyundai_creta_2023_brochure/12f3a940a0df73945c8a.pdf",
+      "sha256": "12f3a940a0df73945c8a4be32a1352563709799b78ec70515df7cd6211c1fbcf",
+      "page_count": 10,
+      "edition_label": "2023-08",
+      "date_evidence": {
+        "pdf_page_1_based": 10,
+        "excerpt": "Aug, 2023",
+        "metadata_creation": "D:20230804190944+05'30'",
+        "metadata_modification": "D:20230804192304+05'30'",
+        "supported_meaning": "Brochure edition month, corroborated by PDF metadata. Not an exact equipment effective date or an all-2023 assertion."
+      },
+      "effective_date": null,
+      "standard_optional_evidence": {
+        "pdf_page_1_based": 9,
+        "excerpt": "S – Standard, O – Optional",
+        "limitation": "General final-page disclaimer allows some illustrated equipment to cost extra; rely on explicit grade-table marks, exact engine/gearbox roster and footnotes."
+      },
+      "claims": [
+        {
+          "feature_key": "surround_camera_360",
+          "pdf_page_1_based": 9,
+          "section": "Key features / Safety",
+          "grade_axis": [
+            "E",
+            "EX",
+            "S",
+            "S+ Knight",
+            "SX",
+            "SX Adventure Edition",
+            "SX(O)",
+            "SX(O) Knight Edition",
+            "SX(O) Adventure Edition"
+          ],
+          "raw_table_marks": null,
+          "source_claim_only": true,
+          "accepted_for_metrics": false,
+          "review_status": "needs_definition_date_and_visual_review",
+          "detail": "No explicit SVM/360 row found. Rear camera and driver rear view monitor are distinct. Omission must remain UNKNOWN.",
+          "searched_for_label": "Surround view monitor",
+          "raw_source_label": null
+        },
+        {
+          "feature_key": "ventilated_front_seats",
+          "raw_source_label": "Front row ventilated seats",
+          "pdf_page_1_based": 9,
+          "section": "Key features / Comfort & convenience",
+          "grade_axis": [
+            "E",
+            "EX",
+            "S",
+            "S+ Knight",
+            "SX",
+            "SX Adventure Edition",
+            "SX(O)",
+            "SX(O) Knight Edition",
+            "SX(O) Adventure Edition"
+          ],
+          "raw_table_marks": [
+            "-",
+            "-",
+            "-",
+            "-",
+            "-",
+            "-",
+            "S",
+            "S",
+            "S"
+          ],
+          "source_claim_only": true,
+          "accepted_for_metrics": false,
+          "review_status": "needs_definition_date_and_visual_review",
+          "detail": null
+        },
+        {
+          "feature_key": "wireless_phone_charger_front",
+          "raw_source_label": "Smartphone wireless charger**",
+          "pdf_page_1_based": 9,
+          "section": "Key features / Infotainment and connectivity",
+          "grade_axis": [
+            "E",
+            "EX",
+            "S",
+            "S+ Knight",
+            "SX",
+            "SX Adventure Edition",
+            "SX(O)",
+            "SX(O) Knight Edition",
+            "SX(O) Adventure Edition"
+          ],
+          "raw_table_marks": [
+            "-",
+            "-",
+            "-",
+            "-",
+            "S",
+            "S",
+            "S",
+            "S",
+            "S"
+          ],
+          "source_claim_only": true,
+          "accepted_for_metrics": false,
+          "review_status": "needs_definition_date_and_visual_review",
+          "detail": "Compatibility footnote applies; rear charger is a different position and feature."
+        },
+        {
+          "feature_key": "panoramic_sunroof",
+          "raw_source_label": "Smart panoramic sunroof",
+          "pdf_page_1_based": 9,
+          "section": "Key features / Comfort & convenience",
+          "grade_axis": [
+            "E",
+            "EX",
+            "S",
+            "S+ Knight",
+            "SX",
+            "SX Adventure Edition",
+            "SX(O)",
+            "SX(O) Knight Edition",
+            "SX(O) Adventure Edition"
+          ],
+          "raw_table_marks": [
+            "-",
+            "-",
+            "-",
+            "S",
+            "S",
+            "S",
+            "S",
+            "S",
+            "S"
+          ],
+          "source_claim_only": true,
+          "accepted_for_metrics": false,
+          "review_status": "needs_definition_date_and_visual_review",
+          "detail": "Voice operation is described on PDF page 4; preserve that capability separately."
+        },
+        {
+          "feature_key": "adaptive_cruise_control",
+          "pdf_page_1_based": 9,
+          "section": "Key features / Comfort & convenience",
+          "grade_axis": [
+            "E",
+            "EX",
+            "S",
+            "S+ Knight",
+            "SX",
+            "SX Adventure Edition",
+            "SX(O)",
+            "SX(O) Knight Edition",
+            "SX(O) Adventure Edition"
+          ],
+          "raw_table_marks": null,
+          "source_claim_only": true,
+          "accepted_for_metrics": false,
+          "review_status": "needs_definition_date_and_visual_review",
+          "detail": "Only ordinary cruise control is listed. Do not interpret ordinary cruise as adaptive; omission is UNKNOWN.",
+          "searched_for_label": "Adaptive cruise / smart cruise",
+          "raw_source_label": null
+        },
+        {
+          "feature_key": "automatic_emergency_braking",
+          "pdf_page_1_based": 9,
+          "section": "Key features / Safety",
+          "grade_axis": [
+            "E",
+            "EX",
+            "S",
+            "S+ Knight",
+            "SX",
+            "SX Adventure Edition",
+            "SX(O)",
+            "SX(O) Knight Edition",
+            "SX(O) Adventure Edition"
+          ],
+          "raw_table_marks": null,
+          "source_claim_only": true,
+          "accepted_for_metrics": false,
+          "review_status": "needs_definition_date_and_visual_review",
+          "detail": "No such row found; no explicit source-supported absence. UNKNOWN.",
+          "searched_for_label": "Forward collision avoidance / automatic emergency braking",
+          "raw_source_label": null
+        },
+        {
+          "feature_key": "electronic_stability_control",
+          "raw_source_label": "Electronic stability control (ESC)",
+          "pdf_page_1_based": 9,
+          "section": "Key features / Safety",
+          "grade_axis": [
+            "E",
+            "EX",
+            "S",
+            "S+ Knight",
+            "SX",
+            "SX Adventure Edition",
+            "SX(O)",
+            "SX(O) Knight Edition",
+            "SX(O) Adventure Edition"
+          ],
+          "raw_table_marks": [
+            "S",
+            "S",
+            "S",
+            "S",
+            "S",
+            "S",
+            "S",
+            "S",
+            "S"
+          ],
+          "source_claim_only": true,
+          "accepted_for_metrics": false,
+          "review_status": "needs_definition_date_and_visual_review",
+          "detail": null
+        },
+        {
+          "feature_key": "front_infotainment_screen_size",
+          "raw_source_label": "8.0 / 10.25 inch infotainment",
+          "pdf_page_1_based": 9,
+          "section": "Key features / Infotainment and connectivity",
+          "grade_axis": [
+            "E",
+            "EX",
+            "S",
+            "S+ Knight",
+            "SX",
+            "SX Adventure Edition",
+            "SX(O)",
+            "SX(O) Knight Edition",
+            "SX(O) Adventure Edition"
+          ],
+          "raw_table_marks": {
+            "8.0_inch": [
+              "-",
+              "S",
+              "S",
+              "S",
+              "-",
+              "-",
+              "-",
+              "-",
+              "-"
+            ],
+            "10.25_inch": [
+              "-",
+              "-",
+              "-",
+              "-",
+              "S",
+              "S",
+              "S",
+              "S",
+              "S"
+            ]
+          },
+          "source_claim_only": true,
+          "accepted_for_metrics": false,
+          "review_status": "needs_definition_date_and_visual_review",
+          "detail": "The 10.25-inch label wraps onto a second line. E has dashes in both rows; do not create zero-inch measurements."
+        }
+      ]
+    },
+    {
+      "source_id": "hyundai_creta_current_brochure",
+      "url": "https://www.hyundai.com/content/dam/hyundai/in/en/data/brochure/creta.pdf",
+      "title": "Hyundai India CRETA Lounge edition brochure - August 2026 label",
+      "source_type": "official_brochure",
+      "local_path": "feature_trend_data/sources/raw/hyundai_creta_current_brochure/483b8ac6dc6093fe9af1.pdf",
+      "sha256": "483b8ac6dc6093fe9af113bdef9bdd6196b431559ad207beb460fb773defd247",
+      "page_count": 18,
+      "edition_label": "2026-08",
+      "date_evidence": {
+        "pdf_page_1_based": 18,
+        "excerpt": "Aug, 2026",
+        "metadata_creation": "D:20260921141244+05'30'",
+        "metadata_modification": "D:20260921141257+05'30'",
+        "supported_meaning": "Printed edition month is August 2026, while PDF metadata indicates September 21, 2026. Treat exact publication/effective chronology as unresolved; retrieved bytes are a version, not proof fitment applied from August 1."
+      },
+      "effective_date": null,
+      "standard_optional_evidence": {
+        "pdf_page_1_based": 18,
+        "excerpt": "may not be provided as standard equipment",
+        "limitation": "Raw S / S* and dash marks retained. * restricts gearbox; compatibility conditions apply. Exact configuration conversion requires approved roster/definitions."
+      },
+      "claims": [
+        {
+          "feature_key": "surround_camera_360",
+          "raw_source_label": "Surround view monitor (SVM)",
+          "pdf_page_1_based": 15,
+          "section": "Key features / Safety",
+          "grade_axis": [
+            "E",
+            "EX",
+            "EX(O)",
+            "S(O)",
+            "S(O) Knight",
+            "SX",
+            "SX Premium",
+            "King",
+            "King Knight",
+            "Lounge Edition"
+          ],
+          "raw_table_marks": [
+            "-",
+            "-",
+            "-",
+            "-",
+            "-",
+            "-",
+            "S",
+            "S",
+            "S",
+            "S"
+          ],
+          "source_claim_only": true,
+          "accepted_for_metrics": false,
+          "review_status": "needs_definition_date_and_visual_review",
+          "detail": "Validate full surround-view capability before mapping to canonical 360-camera definition."
+        },
+        {
+          "feature_key": "ventilated_front_seats",
+          "raw_source_label": "Front row ventilated seats",
+          "pdf_page_1_based": 16,
+          "section": "Comfort & convenience",
+          "grade_axis": [
+            "E",
+            "EX",
+            "EX(O)",
+            "S(O)",
+            "S(O) Knight",
+            "SX",
+            "SX Premium",
+            "King",
+            "King Knight",
+            "Lounge Edition"
+          ],
+          "raw_table_marks": [
+            "-",
+            "-",
+            "-",
+            "-",
+            "-",
+            "-",
+            "S",
+            "S",
+            "S",
+            "S"
+          ],
+          "source_claim_only": true,
+          "accepted_for_metrics": false,
+          "review_status": "needs_definition_date_and_visual_review",
+          "detail": null
+        },
+        {
+          "feature_key": "wireless_phone_charger_front",
+          "raw_source_label": "Smartphone wireless charger**",
+          "pdf_page_1_based": 16,
+          "section": "Comfort & convenience",
+          "grade_axis": [
+            "E",
+            "EX",
+            "EX(O)",
+            "S(O)",
+            "S(O) Knight",
+            "SX",
+            "SX Premium",
+            "King",
+            "King Knight",
+            "Lounge Edition"
+          ],
+          "raw_table_marks": [
+            "-",
+            "-",
+            "-",
+            "-",
+            "-",
+            "S",
+            "S",
+            "S",
+            "S",
+            "S"
+          ],
+          "source_claim_only": true,
+          "accepted_for_metrics": false,
+          "review_status": "needs_definition_date_and_visual_review",
+          "detail": "** requires compatible phones. Rear wireless charger is listed separately only for the last three grades."
+        },
+        {
+          "feature_key": "panoramic_sunroof",
+          "raw_source_label": "Sunroof / Smart panoramic / Voice enabled smart panoramic",
+          "pdf_page_1_based": 16,
+          "section": "Comfort & convenience",
+          "grade_axis": [
+            "E",
+            "EX",
+            "EX(O)",
+            "S(O)",
+            "S(O) Knight",
+            "SX",
+            "SX Premium",
+            "King",
+            "King Knight",
+            "Lounge Edition"
+          ],
+          "raw_table_marks": {
+            "smart_panoramic": [
+              "-",
+              "-",
+              "S",
+              "S",
+              "S",
+              "-",
+              "-",
+              "-",
+              "-",
+              "-"
+            ],
+            "voice_enabled_smart_panoramic": [
+              "-",
+              "-",
+              "-",
+              "-",
+              "-",
+              "S",
+              "S",
+              "S",
+              "S",
+              "S"
+            ]
+          },
+          "source_claim_only": true,
+          "accepted_for_metrics": false,
+          "review_status": "needs_definition_date_and_visual_review",
+          "detail": null
+        },
+        {
+          "feature_key": "adaptive_cruise_control",
+          "raw_source_label": "Smart Cruise Control with Stop & Go (SCC with S&G)",
+          "pdf_page_1_based": 15,
+          "section": "Safety / Hyundai SmartSense",
+          "grade_axis": [
+            "E",
+            "EX",
+            "EX(O)",
+            "S(O)",
+            "S(O) Knight",
+            "SX",
+            "SX Premium",
+            "King",
+            "King Knight",
+            "Lounge Edition"
+          ],
+          "raw_table_marks": [
+            "-",
+            "-",
+            "-",
+            "-",
+            "-",
+            "-",
+            "-",
+            "S*",
+            "S*",
+            "S*"
+          ],
+          "source_claim_only": true,
+          "accepted_for_metrics": false,
+          "review_status": "needs_definition_date_and_visual_review",
+          "detail": "* IVT/AT/DCT only, footnote PDF16. Narrative footnote still mentions SX(O)/SX Tech and omits Lounge; retain the mismatch for review."
+        },
+        {
+          "feature_key": "automatic_emergency_braking",
+          "raw_source_label": "Forward Collision - Avoidance Assist - Car (FCA-Car)",
+          "pdf_page_1_based": 15,
+          "section": "Safety / Hyundai SmartSense",
+          "grade_axis": [
+            "E",
+            "EX",
+            "EX(O)",
+            "S(O)",
+            "S(O) Knight",
+            "SX",
+            "SX Premium",
+            "King",
+            "King Knight",
+            "Lounge Edition"
+          ],
+          "raw_table_marks": [
+            "-",
+            "-",
+            "-",
+            "-",
+            "-",
+            "-",
+            "-",
+            "S",
+            "S",
+            "S"
+          ],
+          "source_claim_only": true,
+          "accepted_for_metrics": false,
+          "review_status": "needs_definition_date_and_visual_review",
+          "detail": "Car/Pedestrian/Cycle/Junction/Direct Oncoming capabilities have separate rows. Official safety page explains automatic braking. A canonical AEB mapping needs a scoped definition; FCW alone is not equivalent."
+        },
+        {
+          "feature_key": "electronic_stability_control",
+          "raw_source_label": "Electronic stability control (ESC)",
+          "pdf_page_1_based": 15,
+          "section": "Safety",
+          "grade_axis": [
+            "E",
+            "EX",
+            "EX(O)",
+            "S(O)",
+            "S(O) Knight",
+            "SX",
+            "SX Premium",
+            "King",
+            "King Knight",
+            "Lounge Edition"
+          ],
+          "raw_table_marks": [
+            "S",
+            "S",
+            "S",
+            "S",
+            "S",
+            "S",
+            "S",
+            "S",
+            "S",
+            "S"
+          ],
+          "source_claim_only": true,
+          "accepted_for_metrics": false,
+          "review_status": "needs_definition_date_and_visual_review",
+          "detail": null
+        },
+        {
+          "feature_key": "front_infotainment_screen_size",
+          "raw_source_label": "8.0 / 10.25 inch infotainment",
+          "pdf_page_1_based": 16,
+          "section": "Infotainment and connectivity",
+          "grade_axis": [
+            "E",
+            "EX",
+            "EX(O)",
+            "S(O)",
+            "S(O) Knight",
+            "SX",
+            "SX Premium",
+            "King",
+            "King Knight",
+            "Lounge Edition"
+          ],
+          "raw_table_marks": {
+            "8.0_inch": [
+              "-",
+              "S",
+              "S",
+              "S",
+              "S",
+              "-",
+              "-",
+              "-",
+              "-",
+              "-"
+            ],
+            "10.25_inch": [
+              "-",
+              "-",
+              "-",
+              "-",
+              "-",
+              "S",
+              "S",
+              "S",
+              "S",
+              "S"
+            ]
+          },
+          "source_claim_only": true,
+          "accepted_for_metrics": false,
+          "review_status": "needs_definition_date_and_visual_review",
+          "detail": "Lounge 11.6-inch passenger-side REAR entertainment screen is separate and must not overwrite front infotainment size."
+        }
+      ]
+    },
+    {
+      "source_id": "hyundai_creta_current_features",
+      "url": "https://www.hyundai.com/in/en/find-a-car/creta/features",
+      "title": "Hyundai India CRETA feature matrix",
+      "source_type": "official_html_feature_matrix",
+      "edition_label": null,
+      "effective_date": null,
+      "retrieved_date_local": "2026-10-18",
+      "grade_axis": [
+        "E",
+        "EX",
+        "EX(O)",
+        "S(O)",
+        "S(O) Knight",
+        "SX",
+        "SX Premium",
+        "King",
+        "King Knight",
+        "Lounge Edition"
+      ],
+      "sections": [
+        "Safety",
+        "Comfort & Convenience",
+        "Infotainment and Connectivity"
+      ],
+      "claim": "The live table corroborates the ten-grade layout and selected raw marks in the retrieved current brochure. Use archived local bytes, not search snippets. Root parser owns the HTML cell extraction.",
+      "limitations": [
+        "Search snippets showed nine older grade columns while live content includes Lounge as a tenth.",
+        "FAQ/footnotes mention SX(O), SX Tech, which are not current column headings.",
+        "8-inch and 10.25-inch front infotainment are separate from 11.6-inch rear entertainment.",
+        "No page publication/effective date; retrieval cannot be backdated."
+      ],
+      "accepted_for_metrics": false
+    },
+    {
+      "source_id": "hyundai_creta_current_safety",
+      "url": "https://www.hyundai.com/in/en/find-a-car/creta/safety",
+      "title": "Hyundai CRETA safety - Hyundai India",
+      "source_type": "official_html_capability_description",
+      "effective_date": null,
+      "retrieved_date_local": "2026-10-18",
+      "sections": [
+        "Forward Collision Assist & Warning (FCA-Car & FCW)",
+        "Smart Cruise Control with Stop & Go",
+        "Surround view monitor (SVM)"
+      ],
+      "claim": "The OEM describes FCA as warning and automatic braking against vehicles ahead, and SCC as distance-following with braking and acceleration. Descriptive mapping support only: the separate grade matrix establishes where each capability is listed.",
+      "mapping_review": [
+        "Do not equate warning-only FCW with autonomous braking.",
+        "Do not replace subtype-specific FCA facts with an unqualified generic AEB boolean.",
+        "Do not equate ordinary cruise control with SCC/ACC."
+      ],
+      "accepted_for_metrics": false
+    }
+  ],
+  "additional_primary_candidates": [
+    {
+      "source_id": "hyundai_creta_ambiguous_2024_footer_brochure",
+      "url": "https://www.hyundai.com/content/dam/hyundai/in/en/data/brochure/cretabrochure04.pdf",
+      "title": "CRETA brochure with Jan-Feb 2024 footer but later internal material",
+      "page_count_observed_via_web": 13,
+      "review_status": "quarantined_date_conflict",
+      "date_evidence": [
+        {
+          "pdf_page_1_based": 13,
+          "excerpt": "Jan-Feb, 2024"
+        },
+        {
+          "pdf_page_1_based": 11,
+          "excerpt": "As on 31st Jan’25"
+        }
+      ],
+      "finding": "The live 13-page file contains later grades, rear charging and CRETA Electric portfolio material. Footer cannot establish a January 2024 equipment snapshot. Do not backdate its rows."
+    },
+    {
+      "source_id": "hyundai_2024_results_transcript",
+      "url": "https://www.hyundai.com/content/dam/hyundai/in/en/data/investor-relations/quaterly-financials/Earnings-call-transcript.pdf",
+      "title": "Hyundai Motor India Q2 FY25 earnings call transcript",
+      "review_status": "event_context_only",
+      "date_evidence": "Document body identifies November 12, 2024; covering letter is dated November 19, 2024. Management says the new Creta launched in January that year.",
+      "finding": "Retrospective primary evidence for a January 2024 product event; it does not establish pilot-feature trim rows or the exact January 16 date."
+    },
+    {
+      "source_id": "hyundai_owner_manual_period_index",
+      "url": "https://www.hyundai.com/in/en/connect-to-service/hyundai-service/owners-manual",
+      "title": "Hyundai India owners manual index",
+      "review_status": "era_context_only",
+      "finding": "Official index separates Creta September 2020-January 2024 from Creta/Creta N Line January 2024-present. Manuals cover optional equipment and cannot establish exact standard fitment by trim."
+    }
+  ],
+  "unresolved_discovery": [
+    {
+      "url": "https://www.hyundai.com/content/dam/hyundai/in/en/data/find-a-car/Creta/New-Creta-Brochure.pdf",
+      "status": "404 observed through web; no equipment claim accepted",
+      "note": "A public reference led to this original brochure URL; current bytes inaccessible."
+    },
+    {
+      "url": "https://www.hyundai.com/in/en/hyundai-story/media-center/india-news",
+      "status": "Archive rendered no registered results in text browser",
+      "note": "No authenticated access/bypass attempted. January 16, 2024 launch release not established on a reachable primary release page in this pass."
+    }
+  ],
+  "cross_source_review": [
+    "August 2023 has explicit existing positives for ventilation, wireless front charging, panoramic roof, ESC and 10.25-inch infotainment. They cannot all be called newly added by the facelift.",
+    "August 2023 does not explicitly negate surround camera, ACC or AEB. Leave those unknown unless a complete accepted roster and explicit evidence resolve absence.",
+    "Current official FCA rows reveal why the old application missing generic AEB ID116 is a data-definition gap rather than proof of feature absence.",
+    "Brochure grade counts are not sales weights, and multiple engine/gearbox configurations remain distinct underneath presentation grades.",
+    "Printed edition month, PDF metadata, download time and effective equipment date are separate fields. No historical score is approved by this source research."
+  ]
+}

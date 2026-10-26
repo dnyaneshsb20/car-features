@@ -1,0 +1,116 @@
+[
+  {
+    "model": "Creta",
+    "source_id": "hyundai_creta_2023_brochure",
+    "grade": "E",
+    "is_complete_configuration_roster": false
+  },
+  {
+    "model": "Creta",
+    "source_id": "hyundai_creta_2023_brochure",
+    "grade": "EX",
+    "is_complete_configuration_roster": false
+  },
+  {
+    "model": "Creta",
+    "source_id": "hyundai_creta_2023_brochure",
+    "grade": "S",
+    "is_complete_configuration_roster": false
+  },
+  {
+    "model": "Creta",
+    "source_id": "hyundai_creta_2023_brochure",
+    "grade": "S+ Knight",
+    "is_complete_configuration_roster": false
+  },
+  {
+    "model": "Creta",
+    "source_id": "hyundai_creta_2023_brochure",
+    "grade": "SX",
+    "is_complete_configuration_roster": false
+  },
+  {
+    "model": "Creta",
+    "source_id": "hyundai_creta_2023_brochure",
+    "grade": "SX Adventure Edition",
+    "is_complete_configuration_roster": false
+  },
+  {
+    "model": "Creta",
+    "source_id": "hyundai_creta_2023_brochure",
+    "grade": "SX(O)",
+    "is_complete_configuration_roster": false
+  },
+  {
+    "model": "Creta",
+    "source_id": "hyundai_creta_2023_brochure",
+    "grade": "SX(O) Adventure Edition",
+    "is_complete_configuration_roster": false
+  },
+  {
+    "model": "Creta",
+    "source_id": "hyundai_creta_2023_brochure",
+    "grade": "SX(O) Knight Edition",
+    "is_complete_configuration_roster": false
+  },
+  {
+    "model": "Creta",
+    "source_id": "hyundai_creta_current_brochure",
+    "grade": "E",
+    "is_complete_configuration_roster": false
+  },
+  {
+    "model": "Creta",
+    "source_id": "hyundai_creta_current_brochure",
+    "grade": "EX",
+    "is_complete_configuration_roster": false
+  },
+  {
+    "model": "Creta",
+    "source_id": "hyundai_creta_current_brochure",
+    "grade": "EX(O)",
+    "is_complete_configuration_roster": false
+  },
+  {
+    "model": "Creta",
+    "source_id": "hyundai_creta_current_brochure",
+    "grade": "King",
+    "is_complete_configuration_roster": false
+  },
+  {
+    "model": "Creta",
+    "source_id": "hyundai_creta_current_brochure",
+    "grade": "King Knight",
+    "is_complete_configuration_roster": false
+  },
+  {
+    "model": "Creta",
+    "source_id": "hyundai_creta_current_brochure",
+    "grade": "Lounge Edition",
+    "is_complete_configuration_roster": false
+  },
+  {
+    "model": "Creta",
+    "source_id": "hyundai_creta_current_brochure",
+    "grade": "S(O)",
+    "is_complete_configuration_roster": false
+  },
+  {
+    "model": "Creta",
+    "source_id": "hyundai_creta_current_brochure",
+    "grade": "S(O) Knight",
+    "is_complete_configuration_roster": false
+  },
+  {
+    "model": "Creta",
+    "source_id": "hyundai_creta_current_brochure",
+    "grade": "SX",
+    "is_complete_configuration_roster": false
+  },
+  {
+    "model": "Creta",
+    "source_id": "hyundai_creta_current_brochure",
+    "grade": "SX Premium",
+    "is_complete_configuration_roster": false
+  }
+]

@@ -1,0 +1,166 @@
+[
+  {
+    "source_id": "kia_seltos_facelift_brochure",
+    "page": 18,
+    "grades": [
+      "HTE",
+      "HTK",
+      "HTK+",
+      "HTX",
+      "HTX+",
+      "GTX+(S)",
+      "GTX+",
+      "X-Line(S)",
+      "X-Line"
+    ],
+    "powertrain_codes": {
+      "G15_6MT": "Smartstream G1.5 petrol 6MT",
+      "G15_IVT": "Smartstream G1.5 petrol IVT",
+      "G15T_6iMT": "Smartstream G1.5 T-GDi petrol 6iMT",
+      "G15T_7DCT": "Smartstream G1.5 T-GDi petrol 7DCT",
+      "D15_6MT": "1.5 CRDi diesel 6MT",
+      "D15_6iMT": "1.5 CRDi diesel 6iMT",
+      "D15_6AT": "1.5 CRDi diesel 6AT"
+    },
+    "permitted_by_grade": {
+      "HTE": [
+        "G15_6MT",
+        "D15_6MT",
+        "D15_6iMT"
+      ],
+      "HTK": [
+        "G15_6MT",
+        "D15_6MT",
+        "D15_6iMT"
+      ],
+      "HTK+": [
+        "G15_6MT",
+        "G15T_6iMT",
+        "D15_6MT",
+        "D15_6iMT"
+      ],
+      "HTX": [
+        "G15_6MT",
+        "G15_IVT",
+        "D15_6MT",
+        "D15_6iMT",
+        "D15_6AT"
+      ],
+      "HTX+": [
+        "G15T_6iMT",
+        "G15T_7DCT",
+        "D15_6MT",
+        "D15_6iMT"
+      ],
+      "GTX+(S)": [
+        "G15T_7DCT",
+        "D15_6AT"
+      ],
+      "GTX+": [
+        "G15T_7DCT",
+        "D15_6AT"
+      ],
+      "X-Line(S)": [
+        "G15T_7DCT",
+        "D15_6AT"
+      ],
+      "X-Line": [
+        "G15T_7DCT",
+        "D15_6AT"
+      ]
+    },
+    "review_status": "VISUALLY_REVIEWED_SOURCE_ROSTER",
+    "configuration_count": 27,
+    "visual_evidence_path": "review/page_previews/seltos-facelift-p18.png"
+  },
+  {
+    "source_id": "kia_seltos_current_brochure",
+    "page": 10,
+    "grades": [
+      "HTE",
+      "HTE(O)",
+      "HTK",
+      "HTK(O)",
+      "HTX",
+      "HTX(A)",
+      "GTX",
+      "GTX(A)",
+      "GTX(O)",
+      "X-Line(A)",
+      "X-Line(O)"
+    ],
+    "powertrain_codes": {
+      "G15_6MT": "Smartstream G1.5 petrol 6MT",
+      "G15_IVT": "Smartstream G1.5 petrol IVT",
+      "G15T_7DCT": "Smartstream G1.5 T-GDi petrol 7DCT",
+      "D15_6MT": "1.5 CRDi diesel 6MT",
+      "D15_6AT": "1.5 CRDi diesel 6AT"
+    },
+    "permitted_by_grade": {
+      "HTE": [
+        "G15_6MT",
+        "D15_6MT"
+      ],
+      "HTE(O)": [
+        "G15_6MT",
+        "G15_IVT",
+        "D15_6MT",
+        "D15_6AT"
+      ],
+      "HTK": [
+        "G15_6MT",
+        "G15_IVT",
+        "D15_6MT",
+        "D15_6AT"
+      ],
+      "HTK(O)": [
+        "G15_6MT",
+        "G15_IVT",
+        "G15T_7DCT",
+        "D15_6MT",
+        "D15_6AT"
+      ],
+      "HTX": [
+        "G15_6MT",
+        "G15_IVT",
+        "G15T_7DCT",
+        "D15_6MT",
+        "D15_6AT"
+      ],
+      "HTX(A)": [
+        "G15_6MT",
+        "G15_IVT",
+        "G15T_7DCT",
+        "D15_6MT",
+        "D15_6AT"
+      ],
+      "GTX": [
+        "G15_IVT",
+        "G15T_7DCT",
+        "D15_6AT"
+      ],
+      "GTX(A)": [
+        "G15_IVT",
+        "G15T_7DCT",
+        "D15_6AT"
+      ],
+      "GTX(O)": [
+        "G15T_7DCT",
+        "D15_6AT"
+      ],
+      "X-Line(A)": [
+        "G15_IVT",
+        "G15T_7DCT",
+        "D15_6AT"
+      ],
+      "X-Line(O)": [
+        "G15T_7DCT",
+        "D15_6AT"
+      ]
+    },
+    "review_status": "VISUALLY_REVIEWED_SOURCE_ROSTER",
+    "caution": "X-Line styling-pack/base-equipment relation requires visual review; do not collapse into GTX",
+    "configuration_count": 38,
+    "visual_evidence_path": "review/page_previews/seltos-current-p10.png"
+  }
+]
