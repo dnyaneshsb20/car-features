@@ -24,16 +24,27 @@ from MarketPositioning import (
 )
 
 # -----------------------------------------------------------------------------
-# Ensure ScoringEngine._scarcity is populated at module load time.
-# MarketPositioning builds this from the full dataset. Without it, every feature
-# gets a default scarcity of 1.0, making feature weights wrong and scores too high.
-# We build it here so the Variant Simulator scores match Market Positioning exactly.
+# OPTIMIZATION NOTE:
+# Previously, lines below loaded both ICE & EV datasets (150,000+ rows) synchronously
+# on import, causing a 2.3s startup delay.
+# In brand_intelligence_main_router.py, CarComparatorBackend("ICE") is initialized anyway and populates _scarcity.
+# If running standalone, _ensure_scarcity() will populate it lazily when simulate() is called.
+#
+# Original code preserved below (commented for instant startup):
+# try:
+#     _ice_backend = CarComparatorBackend("ICE")
+#     _ev_backend  = CarComparatorBackend("EV")
+# except Exception:
+#     pass
 # -----------------------------------------------------------------------------
-try:
-    _ice_backend = CarComparatorBackend("ICE")
-    _ev_backend  = CarComparatorBackend("EV")
-except Exception:
-    pass  # If DB is unavailable at startup, _scarcity stays empty and falls back to 1.0
+
+def _ensure_scarcity():
+    """Lazily ensure ScoringEngine._scarcity is built if not already initialized."""
+    if not ScoringEngine._scarcity:
+        try:
+            CarComparatorBackend("ICE")
+        except Exception:
+            pass
 
 
 
@@ -390,6 +401,7 @@ def simulate(payload: SimulatePayload):
     Competitor score is fully independent of Tata changes.
     """
     try:
+        _ensure_scarcity()
         conn = get_db_connection()
         cursor = conn.cursor(dictionary=True)
 
