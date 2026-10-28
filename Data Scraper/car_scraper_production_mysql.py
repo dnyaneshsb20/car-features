@@ -52,7 +52,7 @@ DEBUG_DIR = Path("debug_captures")
 # -------------------------------------------------------------
 # Set to True  -> Scrapes and saves directly into Variant_Features_ICE.xlsx (or EV)
 # ENABLE_EXCEL_EXPORT = True
-ENABLE_EXCEL_EXPORT = False
+ENABLE_EXCEL_EXPORT = True
 EXCEL_ICE_FILE = "Variant_Features_ICE.xlsx"
 EXCEL_EV_FILE = "Variant_Features_EV.xlsx"
 
