@@ -1,0 +1,821 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Competitor Feature Trends - Interactive Prototype</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+    .transition-all { transition: all 0.2s ease-in-out; }
+    .chart-tooltip { pointer-events: none; transition: opacity 0.15s ease-out; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 antialiased p-4 md:p-6 min-h-screen">
+
+  <div class="max-w-6xl mx-auto space-y-5">
+    
+    <!-- HEADER -->
+    <div class="bg-white border border-slate-200 rounded-xl p-5 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div>
+        <div class="flex items-center gap-2">
+          <span class="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-blue-600 text-white font-black text-sm">T</span>
+          <h1 class="text-xl font-bold text-slate-900">Competitor Feature Trends — Interactive Concept Prototype</h1>
+          <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200">Brand Intelligence</span>
+        </div>
+        <p class="text-xs text-slate-500 mt-1">
+          Visualizing asynchronous model lifecycles, Category Head-to-Head matrices, and Unified Calendar Timeline on the X-axis.
+        </p>
+      </div>
+
+      <!-- VIEW TOGGLE TABS -->
+      <div class="flex items-center bg-slate-100 p-1 rounded-lg border border-slate-200 shrink-0">
+        <button id="btnViewTimeline" onclick="switchView('timeline')" class="px-3.5 py-1.5 rounded-md text-xs font-semibold transition-all bg-white text-blue-700 shadow-xs">
+          📈 1. Feature Timeline Graph
+        </button>
+        <button id="btnViewMatrix" onclick="switchView('matrix')" class="px-3.5 py-1.5 rounded-md text-xs font-semibold transition-all text-slate-600 hover:text-slate-900">
+          📋 2. Category Battle Matrix
+        </button>
+      </div>
+    </div>
+
+    <!-- 1. FILTER CONTROLS BAR (ONE SINGLE LINE AS USER REQUESTED) -->
+    <div class="bg-white border border-slate-200 rounded-xl p-3 shadow-xs">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        
+        <div class="flex flex-wrap items-center gap-3">
+          <!-- Dropdown 1: Tata Car Model -->
+          <div class="flex items-center gap-1.5">
+            <span class="text-xs font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1">
+              🚘 Tata Model:
+            </span>
+            <select id="selectModel" onchange="onModelChange()" class="p-1.5 px-2.5 text-xs font-bold border border-blue-300 rounded-lg bg-white text-slate-800 shadow-2xs hover:border-blue-500 focus:outline-none focus:border-blue-500 cursor-pointer">
+              <option value="Punch" selected>Tata Punch (Sub-compact SUV)</option>
+              <option value="Nexon">Tata Nexon (Compact SUV)</option>
+            </select>
+          </div>
+
+          <!-- Dropdown 2: Feature Category -->
+          <div class="flex items-center gap-1.5">
+            <span class="text-xs font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1">
+              📑 Category:
+            </span>
+            <select id="selectCategory" onchange="onCategoryChange()" class="p-1.5 px-2.5 text-xs font-bold border border-blue-300 rounded-lg bg-white text-slate-800 shadow-2xs hover:border-blue-500 focus:outline-none focus:border-blue-500 cursor-pointer">
+              <option value="ADAS Feature" selected>ADAS Feature</option>
+              <option value="Comfort & Convenience">Comfort & Convenience</option>
+              <option value="Entertainment & Communication">Entertainment & Communication</option>
+              <option value="Safety">Safety</option>
+              <option value="Exterior">Exterior</option>
+            </select>
+          </div>
+
+          <!-- Dropdown 3: Feature -->
+          <div class="flex items-center gap-1.5">
+            <span class="text-xs font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1">
+              ⚙️ Feature:
+            </span>
+            <select id="selectFeature" onchange="onFeatureChange()" class="p-1.5 px-2.5 text-xs font-bold border border-blue-300 rounded-lg bg-white text-slate-800 shadow-2xs hover:border-blue-500 focus:outline-none focus:border-blue-500 cursor-pointer min-w-[190px]">
+              <!-- Dynamically populated -->
+            </select>
+          </div>
+        </div>
+
+        <!-- Segment Info Badge -->
+        <div id="segmentBadge" class="flex items-center gap-1.5 text-xs">
+          <span class="bg-blue-50 text-blue-700 border border-blue-200 font-semibold px-2 py-0.5 rounded text-[11px]">
+            Segment: Sub-compact SUV
+          </span>
+          <span class="bg-slate-100 text-slate-700 border border-slate-200 font-medium px-2 py-0.5 rounded text-[11px]">
+            4 Key Market Rivals Mapped
+          </span>
+        </div>
+
+      </div>
+
+      <!-- COMPETITOR SELECTION CHIPS (AUTOMATICALLY POPULATED) -->
+      <div class="mt-3 pt-2.5 border-t border-slate-100 flex flex-wrap items-center gap-2">
+        <span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider mr-1">Rivals in Comparison:</span>
+        <div id="rivalChipsContainer" class="flex flex-wrap items-center gap-1.5">
+          <!-- Populated by JS -->
+        </div>
+        <span class="text-[11px] text-slate-400 italic ml-auto">Click any rival chip to toggle its line on/off</span>
+      </div>
+    </div>
+
+    <!-- MAIN VIEW CONTAINER -->
+    <div id="viewTimelineContainer" class="space-y-4">
+
+      <!-- GRAPH CARD -->
+      <div class="bg-white border border-slate-200 rounded-xl p-5 shadow-xs relative">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-2 mb-4">
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-full bg-blue-600"></span>
+              <h2 id="chartTitle" class="text-base font-bold text-slate-900">
+                Blind Spot Monitor — Longitudinal Adoption (%)
+              </h2>
+            </div>
+            <p id="chartSubtitle" class="text-xs text-slate-500 mt-0.5">
+              Unified Calendar Timeline (2020 – 2026 Live). Each model starts only at its actual commercial launch year.
+            </p>
+          </div>
+
+          <!-- TATA STATUS BADGE -->
+          <div id="chartStatusBadge" class="flex items-center gap-2">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+
+        <!-- SVG CHART AREA -->
+        <div class="w-full overflow-x-auto">
+          <div class="min-w-[680px] h-[340px] relative select-none" id="chartWrapper">
+            <svg id="timelineSvg" class="w-full h-full" viewBox="0 0 760 340">
+              <!-- Grid lines & Axes will be drawn here by JS -->
+            </svg>
+
+            <!-- HTML Hover Tooltip -->
+            <div id="chartTooltip" class="chart-tooltip absolute hidden bg-slate-900/95 text-white text-xs rounded-lg p-2.5 shadow-xl border border-slate-700 pointer-events-none z-20">
+              <!-- Dynamic tooltip content -->
+            </div>
+          </div>
+        </div>
+
+        <!-- TIMELINE LEGEND & EXPLANATION FOOTER -->
+        <div class="mt-4 pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3 text-xs">
+          <div class="flex items-center gap-4">
+            <div class="flex items-center gap-1.5">
+              <span class="w-3 h-1 bg-blue-600 rounded"></span>
+              <span class="font-bold text-slate-800">Tata Motors (Primary)</span>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <span class="w-3 h-1 bg-orange-500 rounded"></span>
+              <span class="text-slate-600">Hyundai</span>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <span class="w-3 h-1 bg-emerald-600 rounded"></span>
+              <span class="text-slate-600">Maruti Suzuki</span>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <span class="w-3 h-1 bg-purple-600 rounded"></span>
+              <span class="text-slate-600">Renault / Nissan</span>
+            </div>
+          </div>
+
+          <div class="bg-amber-50 text-amber-800 border border-amber-200 px-2.5 py-1 rounded text-[11px] font-medium flex items-center gap-1.5">
+            <span>💡</span>
+            <span><strong>X-Axis Truth:</strong> Notice how Exter line only starts at 2023 because it did not exist in 2021. Eliminates false "Gen 1 vs Gen 1" errors!</span>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- EXECUTIVE TAKEAWAY CARD -->
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+        <div class="bg-white border border-slate-200 rounded-xl p-3.5 shadow-2xs">
+          <div class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Tata Commercial Posture</div>
+          <div id="cardPostureValue" class="text-base font-bold text-emerald-600 mt-1">First-Mover Dominance (+57.7% Lead)</div>
+          <p id="cardPostureDesc" class="text-xs text-slate-500 mt-1">
+            Tata Punch democratized Blind Spot Monitor across 15 of its 26 current variants, whereas Hyundai Exter & Maruti Fronx offer 0% in this segment.
+          </p>
+        </div>
+
+        <div class="bg-white border border-slate-200 rounded-xl p-3.5 shadow-2xs">
+          <div class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Historical First-to-Market</div>
+          <div id="cardFtmValue" class="text-base font-bold text-blue-600 mt-1">Tata Punch (2024 Facelift)</div>
+          <p id="cardFtmDesc" class="text-xs text-slate-500 mt-1">
+            First sub-compact SUV to introduce this category technology. Rivals have not matched it yet in current showroom production.
+          </p>
+        </div>
+
+        <div class="bg-white border border-slate-200 rounded-xl p-3.5 shadow-2xs">
+          <div class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Price Barrier Floor</div>
+          <div id="cardFloorValue" class="text-base font-bold text-purple-600 mt-1">₹8.90 Lakh (Punch Accomplished)</div>
+          <p id="cardFloorDesc" class="text-xs text-slate-500 mt-1">
+            Lowest ex-showroom price variant equipped with this feature. Sets the aggressive democratization threshold in India.
+          </p>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- VIEW 2: CATEGORY BATTLE MATRIX TABLE (SHOWN WHEN IN MATRIX VIEW OR WHEN CATEGORY ONLY IS SELECTED) -->
+    <div id="viewMatrixContainer" class="hidden space-y-4">
+      <div class="bg-white border border-slate-200 rounded-xl p-5 shadow-xs">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-2 mb-4">
+          <div>
+            <h2 id="matrixTitle" class="text-base font-bold text-slate-900">
+              ADAS Feature — Category Competitive Matrix
+            </h2>
+            <p class="text-xs text-slate-500 mt-0.5">
+              Live showroom comparison across all features in this category. Click any row to view its full longitudinal timeline graph.
+            </p>
+          </div>
+          <div class="text-xs bg-slate-50 border border-slate-200 text-slate-600 px-3 py-1.5 rounded-lg">
+            Tip: Click a feature row to open its timeline chart ↗
+          </div>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="bg-slate-50 border-b border-slate-200 text-slate-500 font-bold uppercase tracking-wider text-[11px]">
+                <th class="py-2.5 px-3">Feature Name</th>
+                <th class="py-2.5 px-3 text-center bg-blue-50/70 text-blue-900 font-black border-x border-blue-100">
+                  🔵 Tata Punch (Live)
+                </th>
+                <th class="py-2.5 px-3 text-center">🟠 Hyundai Exter</th>
+                <th class="py-2.5 px-3 text-center">🟢 Maruti Fronx</th>
+                <th class="py-2.5 px-3 text-center">🟣 Renault Kiger</th>
+                <th class="py-2.5 px-3 text-center">Strategic Posture</th>
+                <th class="py-2.5 px-3 text-center">Action</th>
+              </tr>
+            </thead>
+            <tbody id="matrixTableBody" class="divide-y divide-slate-100">
+              <!-- Populated by JS -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- 3. ARCHITECTURE & WORKFLOW EXPLANATION FOR USER & MANAGER -->
+    <div class="bg-gradient-to-br from-slate-900 to-slate-800 text-white rounded-xl p-5 shadow-sm space-y-3">
+      <div class="flex items-center gap-2">
+        <span class="text-base">🧠</span>
+        <h3 class="text-sm font-bold tracking-wide uppercase text-blue-300">How This Solves the Two Manager Dilemmas</h3>
+      </div>
+      
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs leading-relaxed text-slate-300">
+        <div class="bg-slate-800/80 p-3 rounded-lg border border-slate-700">
+          <div class="font-bold text-white mb-1 flex items-center gap-1.5">
+            <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+            Dilemma 1: Workflow (Category vs Single Feature)
+          </div>
+          <p>
+            When <strong>Category</strong> is selected, showing all 10 features for 4 cars would create 40 overlapping lines (unreadable chaos).
+            Instead, we display the <strong>Category Battle Matrix (Table)</strong> with Lead/Gap badges.
+            When the user picks or clicks a <strong>Single Feature</strong>, it smoothly opens the <strong>Multi-Line Timeline Graph</strong> below.
+          </p>
+        </div>
+
+        <div class="bg-slate-800/80 p-3 rounded-lg border border-slate-700">
+          <div class="font-bold text-white mb-1 flex items-center gap-1.5">
+            <span class="w-2 h-2 rounded-full bg-blue-400"></span>
+            Dilemma 2: Asynchronous Generations on X-Axis
+          </div>
+          <p>
+            Tata Punch launched in 2021; Hyundai Exter launched in 2023; Brezza in 2016.
+            Instead of abstract "Gen 1, Gen 2", the X-axis is an <strong>Absolute Calendar Timeline (2020 – 2026)</strong>.
+            Each car line starts strictly at its launch year. This preserves historical truth and makes "First-to-Market" immediately evident.
+          </p>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- SCRIPT WITH REAL AUTOMOTIVE DATA & INTERACTION -->
+  <script>
+    // DATASET BASED DIRECTLY ON DATABASE QUERIES
+    const DATA = {
+      Punch: {
+        model: "Punch",
+        company: "TATA",
+        segment: "Sub-compact SUV",
+        years: [2020, 2021, 2022, 2023, 2024, 2026],
+        rivals: [
+          { id: "punch", name: "Tata Punch", color: "#2563eb", isOem: true, active: true },
+          { id: "exter", name: "Hyundai Exter", color: "#ea580c", isOem: false, active: true },
+          { id: "fronx", name: "Maruti Fronx", color: "#059669", isOem: false, active: true },
+          { id: "kiger", name: "Renault Kiger", color: "#9333ea", isOem: false, active: true }
+        ],
+        features: {
+          "ADAS Feature": [
+            {
+              name: "Blind Spot Monitor",
+              rates: {
+                punch: [null, 0.0, 0.0, 0.0, 30.0, 57.7], // Punch launch 2021 -> 2026 Live
+                exter: [null, null, null, 0.0, 0.0, 0.0],  // Exter launch 2023 -> 2026 Live
+                fronx: [null, null, null, 0.0, 0.0, 0.0],  // Fronx launch 2023
+                kiger: [null, 0.0, 0.0, 0.0, 0.0, 0.0]
+              },
+              status: "lead",
+              diff: "+57.7%",
+              desc: "Tata Punch pioneered Blind Spot Monitor in Sub-compact SUV segment. 0% in Exter, Fronx & Kiger."
+            },
+            {
+              name: "Autonomous Emergency Braking",
+              rates: {
+                punch: [null, 0.0, 0.0, 0.0, 0.0, 0.0],
+                exter: [null, null, null, 0.0, 0.0, 0.0],
+                fronx: [null, null, null, 0.0, 0.0, 0.0],
+                kiger: [null, 0.0, 0.0, 0.0, 0.0, 0.0]
+              },
+              status: "parity",
+              diff: "0.0%",
+              desc: "Not yet democratized in the sub-compact SUV segment across any OEM."
+            }
+          ],
+          "Comfort & Convenience": [
+            {
+              name: "Cruise Control",
+              rates: {
+                punch: [null, 64.6, 64.6, 64.6, 68.0, 69.2],
+                exter: [null, null, null, 46.8, 46.8, 47.8],
+                fronx: [null, null, null, 50.0, 50.0, 50.0],
+                kiger: [null, 40.0, 40.0, 45.0, 48.0, 52.6]
+              },
+              status: "lead",
+              diff: "+21.4%",
+              desc: "Punch offers Cruise Control across 69.2% of variants vs Exter's 47.8%."
+            },
+            {
+              name: "Wireless Phone Charging",
+              rates: {
+                punch: [null, 8.1, 8.1, 8.1, 12.0, 15.4],
+                exter: [null, null, null, 21.3, 23.0, 26.1],
+                fronx: [null, null, null, 28.6, 28.6, 28.6],
+                kiger: [null, 10.0, 10.0, 12.0, 15.0, 15.8]
+              },
+              status: "gap",
+              diff: "-13.2%",
+              desc: "Maruti Fronx (28.6%) and Hyundai Exter (26.1%) lead in Wireless Charging equipment."
+            }
+          ],
+          "Exterior": [
+            {
+              name: "Electric Sunroof",
+              rates: {
+                punch: [null, 25.3, 25.3, 25.3, 35.0, 38.5],
+                exter: [null, null, null, 70.2, 70.2, 69.6],
+                fronx: [null, null, null, 0.0, 0.0, 0.0],
+                kiger: [null, 0.0, 0.0, 0.0, 0.0, 0.0]
+              },
+              status: "gap",
+              diff: "-31.1%",
+              desc: "Hyundai Exter entered aggressively with Sunroof in 70% of variants; Punch responded up to 38.5%."
+            }
+          ],
+          "Safety": [
+            {
+              name: "Electronic Stability Control (ESC)",
+              rates: {
+                punch: [null, 0.0, 0.0, 100.0, 100.0, 100.0],
+                exter: [null, null, null, 100.0, 100.0, 100.0],
+                fronx: [null, null, null, 100.0, 100.0, 100.0],
+                kiger: [null, 30.0, 30.0, 100.0, 100.0, 100.0]
+              },
+              status: "parity",
+              diff: "0.0%",
+              desc: "Standardized to 100% baseline by regulation and market maturity by 2024."
+            },
+            {
+              name: "Reverse Camera",
+              rates: {
+                punch: [null, 52.0, 52.0, 65.0, 78.0, 84.6],
+                exter: [null, null, null, 68.0, 70.0, 73.9],
+                fronx: [null, null, null, 50.0, 55.0, 64.3],
+                kiger: [null, 45.0, 45.0, 60.0, 65.0, 68.4]
+              },
+              status: "lead",
+              diff: "+10.7%",
+              desc: "Punch aggressively penetrated reverse camera into 84.6% of variants."
+            }
+          ],
+          "Entertainment & Communication": [
+            {
+              name: "Touchscreen Infotainment",
+              rates: {
+                punch: [null, 60.0, 60.0, 68.0, 75.0, 80.8],
+                exter: [null, null, null, 72.0, 72.0, 73.9],
+                fronx: [null, null, null, 71.4, 71.4, 71.4],
+                kiger: [null, 50.0, 50.0, 65.0, 70.0, 73.7]
+              },
+              status: "lead",
+              diff: "+6.9%",
+              desc: "Tata Punch leads touchscreen adoption across 80.8% of its trim ladder."
+            }
+          ]
+        }
+      },
+      Nexon: {
+        model: "Nexon",
+        company: "TATA",
+        segment: "Compact SUV",
+        years: [2017, 2019, 2021, 2023, 2026],
+        rivals: [
+          { id: "nexon", name: "Tata Nexon", color: "#2563eb", isOem: true, active: true },
+          { id: "brezza", name: "Maruti Brezza", color: "#059669", isOem: false, active: true },
+          { id: "venue", name: "Hyundai Venue", color: "#ea580c", isOem: false, active: true },
+          { id: "sonet", name: "Kia Sonet", color: "#9333ea", isOem: false, active: true }
+        ],
+        features: {
+          "ADAS Feature": [
+            {
+              name: "Blind Spot Monitor",
+              rates: {
+                nexon: [0.0, 0.0, 0.0, 0.0, 72.0],
+                brezza: [0.0, 0.0, 0.0, 0.0, 31.6],
+                venue: [null, 0.0, 0.0, 4.9, 16.2],
+                sonet: [null, null, 0.0, 0.0, 0.0]
+              },
+              status: "lead",
+              diff: "+40.4%",
+              desc: "Nexon 2023 facelift introduced Blind Spot Monitor at scale (72% of variants)."
+            }
+          ],
+          "Comfort & Convenience": [
+            {
+              name: "Cruise Control",
+              rates: {
+                nexon: [0.0, 50.0, 72.1, 69.2, 63.4],
+                brezza: [18.2, 18.2, 40.0, 66.7, 31.6],
+                venue: [null, 66.7, 80.0, 50.8, 62.2],
+                sonet: [null, null, 71.2, 45.0, 26.1]
+              },
+              status: "lead",
+              diff: "+1.2%",
+              desc: "Nexon sustains a healthy 63.4% penetration on Cruise Control."
+            },
+            {
+              name: "Wireless Phone Charging",
+              rates: {
+                nexon: [0.0, 0.0, 47.9, 55.4, 39.0],
+                brezza: [0.0, 0.0, 10.0, 26.7, 63.2],
+                venue: [null, 26.2, 40.0, 63.9, 59.5],
+                sonet: [null, null, 27.1, 60.9, 60.9]
+              },
+              status: "gap",
+              diff: "-24.2%",
+              desc: "Brezza (63.2%), Sonet (60.9%) and Venue (59.5%) lead Nexon (39.0%) in wireless charging."
+            }
+          ],
+          "Exterior": [
+            {
+              name: "Electric Sunroof",
+              rates: {
+                nexon: [0.0, 0.0, 40.0, 60.0, 72.0],
+                brezza: [0.0, 0.0, 0.0, 33.3, 63.2],
+                venue: [null, 0.0, 40.0, 47.5, 89.2],
+                sonet: [null, null, 30.5, 65.0, 95.7]
+              },
+              status: "gap",
+              diff: "-23.7%",
+              desc: "Kia Sonet offers Sunroof on 95.7% of trims and Venue on 89.2% vs Nexon's 72.0%."
+            }
+          ],
+          "Safety": [
+            {
+              name: "360-Degree Camera",
+              rates: {
+                nexon: [0.0, 0.0, 0.0, 45.0, 58.5],
+                brezza: [0.0, 0.0, 0.0, 26.7, 31.6],
+                venue: [null, 0.0, 0.0, 0.0, 0.0],
+                sonet: [null, null, 0.0, 26.1, 26.1]
+              },
+              status: "lead",
+              diff: "+26.9%",
+              desc: "Nexon heavily leads Compact SUV 360-degree camera availability (58.5%)."
+            }
+          ],
+          "Entertainment & Communication": [
+            {
+              name: "Connected Car Tech",
+              rates: {
+                nexon: [0.0, 45.0, 68.0, 78.0, 84.1],
+                brezza: [0.0, 0.0, 30.0, 55.0, 57.9],
+                venue: [null, 50.0, 65.0, 72.0, 75.7],
+                sonet: [null, null, 55.0, 65.0, 69.6]
+              },
+              status: "lead",
+              diff: "+8.4%",
+              desc: "Tata iRA Connected suite is equipped on 84.1% of Nexon variants."
+            }
+          ]
+        }
+      }
+    };
+
+    let currentModelKey = "Punch";
+    let currentCategory = "ADAS Feature";
+    let currentFeatureIndex = 0;
+    let currentView = "timeline";
+
+    function init() {
+      populateCategories();
+      populateFeatures();
+      renderRivalChips();
+      renderCurrentView();
+    }
+
+    function onModelChange() {
+      currentModelKey = document.getElementById("selectModel").value;
+      const modelData = DATA[currentModelKey];
+      
+      // Update badge
+      document.getElementById("segmentBadge").innerHTML = `
+        <span class="bg-blue-50 text-blue-700 border border-blue-200 font-semibold px-2 py-0.5 rounded text-[11px]">
+          Segment: ${modelData.segment}
+        </span>
+        <span class="bg-slate-100 text-slate-700 border border-slate-200 font-medium px-2 py-0.5 rounded text-[11px]">
+          ${modelData.rivals.length} Key Market Rivals Mapped
+        </span>
+      `;
+
+      populateCategories();
+      populateFeatures();
+      renderRivalChips();
+      renderCurrentView();
+    }
+
+    function populateCategories() {
+      const selectCat = document.getElementById("selectCategory");
+      const cats = Object.keys(DATA[currentModelKey].features);
+      selectCat.innerHTML = cats.map(c => `<option value="${c}">${c}</option>`).join("");
+      currentCategory = cats[0];
+      selectCat.value = currentCategory;
+    }
+
+    function onCategoryChange() {
+      currentCategory = document.getElementById("selectCategory").value;
+      populateFeatures();
+      renderCurrentView();
+    }
+
+    function populateFeatures() {
+      const selectFeat = document.getElementById("selectFeature");
+      const featList = DATA[currentModelKey].features[currentCategory] || [];
+      selectFeat.innerHTML = featList.map((f, idx) => `<option value="${idx}">${f.name}</option>`).join("");
+      currentFeatureIndex = 0;
+      selectFeat.value = "0";
+    }
+
+    function onFeatureChange() {
+      currentFeatureIndex = parseInt(document.getElementById("selectFeature").value, 10);
+      renderCurrentView();
+    }
+
+    function renderRivalChips() {
+      const container = document.getElementById("rivalChipsContainer");
+      const rivals = DATA[currentModelKey].rivals;
+      container.innerHTML = rivals.map(r => `
+        <button onclick="toggleRival('${r.id}')" class="px-2.5 py-1 rounded-full text-xs font-semibold border flex items-center gap-1.5 transition-all ${
+          r.active ? 'bg-white border-slate-300 text-slate-800 shadow-2xs' : 'bg-slate-100 border-dashed border-slate-300 text-slate-400 line-through opacity-60'
+        }">
+          <span class="w-2.5 h-2.5 rounded-full" style="background-color: ${r.color}"></span>
+          <span>${r.name}</span>
+          <span class="text-[10px] text-slate-400">${r.isOem ? '(TATA)' : ''}</span>
+        </button>
+      `).join("");
+    }
+
+    function toggleRival(rivalId) {
+      const rivals = DATA[currentModelKey].rivals;
+      const target = rivals.find(r => r.id === rivalId);
+      if (target) {
+        target.active = !target.active;
+        renderRivalChips();
+        renderCurrentView();
+      }
+    }
+
+    function switchView(viewName) {
+      currentView = viewName;
+      const btnTimeline = document.getElementById("btnViewTimeline");
+      const btnMatrix = document.getElementById("btnViewMatrix");
+      const cTimeline = document.getElementById("viewTimelineContainer");
+      const cMatrix = document.getElementById("viewMatrixContainer");
+
+      if (viewName === "timeline") {
+        btnTimeline.className = "px-3.5 py-1.5 rounded-md text-xs font-semibold transition-all bg-white text-blue-700 shadow-xs";
+        btnMatrix.className = "px-3.5 py-1.5 rounded-md text-xs font-semibold transition-all text-slate-600 hover:text-slate-900";
+        cTimeline.classList.remove("hidden");
+        cMatrix.classList.add("hidden");
+      } else {
+        btnMatrix.className = "px-3.5 py-1.5 rounded-md text-xs font-semibold transition-all bg-white text-blue-700 shadow-xs";
+        btnTimeline.className = "px-3.5 py-1.5 rounded-md text-xs font-semibold transition-all text-slate-600 hover:text-slate-900";
+        cMatrix.classList.remove("hidden");
+        cTimeline.classList.add("hidden");
+      }
+      renderCurrentView();
+    }
+
+    function renderCurrentView() {
+      if (currentView === "timeline") {
+        renderTimelineChart();
+      } else {
+        renderBattleMatrix();
+      }
+    }
+
+    // DRAW SVG TIMELINE WITH ABSOLUTE CALENDAR YEARS ON X-AXIS
+    function renderTimelineChart() {
+      const modelData = DATA[currentModelKey];
+      const featList = modelData.features[currentCategory] || [];
+      const feat = featList[currentFeatureIndex] || featList[0];
+      if (!feat) return;
+
+      document.getElementById("chartTitle").innerText = `${feat.name} — Multi-OEM Timeline Adoption (%)`;
+      document.getElementById("chartSubtitle").innerText = `Unified Calendar Timeline (${modelData.years[0]} – ${modelData.years[modelData.years.length - 1]} Live). Each OEM line starts only at commercial launch.`;
+
+      // Status badge
+      const badgeContainer = document.getElementById("chartStatusBadge");
+      if (feat.status === "lead") {
+        badgeContainer.innerHTML = `<span class="bg-emerald-50 text-emerald-700 border border-emerald-200 px-2.5 py-1 rounded-full text-xs font-bold">🏆 TATA LEADS (${feat.diff})</span>`;
+      } else if (feat.status === "gap") {
+        badgeContainer.innerHTML = `<span class="bg-amber-50 text-amber-700 border border-amber-200 px-2.5 py-1 rounded-full text-xs font-bold">⚠️ RIVAL OPPORTUNITY (${feat.diff})</span>`;
+      } else {
+        badgeContainer.innerHTML = `<span class="bg-slate-100 text-slate-700 border border-slate-200 px-2.5 py-1 rounded-full text-xs font-bold">⚖️ SEGMENT PARITY</span>`;
+      }
+
+      // Update 3 cards
+      document.getElementById("cardPostureValue").innerText = feat.status === "lead" ? `First-Mover Dominance (${feat.diff})` : feat.status === "gap" ? `Catch-Up Opportunity (${feat.diff})` : "Segment Standard";
+      document.getElementById("cardPostureValue").className = `text-base font-bold mt-1 ${feat.status === "lead" ? 'text-emerald-600' : feat.status === "gap" ? 'text-amber-600' : 'text-slate-700'}`;
+      document.getElementById("cardPostureDesc").innerText = feat.desc;
+
+      // SVG DRAWING
+      const svg = document.getElementById("timelineSvg");
+      const W = 760;
+      const H = 340;
+      const padLeft = 55;
+      const padRight = 40;
+      const padTop = 30;
+      const padBottom = 45;
+
+      const plotW = W - padLeft - padRight;
+      const plotH = H - padTop - padBottom;
+
+      const years = modelData.years;
+      const numYears = years.length;
+
+      let svgHtml = "";
+
+      // Background grid & Y ticks (0%, 25%, 50%, 75%, 100%)
+      const yTicks = [0, 25, 50, 75, 100];
+      yTicks.forEach(tick => {
+        const yPos = padTop + plotH - (tick / 100) * plotH;
+        svgHtml += `
+          <line x1="${padLeft}" y1="${yPos}" x2="${W - padRight}" y2="${yPos}" stroke="#f1f5f9" stroke-width="1.5" />
+          <text x="${padLeft - 10}" y="${yPos + 4}" font-size="11" fill="#94a3b8" text-anchor="end" font-weight="600">${tick}%</text>
+        `;
+      });
+
+      // X ticks (Calendar Years)
+      years.forEach((yr, idx) => {
+        const xPos = padLeft + (idx / (numYears - 1)) * plotW;
+        svgHtml += `
+          <line x1="${xPos}" y1="${padTop}" x2="${xPos}" y2="${padTop + plotH}" stroke="#f8fafc" stroke-width="1" stroke-dasharray="3,3" />
+          <text x="${xPos}" y="${H - 18}" font-size="12" fill="#64748b" text-anchor="middle" font-weight="700">${yr === 2026 ? '2026 (Live)' : yr}</text>
+        `;
+      });
+
+      // Baseline axis line
+      svgHtml += `
+        <line x1="${padLeft}" y1="${padTop + plotH}" x2="${W - padRight}" y2="${padTop + plotH}" stroke="#cbd5e1" stroke-width="1.5" />
+      `;
+
+      // Plot each active rival line
+      modelData.rivals.forEach(rival => {
+        if (!rival.active) return;
+        const rates = feat.rates[rival.id];
+        if (!rates) return;
+
+        let points = [];
+        rates.forEach((rate, idx) => {
+          if (rate !== null && rate !== undefined) {
+            const xPos = padLeft + (idx / (numYears - 1)) * plotW;
+            const yPos = padTop + plotH - (rate / 100) * plotH;
+            points.push({ x: xPos, y: yPos, rate: rate, year: years[idx] });
+          }
+        });
+
+        if (points.length === 0) return;
+
+        // Path
+        if (points.length > 1) {
+          let pathD = `M ${points[0].x} ${points[0].y}`;
+          for (let i = 1; i < points.length; i++) {
+            pathD += ` L ${points[i].x} ${points[i].y}`;
+          }
+          const strokeWidth = rival.isOem ? "3.5" : "2";
+          svgHtml += `
+            <path d="${pathD}" fill="none" stroke="${rival.color}" stroke-width="${strokeWidth}" stroke-linecap="round" stroke-linejoin="round" opacity="0.95" />
+          `;
+        }
+
+        // Dots & Interaction
+        points.forEach((pt, pIdx) => {
+          const isLaunch = pIdx === 0 && pt.year > years[0];
+          const dotRadius = rival.isOem ? (pIdx === points.length - 1 ? "6.5" : "5") : "4.5";
+          svgHtml += `
+            <circle cx="${pt.x}" cy="${pt.y}" r="${dotRadius}" fill="${rival.color}" stroke="#ffffff" stroke-width="2" class="cursor-pointer hover:r-7 transition-all"
+              onmouseover="showTooltip(evt, '${rival.name}', '${pt.year}', ${pt.rate})"
+              onmouseout="hideTooltip()"
+            />
+          `;
+
+          // If car launched late (e.g. Exter in 2023), place a special "Launch" marker
+          if (isLaunch) {
+            svgHtml += `
+              <rect x="${pt.x - 30}" y="${pt.y - 24}" width="60" height="16" rx="4" fill="${rival.color}" opacity="0.15" />
+              <text x="${pt.x}" y="${pt.y - 12}" font-size="9" fill="${rival.color}" text-anchor="middle" font-weight="bold">Launch ${pt.year}</text>
+            `;
+          }
+
+          // Show current rate label at the end
+          if (pIdx === points.length - 1) {
+            svgHtml += `
+              <text x="${pt.x + 8}" y="${pt.y + 4}" font-size="11" fill="${rival.color}" font-weight="bold">${pt.rate.toFixed(1)}%</text>
+            `;
+          }
+        });
+
+      });
+
+      svg.innerHTML = svgHtml;
+    }
+
+    function showTooltip(evt, carName, year, rate) {
+      const tooltip = document.getElementById("chartTooltip");
+      const wrapper = document.getElementById("chartWrapper");
+      const rect = wrapper.getBoundingClientRect();
+      const x = evt.clientX - rect.left + 12;
+      const y = evt.clientY - rect.top - 28;
+
+      tooltip.innerHTML = `
+        <div class="font-bold text-slate-100">${carName}</div>
+        <div class="text-[11px] text-slate-300">Year: <span class="text-white font-semibold">${year}</span></div>
+        <div class="text-[11px] text-slate-300">Adoption: <span class="text-emerald-400 font-bold">${rate.toFixed(1)}%</span></div>
+      `;
+      tooltip.style.left = `${x}px`;
+      tooltip.style.top = `${y}px`;
+      tooltip.classList.remove("hidden");
+    }
+
+    function hideTooltip() {
+      document.getElementById("chartTooltip").classList.add("hidden");
+    }
+
+    // RENDER CATEGORY BATTLE MATRIX TABLE
+    function renderBattleMatrix() {
+      const modelData = DATA[currentModelKey];
+      const featList = modelData.features[currentCategory] || [];
+      document.getElementById("matrixTitle").innerText = `${currentCategory} — Category Competitive Matrix`;
+
+      const tbody = document.getElementById("matrixTableBody");
+      tbody.innerHTML = featList.map((f, idx) => {
+        const pRate = f.rates.punch ? f.rates.punch[f.rates.punch.length - 1] : f.rates.nexon[f.rates.nexon.length - 1];
+        const eRate = f.rates.exter ? f.rates.exter[f.rates.exter.length - 1] : f.rates.venue[f.rates.venue.length - 1];
+        const fRate = f.rates.fronx ? f.rates.fronx[f.rates.fronx.length - 1] : f.rates.brezza[f.rates.brezza.length - 1];
+        const kRate = f.rates.kiger ? f.rates.kiger[f.rates.kiger.length - 1] : f.rates.sonet[f.rates.sonet.length - 1];
+
+        let badge = `<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-100 text-slate-700">PARITY</span>`;
+        if (f.status === "lead") {
+          badge = `<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">TATA LEAD (${f.diff})</span>`;
+        } else if (f.status === "gap") {
+          badge = `<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200">GAP (${f.diff})</span>`;
+        }
+
+        return `
+          <tr class="hover:bg-blue-50/40 cursor-pointer transition-all ${idx === currentFeatureIndex ? 'bg-blue-50/60 font-semibold' : ''}" onclick="selectFeatureFromMatrix(${idx})">
+            <td class="py-2.5 px-3 text-slate-900 font-medium flex items-center gap-2">
+              <span class="w-1.5 h-1.5 rounded-full ${idx === currentFeatureIndex ? 'bg-blue-600' : 'bg-slate-300'}"></span>
+              ${f.name}
+            </td>
+            <td class="py-2.5 px-3 text-center bg-blue-50/60 text-blue-900 font-bold border-x border-blue-100">
+              ${pRate !== null ? pRate.toFixed(1) + '%' : '—'}
+            </td>
+            <td class="py-2.5 px-3 text-center text-slate-700">
+              ${eRate !== null ? eRate.toFixed(1) + '%' : '—'}
+            </td>
+            <td class="py-2.5 px-3 text-center text-slate-700">
+              ${fRate !== null ? fRate.toFixed(1) + '%' : '—'}
+            </td>
+            <td class="py-2.5 px-3 text-center text-slate-700">
+              ${kRate !== null ? kRate.toFixed(1) + '%' : '—'}
+            </td>
+            <td class="py-2.5 px-3 text-center">
+              ${badge}
+            </td>
+            <td class="py-2.5 px-3 text-center">
+              <button class="px-2.5 py-1 rounded bg-white hover:bg-blue-600 hover:text-white border border-slate-200 text-slate-700 text-[11px] font-semibold transition-all">
+                View Timeline 📈
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    function selectFeatureFromMatrix(idx) {
+      currentFeatureIndex = idx;
+      document.getElementById("selectFeature").value = idx.toString();
+      switchView("timeline");
+    }
+
+    // Start
+    init();
+  </script>
+</body>
+</html>
+

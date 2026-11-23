@@ -15,10 +15,7 @@ import {
 } from "lucide-react";
 import { Spinner } from "../../../components/Spinner";
 import { getOemIcon } from "../../../utils/utils";
-
-const BASE_URL: string = "http://127.0.0.1:8000"; // local
-//const BASE_URL: string = "https://brand-intelligence-db82.onrender.com";
-// const BASE_URL: string = "https://groin-corrode-overall.ngrok-free.dev";
+import { BASE_URL } from './BrandIntelligence';
 
 const DIM_COLORS: Record<string, string> = {
   'Safety': '#2171c7',
@@ -45,6 +42,8 @@ interface FeatureList {
 interface Variant {
   variant: string;
   price: number;
+  fuel_type?: string;
+  transmission?: string;
   features: FeatureList;
 }
 
@@ -85,6 +84,62 @@ function PricePoint({ vehicleType = "ICE" }: { vehicleType?: string }) {
   const [segmentsLoading, setSegmentsLoading] = useState<boolean>(true);
   const [rangesLoading, setRangesLoading] = useState<boolean>(false);
   const [openDropdown, setOpenDropdown] = useState<Record<string, 'category' | 'features' | null>>({});
+  const [selectedFuel, setSelectedFuel] = useState<Record<string, string>>({});
+  const [selectedTransmission, setSelectedTransmission] = useState<Record<string, string>>({});
+
+  const handleFuelChange = (carKey: string, newFuel: string, carVariants: Variant[]) => {
+    setSelectedFuel(prev => ({ ...prev, [carKey]: newFuel }));
+
+    if (!newFuel) {
+      setSelectedTransmission(prev => ({ ...prev, [carKey]: "" }));
+      return;
+    }
+
+    const validTrans = Array.from(
+      new Set(
+        carVariants
+          .filter(v => (v.fuel_type || v.features?.values?.["Fuel Type"]) === newFuel)
+          .map(v => v.transmission || v.features?.values?.["Transmission Type"])
+          .filter((t): t is string => Boolean(t))
+      )
+    );
+
+    if (validTrans.length === 1) {
+      setSelectedTransmission(prev => ({ ...prev, [carKey]: validTrans[0] }));
+    } else {
+      setSelectedTransmission(prev => {
+        const cur = prev[carKey] || "";
+        return validTrans.includes(cur) ? prev : { ...prev, [carKey]: "" };
+      });
+    }
+  };
+
+  const handleTransmissionChange = (carKey: string, newTrans: string, carVariants: Variant[]) => {
+    setSelectedTransmission(prev => ({ ...prev, [carKey]: newTrans }));
+
+    if (!newTrans) {
+      setSelectedFuel(prev => ({ ...prev, [carKey]: "" }));
+      return;
+    }
+
+    const validFuels = Array.from(
+      new Set(
+        carVariants
+          .filter(v => (v.transmission || v.features?.values?.["Transmission Type"]) === newTrans)
+          .map(v => v.fuel_type || v.features?.values?.["Fuel Type"])
+          .filter((f): f is string => Boolean(f))
+      )
+    );
+
+    if (validFuels.length === 1) {
+      setSelectedFuel(prev => ({ ...prev, [carKey]: validFuels[0] }));
+    } else {
+      setSelectedFuel(prev => {
+        const cur = prev[carKey] || "";
+        return validFuels.includes(cur) ? prev : { ...prev, [carKey]: "" };
+      });
+    }
+  };
 
   useEffect(() => {
     setSegmentsLoading(true);
@@ -93,6 +148,8 @@ function PricePoint({ vehicleType = "ICE" }: { vehicleType?: string }) {
     setCars([]);
     setSearchInfo(null);
     setDynamicRanges([]);
+    setSelectedFuel({});
+    setSelectedTransmission({});
 
     axios.post<string[]>(`${BASE_URL}/first-dropdown`, {
       type: "segment",
@@ -141,6 +198,8 @@ function PricePoint({ vehicleType = "ICE" }: { vehicleType?: string }) {
     setOpenDropdown({});
     setSelectedCategories({});
     setTempCategories({});
+    setSelectedFuel({});
+    setSelectedTransmission({});
     setLoading(true);
 
     const range = dynamicRanges[Number(selectedRange)];
@@ -381,9 +440,71 @@ function PricePoint({ vehicleType = "ICE" }: { vehicleType?: string }) {
       });
       currentRow += 2;
 
-      const sortedVariants = [...car.variants].sort((a, b) => a.price - b.price);
+      const allCarFuels = Array.from(
+        new Set(
+          car.variants
+            .map(v => v.fuel_type || v.features?.values?.["Fuel Type"])
+            .filter((f): f is string => Boolean(f))
+        )
+      ).sort();
+
+      const allCarTransmissions = Array.from(
+        new Set(
+          car.variants
+            .map(v => v.transmission || v.features?.values?.["Transmission Type"])
+            .filter((t): t is string => Boolean(t))
+        )
+      ).sort();
+
+      const rawFuel = selectedFuel[key] || "";
+      const rawTrans = selectedTransmission[key] || "";
+      const effectiveFuel = allCarFuels.length === 1 ? allCarFuels[0] : rawFuel;
+      const effectiveTrans = allCarTransmissions.length === 1 ? allCarTransmissions[0] : rawTrans;
+
+      const availableTransmissions = Array.from(
+        new Set(
+          (effectiveFuel
+            ? car.variants.filter(v => (v.fuel_type || v.features?.values?.["Fuel Type"]) === effectiveFuel)
+            : car.variants
+          )
+            .map(v => v.transmission || v.features?.values?.["Transmission Type"])
+            .filter((t): t is string => Boolean(t))
+        )
+      ).sort();
+
+      const availableFuels = Array.from(
+        new Set(
+          (effectiveTrans
+            ? car.variants.filter(v => (v.transmission || v.features?.values?.["Transmission Type"]) === effectiveTrans)
+            : car.variants
+          )
+            .map(v => v.fuel_type || v.features?.values?.["Fuel Type"])
+            .filter((f): f is string => Boolean(f))
+        )
+      ).sort();
+
+      const activeTrans = availableTransmissions.length === 1
+        ? availableTransmissions[0]
+        : (availableTransmissions.includes(effectiveTrans) ? effectiveTrans : "");
+
+      const activeFuel = availableFuels.length === 1
+        ? availableFuels[0]
+        : (availableFuels.includes(effectiveFuel) ? effectiveFuel : "");
+
+      const filteredVariants = car.variants.filter(v => {
+        const vFuel = v.fuel_type || v.features?.values?.["Fuel Type"] || "";
+        const vTrans = v.transmission || v.features?.values?.["Transmission Type"] || "";
+        if (activeFuel && vFuel !== activeFuel) return false;
+        if (activeTrans && vTrans !== activeTrans) return false;
+        return true;
+      });
+
+      const sortedVariants = [...filteredVariants].sort((a, b) => a.price - b.price);
       sortedVariants.forEach(v => {
-        const variantInfo = `${v.variant}\n(₹ ${v.price} L)${v.features.values?.["Tag"] ? `\n[${v.features.values["Tag"]}]` : ""}`;
+        const vFuel = v.fuel_type || v.features?.values?.["Fuel Type"] || "";
+        const vTrans = v.transmission || v.features?.values?.["Transmission Type"] || "";
+        const fuelTransStr = [vFuel, vTrans].filter(Boolean).join(" • ");
+        const variantInfo = `${v.variant}\n(₹ ${v.price} L)${fuelTransStr ? `\n[${fuelTransStr}]` : ""}${v.features.values?.["Tag"] ? `\n[${v.features.values["Tag"]}]` : ""}`;
         const rowData: any[] = [variantInfo];
 
         const varCellId = XLSX.utils.encode_cell({ r: currentRow, c: 0 });
@@ -578,6 +699,69 @@ function PricePoint({ vehicleType = "ICE" }: { vehicleType?: string }) {
               .flatMap(cat => car.categorized_features![cat] || [])
           ).size;
 
+          const allCarFuels = Array.from(
+            new Set(
+              car.variants
+                .map(v => v.fuel_type || v.features?.values?.["Fuel Type"])
+                .filter((f): f is string => Boolean(f))
+            )
+          ).sort();
+
+          const allCarTransmissions = Array.from(
+            new Set(
+              car.variants
+                .map(v => v.transmission || v.features?.values?.["Transmission Type"])
+                .filter((t): t is string => Boolean(t))
+            )
+          ).sort();
+
+          const rawFuel = selectedFuel[key] || "";
+          const rawTrans = selectedTransmission[key] || "";
+
+          const effectiveFuel = allCarFuels.length === 1 ? allCarFuels[0] : rawFuel;
+          const effectiveTrans = allCarTransmissions.length === 1 ? allCarTransmissions[0] : rawTrans;
+
+          const availableTransmissions = Array.from(
+            new Set(
+              (effectiveFuel
+                ? car.variants.filter(v => (v.fuel_type || v.features?.values?.["Fuel Type"]) === effectiveFuel)
+                : car.variants
+              )
+                .map(v => v.transmission || v.features?.values?.["Transmission Type"])
+                .filter((t): t is string => Boolean(t))
+            )
+          ).sort();
+
+          const availableFuels = Array.from(
+            new Set(
+              (effectiveTrans
+                ? car.variants.filter(v => (v.transmission || v.features?.values?.["Transmission Type"]) === effectiveTrans)
+                : car.variants
+              )
+                .map(v => v.fuel_type || v.features?.values?.["Fuel Type"])
+                .filter((f): f is string => Boolean(f))
+            )
+          ).sort();
+
+          const activeTrans = availableTransmissions.length === 1
+            ? availableTransmissions[0]
+            : (availableTransmissions.includes(effectiveTrans) ? effectiveTrans : "");
+
+          const activeFuel = availableFuels.length === 1
+            ? availableFuels[0]
+            : (availableFuels.includes(effectiveFuel) ? effectiveFuel : "");
+
+          const isFuelDisabled = allCarFuels.length <= 1 || (effectiveTrans !== "" && availableFuels.length <= 1);
+          const isTransDisabled = allCarTransmissions.length <= 1 || (effectiveFuel !== "" && availableTransmissions.length <= 1);
+
+          const filteredVariants = car.variants.filter(v => {
+            const vFuel = v.fuel_type || v.features?.values?.["Fuel Type"] || "";
+            const vTrans = v.transmission || v.features?.values?.["Transmission Type"] || "";
+            if (activeFuel && vFuel !== activeFuel) return false;
+            if (activeTrans && vTrans !== activeTrans) return false;
+            return true;
+          });
+
           const getFeatureCategory = (feature: string) => {
             const selectedCats = selectedCategories[key] || [];
             if (selectedCats.length > 0) {
@@ -641,7 +825,7 @@ function PricePoint({ vehicleType = "ICE" }: { vehicleType?: string }) {
                     </h2>
                     <div className="flex gap-2">
                       <span className="flex items-center gap-1 p-[2px_6px] bg-[#f1f5f9] rounded-[12px] text-[11px] font-medium text-[#475569]">
-                        {car.variants.length} Variants
+                        {filteredVariants.length} Variants
                       </span>
                       <span className="flex items-center gap-1 p-[2px_6px] bg-[#f1f5f9] rounded-[12px] text-[11px] font-medium text-[#475569]">
                         {allFeatures.length} Features
@@ -652,6 +836,56 @@ function PricePoint({ vehicleType = "ICE" }: { vehicleType?: string }) {
 
                 <div className="relative">
                   <div className="flex items-center gap-2">
+                    {/* Fuel Filter Dropdown */}
+                    <div className="relative">
+                      <select
+                        className="p-[6px_10px] border border-[#e2e8f0] rounded-[6px] text-[11px] font-medium bg-white text-gray-700 cursor-pointer hover:bg-gray-50 focus:outline-none focus:border-blue-500 disabled:opacity-60 disabled:cursor-not-allowed disabled:bg-gray-100 disabled:hover:bg-gray-100 transition-all"
+                        value={isFuelDisabled ? (activeFuel || allCarFuels[0] || "") : activeFuel}
+                        disabled={isFuelDisabled}
+                        onChange={(e) => handleFuelChange(key, e.target.value, car.variants)}
+                      >
+                        {isFuelDisabled ? (
+                          <option value={activeFuel || allCarFuels[0] || ""}>
+                            {`Fuel: ${activeFuel || allCarFuels[0] || "N/A"}`}
+                          </option>
+                        ) : (
+                          <>
+                            <option value="">Fuel: All</option>
+                            {availableFuels.map((f) => (
+                              <option key={f} value={f}>
+                                Fuel: {f}
+                              </option>
+                            ))}
+                          </>
+                        )}
+                      </select>
+                    </div>
+
+                    {/* Transmission Filter Dropdown */}
+                    <div className="relative">
+                      <select
+                        className="p-[6px_10px] border border-[#e2e8f0] rounded-[6px] text-[11px] font-medium bg-white text-gray-700 cursor-pointer hover:bg-gray-50 focus:outline-none focus:border-blue-500 disabled:opacity-60 disabled:cursor-not-allowed disabled:bg-gray-100 disabled:hover:bg-gray-100 transition-all"
+                        value={isTransDisabled ? (activeTrans || allCarTransmissions[0] || "") : activeTrans}
+                        disabled={isTransDisabled}
+                        onChange={(e) => handleTransmissionChange(key, e.target.value, car.variants)}
+                      >
+                        {isTransDisabled ? (
+                          <option value={activeTrans || allCarTransmissions[0] || ""}>
+                            {`Transmission: ${activeTrans || allCarTransmissions[0] || "N/A"}`}
+                          </option>
+                        ) : (
+                          <>
+                            <option value="">Transmission: All</option>
+                            {availableTransmissions.map((t) => (
+                              <option key={t} value={t}>
+                                Transmission: {t}
+                              </option>
+                            ))}
+                          </>
+                        )}
+                      </select>
+                    </div>
+
                     <div className="relative">
                       <button
                         className={`flex items-center gap-1 p-[6px_10px] border rounded-[6px] text-[11px] font-medium cursor-pointer transition-all ${currentOpen === 'category'
@@ -906,26 +1140,53 @@ function PricePoint({ vehicleType = "ICE" }: { vehicleType?: string }) {
                       </tr>
                     </thead>
                     <tbody>
-                      {[...car.variants]
-                        .sort((a, b) => a.price - b.price)
-                        .map((v, j) => (
-                          <tr key={j} className="transition-all duration-200 cursor-pointer hover:bg-gradient-to-r hover:from-[#f0f9ff] hover:to-white group/row">
-                            <td className="sticky left-0 bg-white z-5 font-semibold text-center p-[6px_8px] border-b border-[#f1f5f9] group-hover/row:bg-[#f0f9ff] whitespace-nowrap shadow-[2px_0_5px_rgba(0,0,0,0.03)] border-r">
-                              <div className="flex flex-col gap-0.5 items-center">
-                                <div className="text-[11px] font-bold text-[#1f2937] whitespace-nowrap">{v.variant}</div>
-                                <div className="flex items-center gap-0.5 text-[10px] text-blue-600 font-semibold">
-                                  <IndianRupee className="w-3 h-3" />
-                                  <span className="font-bold">{v.price} Lakh</span>
-                                </div>
-                                {v.features.values?.["Tag"] && (
-                                  <div className="mt-0.5">
-                                    <span className="text-[9px] px-1.5 py-0.5 rounded-full font-bold uppercase tracking-tight shadow-sm bgmi-tag-blue">
-                                      {v.features.values["Tag"]}
-                                    </span>
+                      {filteredVariants.length === 0 ? (
+                        <tr>
+                          <td
+                            colSpan={allFeatures.length + 1}
+                            className="p-6 text-center text-gray-500 font-medium text-[12px]"
+                          >
+                            No variants found matching the selected filters.
+                          </td>
+                        </tr>
+                      ) : (
+                        [...filteredVariants]
+                          .sort((a, b) => a.price - b.price)
+                          .map((v, j) => {
+                            const vFuel = v.fuel_type || v.features?.values?.["Fuel Type"] || "";
+                            const vTrans = v.transmission || v.features?.values?.["Transmission Type"] || "";
+                            return (
+                              <tr key={j} className="transition-all duration-200 cursor-pointer hover:bg-gradient-to-r hover:from-[#f0f9ff] hover:to-white group/row">
+                                <td className="sticky left-0 bg-white z-5 font-semibold text-center p-[6px_8px] border-b border-[#f1f5f9] group-hover/row:bg-[#f0f9ff] whitespace-nowrap shadow-[2px_0_5px_rgba(0,0,0,0.03)] border-r">
+                                  <div className="flex flex-col gap-0.5 items-center">
+                                    <div className="text-[11px] font-bold text-[#1f2937] whitespace-nowrap">{v.variant}</div>
+                                    <div className="flex items-center gap-0.5 text-[10px] text-blue-600 font-semibold">
+                                      <IndianRupee className="w-3 h-3" />
+                                      <span className="font-bold">{v.price} Lakh</span>
+                                    </div>
+                                    {(vFuel || vTrans) && (
+                                      <div className="flex items-center justify-center gap-1 mt-0.5">
+                                        {vFuel && (
+                                          <span className="text-[9px] px-1.5 py-0.5 rounded-full font-semibold uppercase tracking-tight bg-blue-50 text-blue-700 border border-blue-200">
+                                            {vFuel}
+                                          </span>
+                                        )}
+                                        {vTrans && (
+                                          <span className="text-[9px] px-1.5 py-0.5 rounded-full font-semibold uppercase tracking-tight bg-blue-50 text-blue-700 border border-blue-200">
+                                            {vTrans}
+                                          </span>
+                                        )}
+                                      </div>
+                                    )}
+                                    {v.features.values?.["Tag"] && (
+                                      <div className="mt-0.5">
+                                        <span className="text-[9px] px-2 py-0.5 rounded-full font-bold uppercase tracking-tight shadow-sm bg-blue-600 text-white">
+                                          {v.features.values["Tag"]}
+                                        </span>
+                                      </div>
+                                    )}
                                   </div>
-                                )}
-                              </div>
-                            </td>
+                                </td>
                             {allFeatures.map((feature, idx) => {
                               const category = getFeatureCategory(feature);
                               const isAvailable = v.features.available.includes(feature);
@@ -950,7 +1211,9 @@ function PricePoint({ vehicleType = "ICE" }: { vehicleType?: string }) {
                               );
                             })}
                           </tr>
-                        ))}
+                            );
+                          })
+                        )}
                     </tbody>
                   </table>
                 </div>

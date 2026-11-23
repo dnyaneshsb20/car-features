@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
-const BASE_URL: string = "http://127.0.0.1:8000"; // local
-//const BASE_URL: string = "https://brand-intelligence-db82.onrender.com";
+import { BASE_URL } from './BrandIntelligence';
 import { Car, CheckCircle, XCircle, Info, ChevronDown, ChevronUp, Search, FileText, FileSpreadsheet, Grid3x3, LayoutGrid } from "lucide-react";
 import * as XLSX from 'xlsx-js-style';
 import jsPDF from 'jspdf';
@@ -87,12 +86,187 @@ interface PriceRangeData {
   }
 }
 
-/** Extract boolean "has feature" from SOPData objects or plain boolean/string values */
-const getFeatureTruth = (v: SOPData | boolean | string): boolean => {
-  if (typeof v === 'object' && v !== null && 'hasFeature' in v) {
-    return (v as SOPData).hasFeature;
+const FALSY_STRINGS = new Set(['no', 'not available', 'false', 'none', '-', 'x', '✖', '', '0', 'null', 'undefined']);
+
+const LOWER_IS_BETTER_KEYWORDS = [
+  '0-100', 'turning radius', 'quarter mile', '100-0', '80-0', '60-0', 'braking distance'
+];
+
+/** Extract raw display string from cell value */
+const getRawValue = (v: any): string => {
+  if (v === null || v === undefined) return '';
+  if (typeof v === 'object' && 'rawValue' in v) {
+    if (v.rawValue === null || v.rawValue === undefined) return '';
+    return String(v.rawValue).trim();
   }
-  return !!v;
+  return String(v).trim();
+};
+
+/** Extract boolean "truthiness" from cell value */
+const isFeatureTruthy = (v: any): boolean => {
+  if (v === null || v === undefined) return false;
+  if (typeof v === 'boolean') return v;
+  if (typeof v === 'number') return v > 0;
+  if (typeof v === 'object') {
+    if ('hasFeature' in v && typeof v.hasFeature === 'boolean' && !v.hasFeature) {
+      return false;
+    }
+    if ('rawValue' in v) {
+      return isFeatureTruthy(v.rawValue);
+    }
+  }
+  const str = String(v).trim().toLowerCase();
+  return !FALSY_STRINGS.has(str);
+};
+
+/** Backwards-compatible getFeatureTruth */
+const getFeatureTruth = (v: SOPData | boolean | string): boolean => {
+  return isFeatureTruthy(v);
+};
+
+/** Extract numeric value from specification string (e.g. "1497 cc" -> 1497) */
+const parseSpecNumber = (valStr: string): number | null => {
+  if (!valStr) return null;
+  const match = valStr.match(/([0-9]+(?:\.[0-9]+)?)/);
+  if (match) {
+    const num = parseFloat(match[1]);
+    return isNaN(num) ? null : num;
+  }
+  return null;
+};
+
+/** Check qualitative tiers (e.g. Transmission, Foldable Seat, Brakes, Steering) */
+const getFeatureTier = (featName: string, valStr: string): number | null => {
+  const f = featName.toLowerCase();
+  const s = valStr.toLowerCase();
+
+  // Transmission Type
+  if (f.includes('transmission')) {
+    if (['auto', 'amt', 'dct', 'dca', 'cvt', 'at'].some(x => s.includes(x))) return 2;
+    if (s.includes('manual')) return 1;
+  }
+
+  // Gearbox
+  if (f.includes('gearbox')) {
+    const isAuto = ['amt', 'dct', 'dca', 'auto', 'cvt', 'at'].some(x => s.includes(x));
+    const num = parseSpecNumber(s) || 5;
+    return (isAuto ? 2 : 1) * 10 + num;
+  }
+
+  // Parking Sensors, Windows, Cup Holders, Outlets, etc.
+  if (['sensor', 'window', 'charger', 'cup holder', 'headrest', 'power outlet'].some(k => f.includes(k))) {
+    if (s.includes('front & rear') || s.includes('front and rear') || s.includes('all windows')) return 2;
+    if (s.includes('front') || s.includes('rear') || s.includes('driver')) return 1;
+  }
+
+  // Steering Column (Tilt & Telescopic vs Tilt)
+  if (f.includes('steering')) {
+    if (s.includes('reach') || s.includes('telescopic')) return 2;
+    if (s.includes('height') || s.includes('tilt')) return 1;
+  }
+
+  // Brakes (Disc vs Drum)
+  if (f.includes('brake')) {
+    if (s.includes('disc')) return 2;
+    if (s.includes('drum')) return 1;
+  }
+
+  // Rear seat folding (60:40 Split vs Bench)
+  if (f.includes('fold')) {
+    if (s.includes('split')) return 2;
+    if (s.includes('bench')) return 1;
+  }
+
+  return null;
+};
+
+/** Compare two cells for a specific feature: +1 (A wins), -1 (B wins), 0 (tie) */
+const compareFeatureCells = (feat: string, cat: string, valA: any, valB: any): number => {
+  const sA = getRawValue(valA);
+  const sB = getRawValue(valB);
+
+  // 1. Exact string match (case-insensitive) -> Tie
+  if (sA.toLowerCase() === sB.toLowerCase()) {
+    return 0;
+  }
+
+  const tA = isFeatureTruthy(valA);
+  const tB = isFeatureTruthy(valB);
+
+  // 2. One is missing/falsy, other is truthy
+  if (tA && !tB) return 1;
+  if (!tA && tB) return -1;
+  if (!tA && !tB) return 0;
+
+  // Both are truthy from here
+  const fLower = feat.toLowerCase();
+
+  // 3. Qualitative tiers (Transmission, Gearbox, Brakes, Steering, etc.)
+  const tierA = getFeatureTier(feat, sA);
+  const tierB = getFeatureTier(feat, sB);
+  if (tierA !== null && tierB !== null) {
+    if (tierA > tierB) return 1;
+    if (tierA < tierB) return -1;
+    return 0;
+  }
+
+  // 4. Numeric specifications (Displacement, Torque, Power, Boot Space, Ground Clearance, Dimensions, etc.)
+  if (!['emission', 'engine type', 'fuel supply', 'battery type', 'suspension'].some(k => fLower.includes(k))) {
+    const nA = parseSpecNumber(sA);
+    const nB = parseSpecNumber(sB);
+    if (nA !== null && nB !== null && nA !== nB) {
+      const isLowerBetter = LOWER_IS_BETTER_KEYWORDS.some(k => fLower.includes(k));
+      if (isLowerBetter) {
+        return nA < nB ? 1 : -1;
+      } else {
+        return nA > nB ? 1 : -1;
+      }
+    }
+  }
+
+  return 0;
+};
+
+/** Evaluate row comparison across TATA (values[0]) and rivals (values.slice(1)) */
+const evaluateRowComparison = (row: FeatureTableRow) => {
+  const tata = row.values[0];
+  const others = row.values.slice(1);
+  if (others.length === 0) {
+    return { isAdvantage: false, isDisadvantage: false, isCommon: true };
+  }
+
+  const cmps = others.map(r => compareFeatureCells(row.feature, row.category, tata, r));
+  const isAdvantage = cmps.some(c => c > 0) && cmps.every(c => c >= 0);
+  const isDisadvantage = cmps.some(c => c < 0) && cmps.every(c => c <= 0);
+  const isCommon = cmps.every(c => c === 0) && others.every(r => getRawValue(r).toLowerCase() === getRawValue(tata).toLowerCase());
+
+  return { isAdvantage, isDisadvantage, isCommon };
+};
+
+/** Match row against active checkboxes: hideCommon, showAdvantages, showDisadvantages */
+const matchesRowFilters = (
+  row: FeatureTableRow,
+  hideCommon: boolean,
+  showAdvantages: boolean,
+  showDisadvantages: boolean
+): boolean => {
+  if (!hideCommon && !showAdvantages && !showDisadvantages) return true;
+
+  const { isAdvantage, isDisadvantage, isCommon } = evaluateRowComparison(row);
+
+  if (showAdvantages && showDisadvantages) {
+    return isAdvantage || isDisadvantage;
+  }
+  if (showAdvantages) {
+    return isAdvantage;
+  }
+  if (showDisadvantages) {
+    return isDisadvantage;
+  }
+  if (hideCommon) {
+    return !isCommon;
+  }
+  return true;
 };
 
 /** Format SOP price into a human-readable string like ₹50k or ₹1.5L */
@@ -143,6 +317,12 @@ interface MarketPositioningProps {
 export const ModelComparison = ({ vehicleType = "ICE" }: MarketPositioningProps) => {
   const [oems, setOems] = useState<string[]>([]);
   const [tataModels, setTataModels] = useState<string[]>([]);
+  const [initialLoading, setInitialLoading] = useState<boolean>(true);
+  const [tataVariantsLoading, setTataVariantsLoading] = useState<boolean>(false);
+  const [r1ModelsLoading, setR1ModelsLoading] = useState<boolean>(false);
+  const [r1VariantsLoading, setR1VariantsLoading] = useState<boolean>(false);
+  const [r2ModelsLoading, setR2ModelsLoading] = useState<boolean>(false);
+  const [r2VariantsLoading, setR2VariantsLoading] = useState<boolean>(false);
 
   const [tataModel, setTataModel] = useState<string>("");
   const [tataVariants, setTataVariants] = useState<string[]>([]);
@@ -200,6 +380,7 @@ export const ModelComparison = ({ vehicleType = "ICE" }: MarketPositioningProps)
   }, [vehicleType]);
 
   const fetchInitialData = async () => {
+    setInitialLoading(true);
     try {
       const [oemRes, tataRes] = await Promise.all([
         axios.post<string[]>(`${BASE_URL}/oem-one`, { module: 'market', action: 'oems', vehicle_type: vehicleType }),
@@ -209,31 +390,53 @@ export const ModelComparison = ({ vehicleType = "ICE" }: MarketPositioningProps)
       setTataModels(tataRes.data);
     } catch (err: any) {
       setError("Failed to load initial data");
+    } finally {
+      setInitialLoading(false);
     }
   };
 
   // --- Rival 1 helpers ---
   const getR1Models = async (oem: string) => {
     if (!oem) return [];
-    const res = await axios.post<string[]>(`${BASE_URL}/oem-one-model`, { module: 'market', action: 'models', oem, vehicle_type: vehicleType });
-    return res.data;
+    setR1ModelsLoading(true);
+    try {
+      const res = await axios.post<string[]>(`${BASE_URL}/oem-one-model`, { module: 'market', action: 'models', oem, vehicle_type: vehicleType });
+      return res.data;
+    } finally {
+      setR1ModelsLoading(false);
+    }
   };
   const getR1Variants = async (oem: string, model: string) => {
     if (!oem || !model) return [];
-    const res = await axios.post<string[]>(`${BASE_URL}/oem-one-variant`, { module: 'market', action: 'variants', oem, model, vehicle_type: vehicleType });
-    return res.data;
+    setR1VariantsLoading(true);
+    try {
+      const res = await axios.post<string[]>(`${BASE_URL}/oem-one-variant`, { module: 'market', action: 'variants', oem, model, vehicle_type: vehicleType });
+      return res.data;
+    } finally {
+      setR1VariantsLoading(false);
+    }
   };
 
   // --- Rival 2 helpers ---
   const getR2Models = async (oem: string) => {
     if (!oem) return [];
-    const res = await axios.post<string[]>(`${BASE_URL}/oem-two-model`, { module: 'market', action: 'models', oem, vehicle_type: vehicleType });
-    return res.data;
+    setR2ModelsLoading(true);
+    try {
+      const res = await axios.post<string[]>(`${BASE_URL}/oem-two-model`, { module: 'market', action: 'models', oem, vehicle_type: vehicleType });
+      return res.data;
+    } finally {
+      setR2ModelsLoading(false);
+    }
   };
   const getR2Variants = async (oem: string, model: string) => {
     if (!oem || !model) return [];
-    const res = await axios.post<string[]>(`${BASE_URL}/oem-two-variant`, { module: 'market', action: 'variants', oem, model, vehicle_type: vehicleType });
-    return res.data;
+    setR2VariantsLoading(true);
+    try {
+      const res = await axios.post<string[]>(`${BASE_URL}/oem-two-variant`, { module: 'market', action: 'variants', oem, model, vehicle_type: vehicleType });
+      return res.data;
+    } finally {
+      setR2VariantsLoading(false);
+    }
   };
 
   const handleTataModelChange = async (e: React.ChangeEvent<HTMLSelectElement>) => {
@@ -243,8 +446,13 @@ export const ModelComparison = ({ vehicleType = "ICE" }: MarketPositioningProps)
     setTataVariants([]);
     if (!model) return;
 
-    const res = await axios.post<string[]>(`${BASE_URL}/tata-variant`, { module: 'market', action: 'variants', model, vehicle_type: vehicleType });
-    setTataVariants(res.data);
+    setTataVariantsLoading(true);
+    try {
+      const res = await axios.post<string[]>(`${BASE_URL}/tata-variant`, { module: 'market', action: 'variants', model, vehicle_type: vehicleType });
+      setTataVariants(res.data);
+    } finally {
+      setTataVariantsLoading(false);
+    }
   };
 
   const handleCompare = async () => {
@@ -374,19 +582,9 @@ export const ModelComparison = ({ vehicleType = "ICE" }: MarketPositioningProps)
     }
 
     if (hideCommon || showAdvantages || showDisadvantages) {
-      filtered_table = filtered_table.filter(row => {
-        const tataHas = getFeatureTruth(row.values[0]);
-        const others = row.values.slice(1);
-        const allOthersHave = others.length > 0 && others.every(v => getFeatureTruth(v));
-        const allOthersLack = others.length > 0 && others.every(v => !getFeatureTruth(v));
-        const allSame = row.values.every(v => getFeatureTruth(v) === getFeatureTruth(row.values[0]));
-
-        if (showAdvantages && showDisadvantages) return !allSame;
-        if (showAdvantages) return tataHas && allOthersLack;
-        if (showDisadvantages) return !tataHas && allOthersHave;
-        if (hideCommon) return !allSame;
-        return true;
-      });
+      filtered_table = filtered_table.filter(row =>
+        matchesRowFilters(row, hideCommon, showAdvantages, showDisadvantages)
+      );
     }
 
     // Prepare feature table data with category grouping
@@ -608,10 +806,9 @@ export const ModelComparison = ({ vehicleType = "ICE" }: MarketPositioningProps)
     const rivalAdvantages: string[][] = [];
 
     result.feature_table.forEach(row => {
-      const tHas = getFeatureTruth(row.values[0]);
-      const rHas = getFeatureTruth(row.values[1]);
-      if (tHas && !rHas) tataAdvantages.push([row.category, row.feature]);
-      if (!tHas && rHas) rivalAdvantages.push([row.category, row.feature]);
+      const cmp = compareFeatureCells(row.feature, row.category, row.values[0], row.values[1]);
+      if (cmp > 0) tataAdvantages.push([row.category, row.feature]);
+      if (cmp < 0) rivalAdvantages.push([row.category, row.feature]);
     });
 
     // Function to wrap text and calculate row height
@@ -778,20 +975,9 @@ export const ModelComparison = ({ vehicleType = "ICE" }: MarketPositioningProps)
     }
 
     if (hideCommon || showAdvantages || showDisadvantages) {
-      feature_table = feature_table.filter(row => {
-        const tataHas = getFeatureTruth(row.values[0]);
-        const others = row.values.slice(1);
-        const allOthersHave = others.length > 0 && others.every(v => getFeatureTruth(v));
-        const allOthersLack = others.length > 0 && others.every(v => !getFeatureTruth(v));
-        const allSame = row.values.every(v => getFeatureTruth(v) === getFeatureTruth(row.values[0]));
-
-        if (showAdvantages && showDisadvantages) return !allSame;
-        if (showAdvantages) return tataHas && allOthersLack;
-        if (showDisadvantages) return !tataHas && allOthersHave;
-        if (hideCommon) return !allSame;
-
-        return true;
-      });
+      feature_table = feature_table.filter(row =>
+        matchesRowFilters(row, hideCommon, showAdvantages, showDisadvantages)
+      );
     }
 
     const categories = Array.from(new Set(result.feature_table.map(r => r.category))).sort();
@@ -1104,11 +1290,10 @@ export const ModelComparison = ({ vehicleType = "ICE" }: MarketPositioningProps)
                     {row.values.map((v, i) => {
                       let cellBgClass = "";
                       if (highlightBenchmark && i > 0) {
-                        const tataHas = getFeatureTruth(row.values[0]);
-                        const rivalHas = getFeatureTruth(v);
-                        if (tataHas && !rivalHas) {
+                        const cmp = compareFeatureCells(row.feature, row.category, row.values[0], v);
+                        if (cmp > 0) {
                           cellBgClass = "bg-red-50 shadow-[inset_0_0_0_1px_rgba(239,68,68,0.3)]";
-                        } else if (!tataHas && rivalHas) {
+                        } else if (cmp < 0) {
                           cellBgClass = "bg-green-50 shadow-[inset_0_0_0_1px_rgba(34,197,94,0.3)]";
                         }
                       }
@@ -1284,137 +1469,312 @@ export const ModelComparison = ({ vehicleType = "ICE" }: MarketPositioningProps)
 
   return (
     <div className="max-w-[1400px] mx-auto animate-fadeIn">
-      <div className="bg-gradient-to-br from-white to-[#f8fafc] rounded-t-[12px] p-[10px_20px] flex items-center justify-between flex-wrap gap-4 shadow-[0_4px_15px_rgba(0,0,0,0.08)] hover:shadow-[0_8px_25px_rgba(0,0,0,0.12)] transition-all duration-300">
-        <div className="flex items-center gap-3">
-          <div className="w-[36px] h-[36px] bg-gradient-to-br from-[#eff6ff] to-[#dbeafe] rounded-[8px] flex items-center justify-center animate-pulse">
-            <Car className="w-5 h-5 text-blue-600" />
-          </div>
-          <div className="market-title-section">
-            <h1 className="text-[16px] font-bold text-slate-800 m-0">Smart Model-to-Model Analyzer</h1>
-            <p className="text-[10px] text-[#6b7280] m-0 mt-0.5">TATA Anchored · Cross-OEM · Union-pool scoring · ML-powered</p>
-          </div>
-        </div>
+      {/* Title */}
+      <div className="flex items-center gap-2 mb-3 pb-2 border-b-2 border-blue-600">
+        <Car className="text-[22px] text-blue-600" />
+        <h2 className="text-[20px] text-[#333] font-bold m-0">Model to Model Comparison</h2>
       </div>
 
-
-      <div className="bg-white rounded-b-[12px] p-[12px_20px] shadow-[0_4px_15px_rgba(0,0,0,0.08)] hover:shadow-[0_8px_25px_rgba(0,0,0,0.12)] transition-all duration-300 animate-fadeInUp">
-        <div className="flex w-full items-end gap-3 mb-4">
-          <div className="flex flex-1 items-center gap-2 border-r border-gray-200 pr-3">
-            <div className="market-select-wrapper w-[100px] shrink-0">
-              <label className="block text-[11px] font-bold text-[#6b7280] uppercase tracking-[0.5px] mb-1.5">Tata OEM</label>
-              <select className="w-full text-ellipsis overflow-hidden p-1.5 text-[10px] border-2 border-[#e2e8f0] rounded-[8px] bg-[#f1f5f9] cursor-not-allowed transition-all duration-300 focus:outline-none opacity-80" value="TATA" disabled>
+      <div className="bg-gradient-to-br from-white to-[#f8f9fa] rounded-[12px] p-3 mb-4 shadow-sm border border-gray-100 animate-fadeInUp">
+        <div className="flex w-full items-end gap-3 mb-4 flex-wrap lg:flex-nowrap">
+          {/* TATA Group */}
+          <div className="flex flex-1 items-center gap-2 border-r border-gray-200 pr-3 min-w-[280px]">
+            <div className="w-[100px] shrink-0">
+              <label className="flex items-center gap-1 text-[12px] font-semibold text-[#555] mb-1 uppercase tracking-[0.5px]">
+                Tata OEM
+              </label>
+              <select
+                className="w-full p-[7px_10px] text-[13px] border border-[#e0e0e0] rounded-[8px] bg-[#f1f5f9] cursor-not-allowed opacity-80"
+                value="TATA"
+                disabled
+              >
                 <option value="TATA">TATA</option>
               </select>
             </div>
-            <div className="market-select-wrapper w-[110px] shrink-0">
-              <label className="block text-[11px] font-bold text-[#6b7280] uppercase tracking-[0.5px] mb-1.5">Model</label>
-              <select className="w-full text-ellipsis overflow-hidden p-1.5 text-[10px] border-2 border-[#e2e8f0] rounded-[8px] bg-[#f8fafc] cursor-pointer transition-all duration-300 hover:border-blue-500 focus:outline-none focus:border-blue-600 disabled:opacity-60 disabled:cursor-not-allowed disabled:bg-[#f1f5f9] disabled:hover:border-[#e2e8f0]" value={tataModel} onChange={handleTataModelChange} disabled={tataModels.length === 0 || loading}>
-                <option value="">Select Tata model</option>
-                {tataModels.map(m => <option key={m} value={m}>{m}</option>)}
+            <div className="w-[120px] shrink-0">
+              <label className="flex items-center gap-1 text-[12px] font-semibold text-[#555] mb-1 uppercase tracking-[0.5px]">
+                Model
+              </label>
+              <select
+                className="w-full p-[7px_10px] text-[13px] border border-[#e0e0e0] rounded-[8px] bg-white cursor-pointer transition-all duration-300 hover:border-blue-500 focus:outline-none focus:border-blue-500 focus:shadow-[0_0_0_2px_rgba(59,130,246,0.1)] disabled:opacity-60 disabled:cursor-not-allowed disabled:bg-[#f1f5f9] disabled:hover:border-[#e0e0e0]"
+                value={tataModel}
+                onChange={handleTataModelChange}
+                disabled={initialLoading || loading}
+              >
+                {initialLoading ? (
+                  <option>Loading models...</option>
+                ) : tataModels.length === 0 ? (
+                  <option>No models available</option>
+                ) : (
+                  <>
+                    <option value="">Choose model</option>
+                    {tataModels.map((m) => (
+                      <option key={m} value={m}>
+                        {m}
+                      </option>
+                    ))}
+                  </>
+                )}
               </select>
             </div>
-            <div className="market-select-wrapper flex-1 min-w-[120px]">
-              <label className="block text-[11px] font-bold text-[#6b7280] uppercase tracking-[0.5px] mb-1.5">Variant</label>
-              <select className="w-full text-ellipsis overflow-hidden p-1.5 text-[10px] border-2 border-[#e2e8f0] rounded-[8px] bg-[#f8fafc] cursor-pointer transition-all duration-300 hover:border-blue-500 focus:outline-none focus:border-blue-600 disabled:opacity-60 disabled:cursor-not-allowed disabled:bg-[#f1f5f9] disabled:hover:border-[#e2e8f0]" value={tataVariant} onChange={(e) => setTataVariant(e.target.value)} disabled={!tataModel || tataVariants.length === 0 || loading}>
-                <option value="">Select variant</option>
-                {tataVariants.map(v => <option key={v} value={v}>{v}</option>)}
+            <div className="flex-1 min-w-[120px]">
+              <label className="flex items-center gap-1 text-[12px] font-semibold text-[#555] mb-1 uppercase tracking-[0.5px]">
+                Variant
+              </label>
+              <select
+                className="w-full p-[7px_10px] text-[13px] border border-[#e0e0e0] rounded-[8px] bg-white cursor-pointer transition-all duration-300 hover:border-blue-500 focus:outline-none focus:border-blue-500 focus:shadow-[0_0_0_2px_rgba(59,130,246,0.1)] disabled:opacity-60 disabled:cursor-not-allowed disabled:bg-[#f1f5f9] disabled:hover:border-[#e0e0e0]"
+                value={tataVariant}
+                onChange={(e) => setTataVariant(e.target.value)}
+                disabled={!tataModel || tataVariantsLoading || loading}
+              >
+                {tataVariantsLoading ? (
+                  <option>Loading variants...</option>
+                ) : !tataModel ? (
+                  <option value="">Select first the model</option>
+                ) : tataVariants.length === 0 ? (
+                  <option>No variants available</option>
+                ) : (
+                  <>
+                    <option value="">Choose variant</option>
+                    {tataVariants.map((v) => (
+                      <option key={v} value={v}>
+                        {v}
+                      </option>
+                    ))}
+                  </>
+                )}
               </select>
             </div>
           </div>
 
-          <div className="flex flex-1 items-center gap-2 border-r border-gray-200 pr-3">
-            <div className="market-select-wrapper w-[100px] shrink-0">
-              <label className="block text-[11px] font-bold text-[#6b7280] uppercase tracking-[0.5px] mb-1.5">Rival 1 OEM</label>
-              <select className="w-full text-ellipsis overflow-hidden p-1.5 text-[10px] border-2 border-[#e2e8f0] rounded-[8px] bg-[#f8fafc] cursor-pointer transition-all duration-300 hover:border-blue-500 focus:outline-none focus:border-blue-600 disabled:opacity-60 disabled:cursor-not-allowed disabled:bg-[#f1f5f9] disabled:hover:border-[#e2e8f0]" value={r1Oem} disabled={oems.length === 0 || loading} onChange={async (e) => {
-                setR1Oem(e.target.value); setR1Model(""); setR1Variant(""); setR1Variants([]);
-                if (e.target.value) setR1Models(await getR1Models(e.target.value)); else setR1Models([]);
-              }}>
-                <option value="">Select</option>
-                {oems.map(o => <option key={o} value={o}>{o}</option>)}
+          {/* Rival 1 Group */}
+          <div className="flex flex-1 items-center gap-2 border-r border-gray-200 pr-3 min-w-[280px]">
+            <div className="w-[100px] shrink-0">
+              <label className="flex items-center gap-1 text-[12px] font-semibold text-[#555] mb-1 uppercase tracking-[0.5px]">
+                OEM 1
+              </label>
+              <select
+                className="w-full p-[7px_10px] text-[13px] border border-[#e0e0e0] rounded-[8px] bg-white cursor-pointer transition-all duration-300 hover:border-blue-500 focus:outline-none focus:border-blue-500 focus:shadow-[0_0_0_2px_rgba(59,130,246,0.1)] disabled:opacity-60 disabled:cursor-not-allowed disabled:bg-[#f1f5f9] disabled:hover:border-[#e0e0e0]"
+                value={r1Oem}
+                disabled={initialLoading || loading}
+                onChange={async (e) => {
+                  setR1Oem(e.target.value);
+                  setR1Model("");
+                  setR1Variant("");
+                  setR1Variants([]);
+                  if (e.target.value) setR1Models(await getR1Models(e.target.value));
+                  else setR1Models([]);
+                }}
+              >
+                {initialLoading ? (
+                  <option>Loading OEMs...</option>
+                ) : oems.length === 0 ? (
+                  <option>No OEMs available</option>
+                ) : (
+                  <>
+                    <option value="">-- Select --</option>
+                    {oems.map((o) => (
+                      <option key={o} value={o}>
+                        {o}
+                      </option>
+                    ))}
+                  </>
+                )}
               </select>
             </div>
-            <div className="market-select-wrapper w-[110px] shrink-0">
-              <label className="block text-[11px] font-bold text-[#6b7280] uppercase tracking-[0.5px] mb-1.5">Model</label>
-              <select className="w-full text-ellipsis overflow-hidden p-1.5 text-[10px] border-2 border-[#e2e8f0] rounded-[8px] bg-[#f8fafc] cursor-pointer transition-all duration-300 hover:border-blue-500 focus:outline-none focus:border-blue-600 disabled:opacity-60 disabled:cursor-not-allowed disabled:bg-[#f1f5f9] disabled:hover:border-[#e2e8f0]" value={r1Model} disabled={!r1Oem || r1Models.length === 0 || loading} onChange={async (e) => {
-                setR1Model(e.target.value); setR1Variant("");
-                if (e.target.value) setR1Variants(await getR1Variants(r1Oem, e.target.value)); else setR1Variants([]);
-              }}>
-                <option value="">Select</option>
-                {r1Models.map(m => <option key={m} value={m}>{m}</option>)}
+            <div className="w-[120px] shrink-0">
+              <label className="flex items-center gap-1 text-[12px] font-semibold text-[#555] mb-1 uppercase tracking-[0.5px]">
+                Model
+              </label>
+              <select
+                className="w-full p-[7px_10px] text-[13px] border border-[#e0e0e0] rounded-[8px] bg-white cursor-pointer transition-all duration-300 hover:border-blue-500 focus:outline-none focus:border-blue-500 focus:shadow-[0_0_0_2px_rgba(59,130,246,0.1)] disabled:opacity-60 disabled:cursor-not-allowed disabled:bg-[#f1f5f9] disabled:hover:border-[#e0e0e0]"
+                value={r1Model}
+                disabled={!r1Oem || r1ModelsLoading || loading}
+                onChange={async (e) => {
+                  setR1Model(e.target.value);
+                  setR1Variant("");
+                  if (e.target.value) setR1Variants(await getR1Variants(r1Oem, e.target.value));
+                  else setR1Variants([]);
+                }}
+              >
+                {r1ModelsLoading ? (
+                  <option>Loading models...</option>
+                ) : !r1Oem ? (
+                  <option value="">Select first the OEM</option>
+                ) : r1Models.length === 0 ? (
+                  <option>No models available</option>
+                ) : (
+                  <>
+                    <option value="">Choose model</option>
+                    {r1Models.map((m) => (
+                      <option key={m} value={m}>
+                        {m}
+                      </option>
+                    ))}
+                  </>
+                )}
               </select>
             </div>
-            <div className="market-select-wrapper flex-1 min-w-[120px]">
-              <label className="block text-[11px] font-bold text-[#6b7280] uppercase tracking-[0.5px] mb-1.5">Variant</label>
-              <select className="w-full text-ellipsis overflow-hidden p-1.5 text-[10px] border-2 border-[#e2e8f0] rounded-[8px] bg-[#f8fafc] cursor-pointer transition-all duration-300 hover:border-blue-500 focus:outline-none focus:border-blue-600 disabled:opacity-60 disabled:cursor-not-allowed disabled:bg-[#f1f5f9] disabled:hover:border-[#e2e8f0]" value={r1Variant} disabled={!r1Model || r1Variants.length === 0 || loading} onChange={(e) => setR1Variant(e.target.value)}>
-                <option value="">Select</option>
-                {r1Variants.map(v => <option key={v} value={v}>{v}</option>)}
+            <div className="flex-1 min-w-[120px]">
+              <label className="flex items-center gap-1 text-[12px] font-semibold text-[#555] mb-1 uppercase tracking-[0.5px]">
+                Variant
+              </label>
+              <select
+                className="w-full p-[7px_10px] text-[13px] border border-[#e0e0e0] rounded-[8px] bg-white cursor-pointer transition-all duration-300 hover:border-blue-500 focus:outline-none focus:border-blue-500 focus:shadow-[0_0_0_2px_rgba(59,130,246,0.1)] disabled:opacity-60 disabled:cursor-not-allowed disabled:bg-[#f1f5f9] disabled:hover:border-[#e0e0e0]"
+                value={r1Variant}
+                disabled={!r1Model || r1VariantsLoading || loading}
+                onChange={(e) => setR1Variant(e.target.value)}
+              >
+                {r1VariantsLoading ? (
+                  <option>Loading variants...</option>
+                ) : !r1Model ? (
+                  <option value="">Select first the model</option>
+                ) : r1Variants.length === 0 ? (
+                  <option>No variants available</option>
+                ) : (
+                  <>
+                    <option value="">Choose variant</option>
+                    {r1Variants.map((v) => (
+                      <option key={v} value={v}>
+                        {v}
+                      </option>
+                    ))}
+                  </>
+                )}
               </select>
             </div>
           </div>
 
-          <div className="flex flex-1 items-center gap-2">
-            <div className="market-select-wrapper w-[100px] shrink-0">
-              <label className="block text-[11px] font-bold text-[#6b7280] uppercase tracking-[0.5px] mb-1.5">Rival 2 (opt)</label>
-              <select className="w-full text-ellipsis overflow-hidden p-1.5 text-[10px] border-2 border-[#e2e8f0] rounded-[8px] bg-[#f8fafc] cursor-pointer transition-all duration-300 hover:border-blue-500 focus:outline-none focus:border-blue-600 disabled:opacity-60 disabled:cursor-not-allowed disabled:bg-[#f1f5f9] disabled:hover:border-[#e2e8f0]" value={r2Oem} disabled={oems.length === 0 || loading} onChange={async (e) => {
-                setR2Oem(e.target.value); setR2Model(""); setR2Variant(""); setR2Variants([]);
-                if (e.target.value) setR2Models(await getR2Models(e.target.value)); else setR2Models([]);
-              }}>
-                <option value="">— none —</option>
-                {oems.map(o => <option key={o} value={o}>{o}</option>)}
+          {/* Rival 2 Group (Optional) */}
+          <div className="flex flex-1 items-center gap-2 min-w-[280px]">
+            <div className="w-[100px] shrink-0">
+              <label className="flex items-center gap-1 text-[12px] font-semibold text-[#555] mb-1 uppercase tracking-[0.5px]">
+                OEM 2 <span className="text-[10px] text-gray-400 font-normal lowercase">(opt)</span>
+              </label>
+              <select
+                className="w-full p-[7px_10px] text-[13px] border border-[#e0e0e0] rounded-[8px] bg-white cursor-pointer transition-all duration-300 hover:border-blue-500 focus:outline-none focus:border-blue-500 focus:shadow-[0_0_0_2px_rgba(59,130,246,0.1)] disabled:opacity-60 disabled:cursor-not-allowed disabled:bg-[#f1f5f9] disabled:hover:border-[#e0e0e0]"
+                value={r2Oem}
+                disabled={initialLoading || loading}
+                onChange={async (e) => {
+                  setR2Oem(e.target.value);
+                  setR2Model("");
+                  setR2Variant("");
+                  setR2Variants([]);
+                  if (e.target.value) setR2Models(await getR2Models(e.target.value));
+                  else setR2Models([]);
+                }}
+              >
+                {initialLoading ? (
+                  <option>Loading OEMs...</option>
+                ) : (
+                  <>
+                    <option value="">-- None --</option>
+                    {oems.map((o) => (
+                      <option key={o} value={o}>
+                        {o}
+                      </option>
+                    ))}
+                  </>
+                )}
               </select>
             </div>
-            <div className="market-select-wrapper w-[110px] shrink-0">
-              <label className="block text-[11px] font-bold text-[#6b7280] uppercase tracking-[0.5px] mb-1.5">Model</label>
-              <select className="w-full text-ellipsis overflow-hidden p-1.5 text-[10px] border-2 border-[#e2e8f0] rounded-[8px] bg-[#f8fafc] cursor-pointer transition-all duration-300 hover:border-blue-500 focus:outline-none focus:border-blue-600 disabled:opacity-60 disabled:cursor-not-allowed disabled:bg-[#f1f5f9] disabled:hover:border-[#e2e8f0]" value={r2Model} disabled={!r2Oem || (r2Oem && r2Models.length === 0) || loading} onChange={async (e) => {
-                setR2Model(e.target.value); setR2Variant("");
-                if (e.target.value) setR2Variants(await getR2Variants(r2Oem, e.target.value)); else setR2Variants([]);
-              }}>
-                <option value="">Select</option>
-                {r2Models.map(m => <option key={m} value={m}>{m}</option>)}
+            <div className="w-[120px] shrink-0">
+              <label className="flex items-center gap-1 text-[12px] font-semibold text-[#555] mb-1 uppercase tracking-[0.5px]">
+                Model
+              </label>
+              <select
+                className="w-full p-[7px_10px] text-[13px] border border-[#e0e0e0] rounded-[8px] bg-white cursor-pointer transition-all duration-300 hover:border-blue-500 focus:outline-none focus:border-blue-500 focus:shadow-[0_0_0_2px_rgba(59,130,246,0.1)] disabled:opacity-60 disabled:cursor-not-allowed disabled:bg-[#f1f5f9] disabled:hover:border-[#e0e0e0]"
+                value={r2Model}
+                disabled={!r2Oem || r2ModelsLoading || loading}
+                onChange={async (e) => {
+                  setR2Model(e.target.value);
+                  setR2Variant("");
+                  if (e.target.value) setR2Variants(await getR2Variants(r2Oem, e.target.value));
+                  else setR2Variants([]);
+                }}
+              >
+                {r2ModelsLoading ? (
+                  <option>Loading models...</option>
+                ) : !r2Oem ? (
+                  <option value="">Select first the OEM</option>
+                ) : r2Models.length === 0 ? (
+                  <option>No models available</option>
+                ) : (
+                  <>
+                    <option value="">-- Select --</option>
+                    {r2Models.map((m) => (
+                      <option key={m} value={m}>
+                        {m}
+                      </option>
+                    ))}
+                  </>
+                )}
               </select>
             </div>
-            <div className="market-select-wrapper flex-1 min-w-[120px]">
-              <label className="block text-[11px] font-bold text-[#6b7280] uppercase tracking-[0.5px] mb-1.5">Variant</label>
-              <select className="w-full text-ellipsis overflow-hidden p-1.5 text-[10px] border-2 border-[#e2e8f0] rounded-[8px] bg-[#f8fafc] cursor-pointer transition-all duration-300 hover:border-blue-500 focus:outline-none focus:border-blue-600 disabled:opacity-60 disabled:cursor-not-allowed disabled:bg-[#f1f5f9] disabled:hover:border-[#e2e8f0]" value={r2Variant} disabled={!r2Model || (r2Model && r2Variants.length === 0) || loading} onChange={(e) => setR2Variant(e.target.value)}>
-                <option value="">Select</option>
-                {r2Variants.map(v => <option key={v} value={v}>{v}</option>)}
+            <div className="flex-1 min-w-[120px]">
+              <label className="flex items-center gap-1 text-[12px] font-semibold text-[#555] mb-1 uppercase tracking-[0.5px]">
+                Variant
+              </label>
+              <select
+                className="w-full p-[7px_10px] text-[13px] border border-[#e0e0e0] rounded-[8px] bg-white cursor-pointer transition-all duration-300 hover:border-blue-500 focus:outline-none focus:border-blue-500 focus:shadow-[0_0_0_2px_rgba(59,130,246,0.1)] disabled:opacity-60 disabled:cursor-not-allowed disabled:bg-[#f1f5f9] disabled:hover:border-[#e0e0e0]"
+                value={r2Variant}
+                disabled={!r2Model || r2VariantsLoading || loading}
+                onChange={(e) => setR2Variant(e.target.value)}
+              >
+                {r2VariantsLoading ? (
+                  <option>Loading variants...</option>
+                ) : !r2Model ? (
+                  <option value="">Select first the model</option>
+                ) : r2Variants.length === 0 ? (
+                  <option>No variants available</option>
+                ) : (
+                  <>
+                    <option value="">Choose variant</option>
+                    {r2Variants.map((v) => (
+                      <option key={v} value={v}>
+                        {v}
+                      </option>
+                    ))}
+                  </>
+                )}
               </select>
             </div>
           </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-4 pt-3 border-t border-[#e2e8f0] mt-1 md:flex-row flex-col">
-          <label className="flex items-center gap-2 cursor-pointer text-[10px] text-[#4b5563] transition-all duration-200 hover:text-blue-600">
-            <input type="checkbox" className="w-[18px] h-[18px] rounded-[6px] border-2 border-[#cbd5e1] cursor-pointer accent-blue-600 hover:scale-105" checked={hideCommon} onChange={(e) => setHideCommon(e.target.checked)} /> Hide common
+          <label className="flex items-center gap-2 cursor-pointer text-[12px] text-[#4b5563] transition-all duration-200 hover:text-blue-600">
+            <input type="checkbox" className="w-[16px] h-[16px] rounded-[4px] border-2 border-[#cbd5e1] cursor-pointer accent-blue-600" checked={hideCommon} onChange={(e) => setHideCommon(e.target.checked)} /> Hide common
           </label>
-          <label className="flex items-center gap-2 cursor-pointer text-[10px] text-[#4b5563] transition-all duration-200 hover:text-blue-600">
-            <input type="checkbox" className="w-[18px] h-[18px] rounded-[6px] border-2 border-[#cbd5e1] cursor-pointer accent-blue-600 hover:scale-105" checked={showWinner} onChange={(e) => setShowWinner(e.target.checked)} /> Highlight winner
+          <label className="flex items-center gap-2 cursor-pointer text-[12px] text-[#4b5563] transition-all duration-200 hover:text-blue-600">
+            <input type="checkbox" className="w-[16px] h-[16px] rounded-[4px] border-2 border-[#cbd5e1] cursor-pointer accent-blue-600" checked={showWinner} onChange={(e) => setShowWinner(e.target.checked)} /> Highlight winner
           </label>
-          <label className="flex items-center gap-2 cursor-pointer text-[10px] text-[#4b5563] transition-all duration-200 hover:text-blue-600">
-            <input type="checkbox" className="w-[18px] h-[18px] rounded-[6px] border-2 border-[#cbd5e1] cursor-pointer accent-blue-600 hover:scale-105" checked={showFPP} onChange={(e) => setShowFPP(e.target.checked)} /> Show FPP
+          <label className="flex items-center gap-2 cursor-pointer text-[12px] text-[#4b5563] transition-all duration-200 hover:text-blue-600">
+            <input type="checkbox" className="w-[16px] h-[16px] rounded-[4px] border-2 border-[#cbd5e1] cursor-pointer accent-blue-600" checked={showFPP} onChange={(e) => setShowFPP(e.target.checked)} /> Show FPP
           </label>
-          <label className="flex items-center gap-2 cursor-pointer text-[10px] text-[#4b5563] transition-all duration-200 hover:text-blue-600">
-            <input type="checkbox" className="w-[18px] h-[18px] rounded-[6px] border-2 border-[#cbd5e1] cursor-pointer accent-blue-600 hover:scale-105" checked={showScoreNote} onChange={(e) => setShowScoreNote(e.target.checked)} /> How scores work
+          <label className="flex items-center gap-2 cursor-pointer text-[12px] text-[#4b5563] transition-all duration-200 hover:text-blue-600">
+            <input type="checkbox" className="w-[16px] h-[16px] rounded-[4px] border-2 border-[#cbd5e1] cursor-pointer accent-blue-600" checked={showScoreNote} onChange={(e) => setShowScoreNote(e.target.checked)} /> How scores work
           </label>
-          <label className={`flex items-center gap-2 cursor-pointer text-[10px] text-[#4b5563] transition-all duration-200 hover:text-blue-600`}>
-            <input type="checkbox" className="w-[18px] h-[18px] rounded-[6px] border-2 border-[#cbd5e1] cursor-pointer accent-blue-600 hover:scale-105" checked={highlightBenchmark} onChange={(e) => setHighlightBenchmark(e.target.checked)} /> Benchmark Highlights
+          <label className="flex items-center gap-2 cursor-pointer text-[12px] text-[#4b5563] transition-all duration-200 hover:text-blue-600">
+            <input type="checkbox" className="w-[16px] h-[16px] rounded-[4px] border-2 border-[#cbd5e1] cursor-pointer accent-blue-600" checked={highlightBenchmark} onChange={(e) => setHighlightBenchmark(e.target.checked)} /> Benchmark Highlights
           </label>
-          <label className={`flex items-center gap-2 cursor-pointer text-[10px] text-[#4b5563] transition-all duration-200 hover:text-blue-600`}>
-            <input type="checkbox" className="w-[18px] h-[18px] rounded-[6px] border-2 border-[#cbd5e1] cursor-pointer accent-blue-600 hover:scale-105" checked={showSOP} onChange={(e) => setShowSOP(e.target.checked)} /> JATO S/O/P Analysis
+          <label className="flex items-center gap-2 cursor-pointer text-[12px] text-[#4b5563] transition-all duration-200 hover:text-blue-600">
+            <input type="checkbox" className="w-[16px] h-[16px] rounded-[4px] border-2 border-[#cbd5e1] cursor-pointer accent-blue-600" checked={showSOP} onChange={(e) => setShowSOP(e.target.checked)} /> JATO S/O/P Analysis
           </label>
-          <label className={`flex items-center gap-2 cursor-pointer text-[10px] text-[#4b5563] transition-all duration-200 hover:text-blue-600 ${showDisadvantages ? 'opacity-50 cursor-not-allowed' : ''}`}>
-            <input type="checkbox" className="w-[18px] h-[18px] rounded-[6px] border-2 border-[#cbd5e1] cursor-pointer accent-blue-600 hover:scale-105" checked={showAdvantages} onChange={(e) => setShowAdvantages(e.target.checked)} disabled={showDisadvantages} /> Advantages
+          <label className={`flex items-center gap-2 cursor-pointer text-[12px] text-[#4b5563] transition-all duration-200 hover:text-blue-600 ${showDisadvantages ? 'opacity-50 cursor-not-allowed' : ''}`}>
+            <input type="checkbox" className="w-[16px] h-[16px] rounded-[4px] border-2 border-[#cbd5e1] cursor-pointer accent-blue-600" checked={showAdvantages} onChange={(e) => setShowAdvantages(e.target.checked)} disabled={showDisadvantages} /> Advantages
           </label>
-          <label className={`flex items-center gap-2 cursor-pointer text-[10px] text-[#4b5563] transition-all duration-200 hover:text-blue-600 ${showAdvantages ? 'opacity-50 cursor-not-allowed' : ''}`}>
-            <input type="checkbox" className="w-[18px] h-[18px] rounded-[6px] border-2 border-[#cbd5e1] cursor-pointer accent-blue-600 hover:scale-105" checked={showDisadvantages} onChange={(e) => setShowDisadvantages(e.target.checked)} disabled={showAdvantages} /> Disadvantages
+          <label className={`flex items-center gap-2 cursor-pointer text-[12px] text-[#4b5563] transition-all duration-200 hover:text-blue-600 ${showAdvantages ? 'opacity-50 cursor-not-allowed' : ''}`}>
+            <input type="checkbox" className="w-[16px] h-[16px] rounded-[4px] border-2 border-[#cbd5e1] cursor-pointer accent-blue-600" checked={showDisadvantages} onChange={(e) => setShowDisadvantages(e.target.checked)} disabled={showAdvantages} /> Disadvantages
           </label>
 
           <button
             onClick={handleCompare}
             disabled={!isReady || loading}
-            className="md:ml-auto md:w-fit w-full bg-gradient-to-br from-blue-600 to-blue-700 text-white border-none p-[10px_28px] rounded-[8px] font-semibold text-[10px] cursor-pointer transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[0_6px_20px_rgba(37,99,235,0.3)] disabled:from-[#cbd5e1] disabled:to-[#94a3b8] disabled:cursor-not-allowed disabled:opacity-70 disabled:hover:translate-y-0 disabled:hover:shadow-none"
+            className="bg-gradient-to-br from-blue-600 to-blue-700 text-white border-none p-[7px_18px] rounded-[8px] text-[13px] font-semibold cursor-pointer flex items-center gap-2 transition-all duration-300 min-w-[90px] justify-center hover:-translate-y-[1px] hover:shadow-[0_2px_8px_rgba(37,99,235,0.2)] disabled:from-[#cbd5e1] disabled:to-[#94a3b8] disabled:cursor-not-allowed disabled:opacity-70 group md:ml-auto"
           >
-            {loading ? 'Comparing...' : 'Compare →'}
+            <Search className="text-[14px] transition-transform duration-300 group-hover:scale-110" />
+            {loading ? 'Comparing...' : 'Compare'}
           </button>
         </div>
       </div>
@@ -1446,7 +1806,7 @@ export const ModelComparison = ({ vehicleType = "ICE" }: MarketPositioningProps)
             <Car className="text-[40px] text-[#64748b] transition-all duration-300 group-hover:text-white" />
           </div>
           <h3 className="text-[10px] font-bold text-[#1f2937] m-0 mb-2">Ready to compare</h3>
-          <p className="text-[10px] text-[#6b7280] m-0">Select models and variants above, then click <strong className="text-[#1f2937]">Compare →</strong></p>
+          <p className="text-[10px] text-[#6b7280] m-0">Select models and variants above, then click <strong className="text-[#1f2937]">Compare</strong></p>
         </div>
       )}
     </div>

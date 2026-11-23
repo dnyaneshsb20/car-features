@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
-const BASE_URL: string = "http://127.0.0.1:8000"; // local
-// const BASE_URL: string = "https://brand-intelligence-db82.onrender.com";
+import { BASE_URL } from './BrandIntelligence';
 import { AlertTriangle, CheckCircle, CarFront, Search, LayoutGrid, Zap, Car } from "lucide-react";
 import {
   Chart as ChartJS,
@@ -213,77 +212,100 @@ const CompetitiveGapAlerts = ({ vehicleType = "ICE" }: { vehicleType?: string })
 
   return (
     <div className="max-w-[1400px] mx-auto animate-fadeIn">
-      
-      {/* HEADER SECTION */}
-      <div className="bg-gradient-to-br from-white to-[#f8fafc] rounded-t-[12px] p-[10px_20px] flex items-center justify-between flex-wrap gap-4 shadow-[0_4px_15px_rgba(0,0,0,0.08)] hover:shadow-[0_8px_25px_rgba(0,0,0,0.12)] transition-all duration-300">
-        <div className="flex items-center gap-3">
-          <div className="w-[36px] h-[36px] bg-gradient-to-br from-[#eff6ff] to-[#dbeafe] rounded-[8px] flex items-center justify-center animate-pulse">
-            <AlertTriangle className="w-5 h-5 text-blue-600" />
-          </div>
-          <div className="market-title-section">
-            <h1 className="text-[16px] font-bold text-slate-800 m-0">Competitive Gap Alerts</h1>
-            <p className="text-[10px] text-[#6b7280] m-0 mt-0.5">Automated intelligence tracking where competitors offer premium features at lower price points.</p>
-          </div>
+      {/* 1. TITLE HEADER */}
+      <div className="flex items-center gap-2 mb-3 pb-2 border-b-2 border-blue-600">
+        <AlertTriangle className="text-[22px] text-blue-600" />
+        <h2 className="text-[20px] text-[#333] font-bold m-0">Competitive Gap Alerts</h2>
+      </div>
+
+      {/* 2. FILTER CONTROLS BAR */}
+      <div className="bg-gradient-to-br from-white to-[#f8f9fa] rounded-[12px] p-3 mb-4 flex gap-2 flex-wrap items-end shadow-sm border border-gray-100">
+        <div className="flex-1 min-w-[140px]">
+          <label className="flex items-center gap-1 text-[12px] font-semibold text-[#555] mb-1 uppercase tracking-[0.5px]">
+            <CarFront className="text-[14px] text-blue-600" />
+            Select Model
+          </label>
+          <select
+            value={selectedModel}
+            onChange={(e) => setSelectedModel(e.target.value)}
+            disabled={loading}
+            className="w-full p-[7px_10px] text-[13px] border border-[#e0e0e0] rounded-[8px] bg-white cursor-pointer transition-all duration-300 hover:border-blue-500 focus:outline-none focus:border-blue-500 focus:shadow-[0_0_0_2px_rgba(59,130,246,0.1)] disabled:opacity-60 disabled:cursor-not-allowed disabled:bg-[#f1f5f9] disabled:hover:border-[#e0e0e0]"
+          >
+            {loading ? (
+              <option>Loading models...</option>
+            ) : uniqueTataModels.length === 0 ? (
+              <option>No models available</option>
+            ) : (
+              <>
+                <option value="All">All Models</option>
+                {uniqueTataModels.filter((m) => m !== "All").map((m) => (
+                  <option key={m} value={m}>
+                    {m}
+                  </option>
+                ))}
+              </>
+            )}
+          </select>
+        </div>
+
+        <div className="flex-1 min-w-[140px]">
+          <label className="flex items-center gap-1 text-[12px] font-semibold text-[#555] mb-1 uppercase tracking-[0.5px]">
+            <LayoutGrid className="text-[14px] text-blue-600" />
+            Select Category
+          </label>
+          <select
+            value={selectedCategory}
+            onChange={handleCategoryChange}
+            disabled={loading}
+            className="w-full p-[7px_10px] text-[13px] border border-[#e0e0e0] rounded-[8px] bg-white cursor-pointer transition-all duration-300 hover:border-blue-500 focus:outline-none focus:border-blue-500 focus:shadow-[0_0_0_2px_rgba(59,130,246,0.1)] disabled:opacity-60 disabled:cursor-not-allowed disabled:bg-[#f1f5f9] disabled:hover:border-[#e0e0e0]"
+          >
+            {loading ? (
+              <option>Loading categories...</option>
+            ) : uniqueCategories.length === 0 ? (
+              <option>No categories available</option>
+            ) : (
+              <>
+                <option value="All">All Categories</option>
+                {uniqueCategories.filter((c) => c !== "All").map((c) => (
+                  <option key={c} value={c}>
+                    {c.length > 35 ? c.substring(0, 35) + "..." : c}
+                  </option>
+                ))}
+              </>
+            )}
+          </select>
+        </div>
+
+        <div className="flex-1 min-w-[140px]">
+          <label className="flex items-center gap-1 text-[12px] font-semibold text-[#555] mb-1 uppercase tracking-[0.5px]">
+            <Search className="text-[14px] text-blue-600" />
+            Select Feature
+          </label>
+          <select
+            value={selectedFeature}
+            onChange={(e) => setSelectedFeature(e.target.value)}
+            disabled={loading}
+            className="w-full p-[7px_10px] text-[13px] border border-[#e0e0e0] rounded-[8px] bg-white cursor-pointer transition-all duration-300 hover:border-blue-500 focus:outline-none focus:border-blue-500 focus:shadow-[0_0_0_2px_rgba(59,130,246,0.1)] disabled:opacity-60 disabled:cursor-not-allowed disabled:bg-[#f1f5f9] disabled:hover:border-[#e0e0e0]"
+          >
+            {loading ? (
+              <option>Loading features...</option>
+            ) : uniqueFeatures.length === 0 ? (
+              <option>No features available</option>
+            ) : (
+              <>
+                <option value="All">All Features</option>
+                {uniqueFeatures.filter((f) => f !== "All").map((f) => (
+                  <option key={f} value={f}>
+                    {f.length > 35 ? f.substring(0, 35) + "..." : f}
+                  </option>
+                ))}
+              </>
+            )}
+          </select>
         </div>
       </div>
-      
-      <div className="bg-white rounded-b-[12px] px-[20px] pt-[12px] pb-[16px] shadow-[0_4px_15px_rgba(0,0,0,0.08)] transition-all duration-300 animate-fadeInUp h-fit relative">
-        <div className="flex flex-col relative mb-3">
-          {/* FILTERS */}
-          {alerts.length > 0 && (
-            <div className="bg-gradient-to-br from-white to-[#f8f9fa] rounded-[8px] p-[10px_20px] flex gap-4 flex-wrap items-end shadow-[0_2px_8px_rgba(0,0,0,0.05)] border border-[#e2e8f0] transition-all duration-300 hover:shadow-[0_4px_12px_rgba(0,0,0,0.08)]">
-              <div className="flex-1 min-w-[200px]">
-                <label className="flex items-center gap-1.5 text-[11px] font-bold text-[#555] mb-1.5 uppercase tracking-[0.5px]">
-                  <CarFront className="w-4 h-4 text-blue-600" />
-                  Select Model
-                </label>
-                <select
-                  value={selectedModel}
-                  onChange={(e) => setSelectedModel(e.target.value)}
-                  className="w-full p-1.5 text-[11px] font-semibold border border-[#e2e8f0] rounded-[8px] bg-white cursor-pointer transition-all duration-300 hover:border-blue-500 focus:outline-none focus:border-blue-500"
-                >
-                  {uniqueTataModels.map(m => <option key={m} value={m}>{m}</option>)}
-                </select>
-              </div>
-              
-              <div className="flex-1 min-w-[200px]">
-                <label className="flex items-center gap-1.5 text-[11px] font-bold text-[#555] mb-1.5 uppercase tracking-[0.5px]">
-                  <LayoutGrid className="w-4 h-4 text-blue-600" />
-                  Select Category
-                </label>
-                <select
-                  value={selectedCategory}
-                  onChange={handleCategoryChange}
-                  className="w-full p-1.5 text-[11px] font-semibold border border-[#e2e8f0] rounded-[8px] bg-white cursor-pointer transition-all duration-300 hover:border-blue-500 focus:outline-none focus:border-blue-500 truncate"
-                >
-                  {uniqueCategories.map(c => (
-                    <option key={c} value={c}>
-                      {c.length > 35 && c !== "All" ? c.substring(0, 35) + '...' : c}
-                    </option>
-                  ))}
-                </select>
-              </div>
 
-              <div className="flex-1 min-w-[200px]">
-                <label className="flex items-center gap-1.5 text-[11px] font-bold text-[#555] mb-1.5 uppercase tracking-[0.5px]">
-                  <Search className="w-4 h-4 text-blue-600" />
-                  Select Feature
-                </label>
-                <select
-                  value={selectedFeature}
-                  onChange={(e) => setSelectedFeature(e.target.value)}
-                  className="w-full p-1.5 text-[11px] font-semibold border border-[#e2e8f0] rounded-[8px] bg-white cursor-pointer transition-all duration-300 hover:border-blue-500 focus:outline-none focus:border-blue-500 truncate"
-                >
-                  {uniqueFeatures.map(f => (
-                    <option key={f} value={f}>
-                      {f.length > 35 && f !== "All" ? f.substring(0, 35) + '...' : f}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
-          )}
-        </div>
+      <div className="bg-white rounded-[12px] px-[20px] pt-[12px] pb-[16px] shadow-[0_4px_15px_rgba(0,0,0,0.08)] transition-all duration-300 animate-fadeInUp h-fit relative">
 
       {/* MAIN CONTENT */}
       {loading ? (

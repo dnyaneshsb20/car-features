@@ -1,3 +1,0 @@
-pypdf>=5
-# Optional for additional PDF coordinate inspection:
-# pdfplumber>=0.11

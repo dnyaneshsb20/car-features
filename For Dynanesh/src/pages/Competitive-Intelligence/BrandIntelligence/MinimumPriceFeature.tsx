@@ -13,15 +13,11 @@ import {
   Settings,
   ListOrdered,
   FileSpreadsheet,
-  Fuel,
-  Sparkles
+  Fuel
 } from "lucide-react";
 import { Spinner } from "../../../components/Spinner";
 import { getOemIcon } from "../../../utils/utils";
-
-const BASE_URL: string = "http://127.0.0.1:8000"; // local
-//const BASE_URL: string = "https://brand-intelligence-db82.onrender.com";
-// const BASE_URL: string = "https://groin-corrode-overall.ngrok-free.dev";
+import { BASE_URL } from './BrandIntelligence';
 
 interface FeatureItem {
   feature: string;
@@ -540,16 +536,7 @@ function MinimumPriceFeature({ vehicleType = "ICE" }: { vehicleType?: string }) 
                 })}
               </div>
             </div>
-            {selectedFeature && (
-              <span className="text-[11px] text-gray-500 italic flex items-center gap-1">
-                <Sparkles className="text-[12px] text-amber-500" />
-                {availableFuelTypes.length === 1
-                  ? `Only ${availableFuelTypes[0]} variants available for this feature`
-                  : availableFuelTypes.includes("CNG")
-                  ? "Tip: Click CNG or Diesel to filter out Petrol variants"
-                  : "Tip: Only fuels available in market for this feature are shown"}
-              </span>
-            )}
+
           </div>
         )}
       </div>
