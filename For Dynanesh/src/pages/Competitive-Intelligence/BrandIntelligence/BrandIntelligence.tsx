@@ -2,8 +2,8 @@
 // BACKEND API URL (BRAND INTELLIGENCE & DIGITAL LAB)
 // Change / comment / uncomment here in ONE single place for all Brand Intelligence tabs:
 // ─────────────────────────────────────────────────────────────────────────────
-export const BASE_URL: string = "http://127.0.0.1:8000"; // Local
-// export const BASE_URL: string = "https://brand-intelligence-db82.onrender.com"; // Render Live
+//export const BASE_URL: string = "http://127.0.0.1:8000"; // Local
+export const BASE_URL: string = "https://brand-intelligence-db82.onrender.com"; // Render Live
 
 import axios from "axios";
 
