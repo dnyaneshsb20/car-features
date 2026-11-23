@@ -81,7 +81,7 @@ COMPANY_MODELS = {
         "Aeris"
     },
     "HYUNDAI": {
-        "Exter", "Venue", "Creta", "i20", "i20 N Line", "Alcazar", "Grand i10 Nios", "Aura"
+        "Exter", "Venue", "Creta", "i20", "i20 N Line", "Alcazar", "Grand i10 Nios", "Aura", "Bayon"
     },
     "MARUTI SUZUKI": {
         "Fronx", "Brezza", "Grand Vitara", "Baleno", "Wagon R", "Celerio", "Swift", "Dzire", "Victoris"
@@ -90,34 +90,34 @@ COMPANY_MODELS = {
         "Kiger", "Duster"
     },
     "NISSAN": {
-        "Magnite"
+        "Magnite", "Tekton"
     },
     "TOYOTA": {
         "Urban Cruiser Taisor", "Urban Cruiser Hyryder", "Glanza"
     },
     "KIA": {
-        "Sonet", "Seltos"
+        "Sonet", "Seltos", "Syros", "Carens Clavis"
     },
     "MAHINDRA": {
         "3XO", "Scorpio-N", "XUV 7XO"
     },
     "SKODA": {
-        "Kushaq"
+        "Kushaq", "Kylaq"
     },
     "VOLKSWAGEN": {
         "Taigun"
     },
     "JEEP": {
-        "Compass"
+        "Compass", "Meridian"
     },
     "MG MOTOR": {
-        "Hector Plus", "Astor"
+        "Hector Plus", "Astor", "Hector"
     },
     "HONDA": {
         "Amaze", "Elevate"
     },
     "CITROEN": {
-        "Basalt"
+        "Basalt", "C5 Aircross"
     }
 }
 
@@ -139,7 +139,7 @@ EV_MODELS = {
         "ë-C3"
     },
     "MAHINDRA": {
-        "XUV400 EV", "XUV 3XO EV", "BE 6", "XEV 9e"
+        "XUV400 EV", "XUV 3XO EV", "BE 6", "XEV 9e", "XEV 9s"
     },
     "MG MOTOR": {
         "ZS EV", "Windsor EV", "Comet EV"
@@ -158,6 +158,9 @@ EV_MODELS = {
     },
     "BYD": {
         "Atto 3"
+    }
+    "KIA": {
+        "Syros EV"
     }
 }
 
@@ -194,6 +197,8 @@ MODEL_SEGMENT_MAPPING = {
     "XUV 3XO EV": "Compact SUV",
     "XUV400 EV": "Compact SUV",
     "ZS EV": "Compact SUV",
+    "Syros": "Compact SUV",
+    "Kylaq": "Compact SUV",
 
     # 3. Mid SUV
     "Sierra": "Mid SUV",
@@ -218,6 +223,7 @@ MODEL_SEGMENT_MAPPING = {
     "BE 6": "Mid SUV",
     "Kona Electric": "Mid SUV",
     "VF6": "Mid SUV",
+    "Tekton": "Mid SUV"
 
     # 4. High SUV
     "Harrier": "High SUV",
@@ -233,6 +239,11 @@ MODEL_SEGMENT_MAPPING = {
     "Alcazar": "High SUV",
     "VF7": "High SUV",
     "Atto 3": "High SUV",
+    "Meridian": "High SUV",
+    "C5 Aircross": "High SUV",
+    "Hector": "High SUV",
+    "XEV 9s": "High SUV"
+    "Carens Clavis": "High SUV"
 
     # 5. Mid Hatch
     "Tiago": "Mid Hatch",
