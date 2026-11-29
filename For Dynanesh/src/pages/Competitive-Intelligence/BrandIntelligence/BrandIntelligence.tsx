@@ -3,11 +3,11 @@
 // Change / comment / uncomment here in ONE single place for all Brand Intelligence tabs:
 // ─────────────────────────────────────────────────────────────────────────────
 //export const BASE_URL: string = "http://127.0.0.1:8000"; // Local
-//export const BASE_URL: string = "https://brand-intelligence-db82.onrender.com"; // Render Live
+//export const BASE_URL: string = "https://car-features-9hep.onrender.com"; // Render Live
 export const BASE_URL: string =
   typeof window !== "undefined" && (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1")
     ? "http://127.0.0.1:8000"
-    : "https://brand-intelligence-db82.onrender.com";
+    : "https://car-features-9hep.onrender.com";
 
 import axios from "axios";
 
