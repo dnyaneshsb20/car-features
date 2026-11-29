@@ -706,6 +706,8 @@ class MLScoringEngine:
             rival1_model, rival1_variant,
             rival2_model=None, rival2_variant=None,
             hide_common=False,
+            rival1_oem=None, rival2_oem=None,
+            **kwargs
         ):
             """
             Wrapper that builds a union feature pool from all compared models,
@@ -719,6 +721,9 @@ class MLScoringEngine:
                 rival1_model=rival1_model, rival1_variant=rival1_variant,
                 rival2_model=rival2_model, rival2_variant=rival2_variant,
                 hide_common=hide_common,
+                rival1_oem=rival1_oem,
+                rival2_oem=rival2_oem,
+                **kwargs
             )
 
             # ── build union pool from the compared models ──────────────────

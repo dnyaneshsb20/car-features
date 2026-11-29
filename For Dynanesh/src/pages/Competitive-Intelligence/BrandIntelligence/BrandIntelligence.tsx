@@ -3,7 +3,11 @@
 // Change / comment / uncomment here in ONE single place for all Brand Intelligence tabs:
 // ─────────────────────────────────────────────────────────────────────────────
 //export const BASE_URL: string = "http://127.0.0.1:8000"; // Local
-export const BASE_URL: string = "https://brand-intelligence-db82.onrender.com"; // Render Live
+//export const BASE_URL: string = "https://brand-intelligence-db82.onrender.com"; // Render Live
+export const BASE_URL: string =
+  typeof window !== "undefined" && (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1")
+    ? "http://127.0.0.1:8000"
+    : "https://brand-intelligence-db82.onrender.com";
 
 import axios from "axios";
 
@@ -37,8 +41,7 @@ import {
   LineChart,
   Badge,
   FlaskConical,
-  AlertTriangle,
-  TrendingUp
+  AlertTriangle
 } from "lucide-react";
 import PricePoint from "./PricePoint";
 import MinimumPriceFeature from "./MinimumPriceFeature";
@@ -46,7 +49,7 @@ import FeaturePriceBucket from "./FeaturePriceBucket";
 import ModelComparison from "./ModelComparison";
 import VariantSimulator from "./VariantSimulator";
 import CompetitiveGapAlerts from "./CompetitiveGapAlerts";
-import FeatureTrendAnalysis from "./FeatureTrendAnalysis";
+// import FeatureTrendAnalysis from "./FeatureTrendAnalysis";
 
 function BrandIntelligence() {
   const [mode, setMode] = useState<string>("pricepoint");
@@ -173,21 +176,6 @@ function BrandIntelligence() {
               <span className="ml-1">Digital Laboratory</span>
             </span>
           </button>
-          <button
-            onClick={() => setMode("featuretrends")}
-            className={`group relative flex-1 px-2 py-1 rounded-lg font-semibold text-[12px] transition-all duration-300 overflow-hidden flex items-center justify-center ${mode === "featuretrends"
-                ? "bg-gradient-to-r from-blue-600 to-blue-700 text-white shadow-md shadow-blue-500/30"
-                : "bg-white border border-gray-300 text-gray-700"
-              }`}
-          >
-            <span className="flex items-center justify-center gap-1 w-full">
-              <TrendingUp
-                className={`text-[15px] transition-all duration-300 ${mode === "featuretrends" ? "text-white" : "text-blue-600"
-                  }`}
-              />
-              <span className="ml-1">Feature Trend Analysis</span>
-            </span>
-          </button>
         </div>
       </div>
 
@@ -212,7 +200,6 @@ function BrandIntelligence() {
         {mode === "modelcomparison" && <ModelComparison vehicleType={vehicleType} />}
         {mode === "variantsimulator" && <VariantSimulator vehicleType={vehicleType} />}
         {mode === "gapalerts" && <CompetitiveGapAlerts vehicleType={vehicleType} />}
-        {mode === "featuretrends" && <FeatureTrendAnalysis vehicleType={vehicleType} />}
       </div>
     </div>
   );

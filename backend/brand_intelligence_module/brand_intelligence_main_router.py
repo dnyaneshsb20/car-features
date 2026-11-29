@@ -147,8 +147,10 @@ class Menu4Request(BaseModel):
 class CompareRequest(BaseModel):
     tata_model: str
     tata_variant: str
+    rival1_oem: Optional[str] = None
     rival1_model: str
     rival1_variant: str
+    rival2_oem: Optional[str] = None
     rival2_model: Optional[str] = None
     rival2_variant: Optional[str] = None
     hide_common: bool = False
@@ -382,7 +384,7 @@ def market_positioning_dropdowns(data: DispatchRequest, request: Request):
         case "/tata-variant":
             return api.list_variants("TATA", data.model)
         case "/oem-one" | "/oem-two":
-            return [o for o in api.list_oems() if o != "TATA"]
+            return sorted(api.list_oems())
         case "/oem-one-model" | "/oem-two-model":
             return api.list_models(data.oem)
         case "/oem-one-variant" | "/oem-two-variant":
@@ -427,7 +429,9 @@ async def smart_analyzer(request: Request):
             rival1_variant=compare_data.rival1_variant,
             rival2_model=compare_data.rival2_model,
             rival2_variant=compare_data.rival2_variant,
-            hide_common=compare_data.hide_common
+            hide_common=compare_data.hide_common,
+            rival1_oem=compare_data.rival1_oem,
+            rival2_oem=compare_data.rival2_oem
         )
         result.pop("profiles", None)
 

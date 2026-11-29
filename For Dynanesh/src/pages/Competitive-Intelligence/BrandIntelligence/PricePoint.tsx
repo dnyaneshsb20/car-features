@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from "react";
 import axios from "axios";
 import XLSX from "xlsx-js-style";
+import ExcelJS from "exceljs";
+import digitalAiLogo from "../../../assets/Digital-AI.png";
 import {
   Search,
   CheckCircle,
@@ -307,7 +309,7 @@ function PricePoint({ vehicleType = "ICE" }: { vehicleType?: string }) {
     }));
   };
 
-  const exportToExcel = () => {
+  const fallbackExportToExcel = () => {
     if (cars.length === 0) return;
 
     const getCleanHex = (hex: string): string => hex.replace('#', '').toUpperCase();
@@ -579,6 +581,480 @@ function PricePoint({ vehicleType = "ICE" }: { vehicleType?: string }) {
 
     XLSX.utils.book_append_sheet(wb, ws, "Car Comparison");
     XLSX.writeFile(wb, `Car_Comparison_${selectedSegment || 'Export'}.xlsx`);
+  };
+
+  const exportToExcel = async () => {
+    if (cars.length === 0) return;
+
+    try {
+      const getCleanHex = (hex: string): string => hex.replace('#', '').toUpperCase();
+
+      const getLightTintHex = (hex: string, tintFactor = 0.9): string => {
+        const clean = hex.replace('#', '');
+        const r = parseInt(clean.slice(0, 2), 16);
+        const g = parseInt(clean.slice(2, 4), 16);
+        const b = parseInt(clean.slice(4, 6), 16);
+        
+        const tr = Math.round(r * (1 - tintFactor) + 255 * tintFactor);
+        const tg = Math.round(g * (1 - tintFactor) + 255 * tintFactor);
+        const tb = Math.round(b * (1 - tintFactor) + 255 * tintFactor);
+        
+        return [tr, tg, tb].map(x => x.toString(16).padStart(2, '0')).join('').toUpperCase();
+      };
+
+      const toArgb = (hex: string): string => 'FF' + getCleanHex(hex);
+      const toTintArgb = (hex: string, factor = 0.9): string => 'FF' + getLightTintHex(hex, factor);
+
+      const numToColLetter = (num: number): string => {
+        let temp = num;
+        let letter = '';
+        while (temp > 0) {
+          let mod = (temp - 1) % 26;
+          letter = String.fromCharCode(65 + mod) + letter;
+          temp = Math.floor((temp - mod) / 26);
+        }
+        return letter;
+      };
+
+      const wb = new ExcelJS.Workbook();
+      wb.creator = "Tata Motors Digital.AI Labs";
+      wb.created = new Date();
+
+      const ws = wb.addWorksheet("Car Comparison", {
+        views: [{ showGridLines: true }]
+      });
+
+      const thinBorder: Partial<ExcelJS.Borders> = {
+        top: { style: 'thin', color: { argb: 'FFD1D5DB' } },
+        bottom: { style: 'thin', color: { argb: 'FFD1D5DB' } },
+        left: { style: 'thin', color: { argb: 'FFD1D5DB' } },
+        right: { style: 'thin', color: { argb: 'FFD1D5DB' } },
+      };
+
+      const styleRange = (
+        startCol: number,
+        startRow: number,
+        endCol: number,
+        endRow: number,
+        fillColor?: string,
+        border?: Partial<ExcelJS.Borders>
+      ) => {
+        for (let r = startRow; r <= endRow; r++) {
+          const row = ws.getRow(r);
+          for (let c = startCol; c <= endCol; c++) {
+            const cell = row.getCell(c);
+            if (fillColor) {
+              cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: fillColor } };
+            }
+            if (border) {
+              cell.border = border;
+            }
+          }
+        }
+      };
+
+      // Calculate max columns across all cars
+      let maxCols = 6;
+      cars.forEach((car) => {
+        const key = car.car + "_" + car.oem;
+        const allFeaturesRaw = (key in visibleFeatures) ? visibleFeatures[key] : (featureMap[key] || []);
+        const filteredFeatures = allFeaturesRaw.filter(f => !f.toLowerCase().startsWith("tag:"));
+        const colsForThisCar = filteredFeatures.length + 1;
+        if (colsForThisCar > maxCols) {
+          maxCols = colsForThisCar;
+        }
+      });
+
+      const endColLetter = numToColLetter(maxCols);
+
+      // ── Row 1 & 2: Executive Banner & Logo ──────────────────────────────────
+      ws.getRow(1).height = 28;
+      ws.getRow(2).height = 26;
+
+      // Merge A1:A2 for Logo Area (Single Column A)
+      ws.mergeCells('A1:A2');
+      styleRange(1, 1, 1, 2, 'FFFFFFFF', thinBorder);
+      const logoBox = ws.getCell('A1');
+      logoBox.alignment = { vertical: 'middle', horizontal: 'center' };
+
+      // Embed Digital-AI.png logo
+      try {
+        const logoRes = await fetch(digitalAiLogo);
+        const logoBlob = await logoRes.blob();
+        const logoBase64 = await new Promise<string | null>((resolve) => {
+          const reader = new FileReader();
+          reader.onloadend = () => {
+            const res = reader.result as string;
+            resolve(res?.includes(',') ? res.split(',')[1] : res);
+          };
+          reader.onerror = () => resolve(null);
+          reader.readAsDataURL(logoBlob);
+        });
+
+        if (logoBase64) {
+          const imageId = wb.addImage({
+            base64: logoBase64,
+            extension: 'png',
+          });
+          // Natural aspect ratio is 1.925 (693x360).
+          // Width: 92px, Height: 48px fits nicely inside Column A (width 28).
+          ws.addImage(imageId, {
+            tl: {
+              nativeCol: 0,
+              nativeColOff: 400000,
+              nativeRow: 0,
+              nativeRowOff: 45000,
+            } as any,
+            ext: { width: 92, height: 48 },
+            editAs: 'oneCell'
+          });
+        } else {
+          logoBox.value = "TATA MOTORS";
+          logoBox.font = { name: "Calibri", size: 12, bold: true, color: { argb: "FF0F294A" } };
+        }
+      } catch (e) {
+        logoBox.value = "TATA MOTORS";
+        logoBox.font = { name: "Calibri", size: 12, bold: true, color: { argb: "FF0F294A" } };
+      }
+
+      // Title Banner (B1 to endColLetter 1) - Starting immediately from Column B
+      ws.mergeCells(`B1:${endColLetter}1`);
+      styleRange(2, 1, maxCols, 1, 'FF0F294A', thinBorder);
+      const titleCell = ws.getCell('B1');
+      titleCell.value = "  TATA MOTORS — DIGITAL.AI LABS";
+      titleCell.font = { name: "Calibri", size: 13, bold: true, color: { argb: "FFFFFFFF" } };
+      titleCell.alignment = { vertical: 'middle', horizontal: 'left' };
+
+      // Subtitle Banner (B2 to endColLetter 2) - Starting immediately from Column B
+      ws.mergeCells(`B2:${endColLetter}2`);
+      styleRange(2, 2, maxCols, 2, 'FF1E3A8A', thinBorder);
+      const subtitleCell = ws.getCell('B2');
+      subtitleCell.value = "  SPIRO AI SEE RISK SEIZE OPPORTUNITY | BRAND INTELLIGENCE";
+      subtitleCell.font = { name: "Calibri", size: 9.5, bold: true, color: { argb: "FF93C5FD" } };
+      subtitleCell.alignment = { vertical: 'middle', horizontal: 'left' };
+
+      // ── Row 3: Spacer ──────────────────────────────────────────────────────
+      ws.getRow(3).height = 10;
+
+      // ── Rows 4-6: Context & Exploration Metadata Box ───────────────────────
+      // Column A for labels, and B:endCol for values
+      ws.getRow(4).height = 22;
+      styleRange(1, 4, maxCols, 4, 'FFEFF6FF', thinBorder);
+      const cellA4 = ws.getCell('A4');
+      cellA4.value = "Target Segment:";
+      cellA4.font = { name: "Calibri", size: 10, bold: true, color: { argb: "FF1E40AF" } };
+      cellA4.alignment = { vertical: 'middle', horizontal: 'center' };
+
+      ws.mergeCells(`B4:${endColLetter}4`);
+      const cellB4 = ws.getCell('B4');
+      const segText = searchInfo ? `${searchInfo.segment} (${searchInfo.range})` : (selectedSegment || "All Segments");
+      cellB4.value = `  ${segText}`;
+      cellB4.font = { name: "Calibri", size: 11, bold: true, color: { argb: "FF0F172A" } };
+      cellB4.alignment = { vertical: 'middle', horizontal: 'left' };
+
+      ws.getRow(5).height = 22;
+      styleRange(1, 5, maxCols, 5, 'FFF8FAFC', thinBorder);
+      const cellA5 = ws.getCell('A5');
+      cellA5.value = "Scope & Mode:";
+      cellA5.font = { name: "Calibri", size: 10, bold: true, color: { argb: "FF334155" } };
+      cellA5.alignment = { vertical: 'middle', horizontal: 'center' };
+
+      ws.mergeCells(`B5:${endColLetter}5`);
+      const cellB5 = ws.getCell('B5');
+      cellB5.value = `  Scope: Segment Feature Parity Matrix    |    Mode: ${vehicleType}    |    Vehicles Analyzed: ${cars.length}`;
+      cellB5.font = { name: "Calibri", size: 10, color: { argb: "FF334155" } };
+      cellB5.alignment = { vertical: 'middle', horizontal: 'left' };
+
+      ws.getRow(6).height = 22;
+      styleRange(1, 6, maxCols, 6, 'FFEFF6FF', thinBorder);
+      const cellA6 = ws.getCell('A6');
+      cellA6.value = "Report Context:";
+      cellA6.font = { name: "Calibri", size: 10, bold: true, color: { argb: "FF334155" } };
+      cellA6.alignment = { vertical: 'middle', horizontal: 'center' };
+
+      ws.mergeCells(`B6:${endColLetter}6`);
+      const cellB6 = ws.getCell('B6');
+      const nowStr = new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) + ' ' + new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
+      cellB6.value = `  Currently exploring competitive feature parity across models in segment • Generated on ${nowStr}`;
+      cellB6.font = { name: "Calibri", size: 9.5, italic: true, color: { argb: "FF475569" } };
+      cellB6.alignment = { vertical: 'middle', horizontal: 'left' };
+
+      // ── Row 7: Spacer ──────────────────────────────────────────────────────
+      ws.getRow(7).height = 12;
+
+      // ── Row 8 onwards: Car Matrix Comparison Tables ─────────────────────────
+      let curR = 8;
+
+      const sortedCars = [...cars].sort((a, b) => {
+        const aIsTata = a.oem.toLowerCase().includes('tata') ? 0 : 1;
+        const bIsTata = b.oem.toLowerCase().includes('tata') ? 0 : 1;
+        return aIsTata - bIsTata;
+      });
+
+      sortedCars.forEach((car) => {
+        const key = car.car + "_" + car.oem;
+        const allFeaturesRaw = (key in visibleFeatures) ? visibleFeatures[key] : (featureMap[key] || []);
+        let filteredFeatures = allFeaturesRaw.filter(f => !f.toLowerCase().startsWith("tag:"));
+
+        const getFeatureCategoryInternal = (feature: string) => {
+          const selectedCats = selectedCategories[key] || [];
+          if (selectedCats.length > 0) {
+            for (const cat of selectedCats) {
+              if ((car.categorized_features![cat] || []).includes(feature)) {
+                return cat;
+              }
+            }
+          }
+          return featureToCategory[key]?.[feature] || "Other";
+        };
+
+        const allFeatures = [...filteredFeatures].sort((a, b) => {
+          const catA = getFeatureCategoryInternal(a);
+          const catB = getFeatureCategoryInternal(b);
+          if (catA !== catB) return catA.localeCompare(catB);
+          return a.localeCompare(b);
+        });
+
+        const isTata = car.oem.toLowerCase().includes('tata');
+        const carTitleText = isTata ? `★ ${car.oem.toUpperCase()} ${car.car.toUpperCase()}` : `${car.oem.toUpperCase()} ${car.car.toUpperCase()}`;
+
+        // Car Title Bar
+        ws.getRow(curR).height = 24;
+        ws.mergeCells(curR, 1, curR, maxCols);
+        styleRange(1, curR, maxCols, curR, isTata ? 'FFEFF6FF' : 'FFF1F5F9', thinBorder);
+        const carTitleCell = ws.getCell(curR, 1);
+        carTitleCell.value = `  ${carTitleText}`;
+        carTitleCell.font = { name: "Calibri", size: 11, bold: true, color: { argb: isTata ? "FF1E40AF" : "FF1E3A8A" } };
+        carTitleCell.alignment = { vertical: 'middle', horizontal: 'left' };
+        curR++;
+
+        // Header Rows: Category Row (curR) & Feature Row (curR + 1)
+        ws.getRow(curR).height = 22;
+        ws.getRow(curR + 1).height = 30;
+
+        // "Variant" Cell (merged across curR and curR + 1)
+        ws.mergeCells(curR, 1, curR + 1, 1);
+        styleRange(1, curR, 1, curR + 1, 'FFF1F5F9', thinBorder);
+        const varHeaderCell = ws.getCell(curR, 1);
+        varHeaderCell.value = "Variant";
+        varHeaderCell.font = { name: "Calibri", size: 10, bold: true, color: { argb: "FF374151" } };
+        varHeaderCell.alignment = { vertical: 'middle', horizontal: 'center' };
+
+        // Category Groups for merging category headers horizontally
+        const categoryGroups: { name: string; start: number; end: number; color: string }[] = [];
+        let lastCat = "";
+
+        allFeatures.forEach((feature, fIdx) => {
+          const col = fIdx + 2;
+          const cat = getFeatureCategoryInternal(feature);
+          const catColor = DIM_COLORS[cat] || '#1F2937';
+
+          // Category cell
+          const catCell = ws.getCell(curR, col);
+          catCell.value = cat;
+          catCell.font = { name: "Calibri", size: 10, bold: true, color: { argb: "FFFFFFFF" } };
+          catCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: toArgb(catColor) } };
+          catCell.alignment = { vertical: 'middle', horizontal: 'center' };
+          catCell.border = thinBorder;
+
+          if (cat !== lastCat) {
+            categoryGroups.push({ name: cat, start: col, end: col, color: catColor });
+            lastCat = cat;
+          } else {
+            categoryGroups[categoryGroups.length - 1].end = col;
+          }
+
+          // Feature cell
+          const featCell = ws.getCell(curR + 1, col);
+          featCell.value = feature;
+          featCell.font = { name: "Calibri", size: 9, bold: true, color: { argb: toArgb(catColor) } };
+          featCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: toTintArgb(catColor, 0.82) } };
+          featCell.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
+          featCell.border = thinBorder;
+        });
+
+        // Fill remaining empty columns if this car has fewer features than maxCols
+        for (let col = allFeatures.length + 2; col <= maxCols; col++) {
+          const emptyCat = ws.getCell(curR, col);
+          emptyCat.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF8FAFC' } };
+          emptyCat.border = thinBorder;
+
+          const emptyFeat = ws.getCell(curR + 1, col);
+          emptyFeat.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF8FAFC' } };
+          emptyFeat.border = thinBorder;
+        }
+
+        // Merge contiguous category headers
+        categoryGroups.forEach(group => {
+          if (group.start !== group.end) {
+            ws.mergeCells(curR, group.start, curR, group.end);
+            styleRange(group.start, curR, group.end, curR, toArgb(group.color), thinBorder);
+            const mCatCell = ws.getCell(curR, group.start);
+            mCatCell.value = group.name;
+            mCatCell.font = { name: "Calibri", size: 10, bold: true, color: { argb: "FFFFFFFF" } };
+            mCatCell.alignment = { vertical: 'middle', horizontal: 'center' };
+          }
+        });
+
+        curR += 2;
+
+        // Variant Rows
+        const allCarFuels = Array.from(
+          new Set(
+            car.variants
+              .map(v => v.fuel_type || v.features?.values?.["Fuel Type"])
+              .filter((f): f is string => Boolean(f))
+          )
+        ).sort();
+
+        const allCarTransmissions = Array.from(
+          new Set(
+            car.variants
+              .map(v => v.transmission || v.features?.values?.["Transmission Type"])
+              .filter((t): t is string => Boolean(t))
+          )
+        ).sort();
+
+        const rawFuel = selectedFuel[key] || "";
+        const rawTrans = selectedTransmission[key] || "";
+        const effectiveFuel = allCarFuels.length === 1 ? allCarFuels[0] : rawFuel;
+        const effectiveTrans = allCarTransmissions.length === 1 ? allCarTransmissions[0] : rawTrans;
+
+        const availableTransmissions = Array.from(
+          new Set(
+            (effectiveFuel
+              ? car.variants.filter(v => (v.fuel_type || v.features?.values?.["Fuel Type"]) === effectiveFuel)
+              : car.variants
+            )
+              .map(v => v.transmission || v.features?.values?.["Transmission Type"])
+              .filter((t): t is string => Boolean(t))
+          )
+        ).sort();
+
+        const availableFuels = Array.from(
+          new Set(
+            (effectiveTrans
+              ? car.variants.filter(v => (v.transmission || v.features?.values?.["Transmission Type"]) === effectiveTrans)
+              : car.variants
+            )
+              .map(v => v.fuel_type || v.features?.values?.["Fuel Type"])
+              .filter((f): f is string => Boolean(f))
+          )
+        ).sort();
+
+        const activeTrans = availableTransmissions.length === 1
+          ? availableTransmissions[0]
+          : (availableTransmissions.includes(effectiveTrans) ? effectiveTrans : "");
+
+        const activeFuel = availableFuels.length === 1
+          ? availableFuels[0]
+          : (availableFuels.includes(effectiveFuel) ? effectiveFuel : "");
+
+        const filteredVariants = car.variants.filter(v => {
+          const vFuel = v.fuel_type || v.features?.values?.["Fuel Type"] || "";
+          const vTrans = v.transmission || v.features?.values?.["Transmission Type"] || "";
+          if (activeFuel && vFuel !== activeFuel) return false;
+          if (activeTrans && vTrans !== activeTrans) return false;
+          return true;
+        });
+
+        const sortedVariants = [...filteredVariants].sort((a, b) => a.price - b.price);
+
+        sortedVariants.forEach(v => {
+          const vFuel = v.fuel_type || v.features?.values?.["Fuel Type"] || "";
+          const vTrans = v.transmission || v.features?.values?.["Transmission Type"] || "";
+          const fuelTransStr = [vFuel, vTrans].filter(Boolean).join(" • ");
+          const variantInfo = `${v.variant}\n(₹ ${v.price} L)${fuelTransStr ? `\n[${fuelTransStr}]` : ""}${v.features.values?.["Tag"] ? `\n[${v.features.values["Tag"]}]` : ""}`;
+
+          const vRow = ws.getRow(curR);
+          vRow.height = 36;
+
+          // Variant Info Cell (Col 1)
+          const c1 = vRow.getCell(1);
+          c1.value = variantInfo;
+          c1.font = { name: "Calibri", size: 9.5, bold: true, color: { argb: isTata ? "FF1E40AF" : "FF1E293B" } };
+          c1.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: isTata ? "FFEFF6FF" : "FFF8FAFC" } };
+          c1.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
+          c1.border = thinBorder;
+
+          // Feature Values
+          allFeatures.forEach((feature, fIdx) => {
+            const col = fIdx + 2;
+            const isAvailable = v.features.available.includes(feature);
+            const val = v.features.values?.[feature];
+            const displayVal = val ? val : (isAvailable ? "✔" : "✘");
+
+            const cat = getFeatureCategoryInternal(feature);
+            const catColor = DIM_COLORS[cat] || '#1F2937';
+
+            let fontColor = "FF374151";
+            let isValueBold = false;
+            let fontSize = 9.5;
+
+            if (displayVal === "✔") {
+              fontColor = "FF16A34A";
+              isValueBold = true;
+              fontSize = 11;
+            } else if (displayVal === "✘") {
+              fontColor = "FFDC2626";
+              isValueBold = true;
+              fontSize = 10;
+            }
+
+            const fc = vRow.getCell(col);
+            fc.value = displayVal;
+            fc.font = { name: "Calibri", size: fontSize, bold: isValueBold, color: { argb: fontColor } };
+            fc.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: toTintArgb(catColor, 0.94) } };
+            fc.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
+            fc.border = thinBorder;
+          });
+
+          // Empty cells if this car has fewer features
+          for (let col = allFeatures.length + 2; col <= maxCols; col++) {
+            const emptyCell = vRow.getCell(col);
+            emptyCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFFFFF' } };
+            emptyCell.border = thinBorder;
+          }
+
+          curR++;
+        });
+
+        // Spacer between cars
+        ws.getRow(curR).height = 14;
+        curR++;
+      });
+
+      // ── Footer ─────────────────────────────────────────────────────────────
+      ws.getRow(curR).height = 20;
+      ws.mergeCells(curR, 1, curR, maxCols);
+      styleRange(1, curR, maxCols, curR, 'FFF1F5F9', thinBorder);
+      const footerCell = ws.getCell(curR, 1);
+      footerCell.value = "CONFIDENTIAL — TATA MOTORS DIGITAL & AI LABS • COMPETITIVE BENCHMARKING REPORT • FOR INTERNAL LEADERSHIP REVIEW ONLY";
+      footerCell.font = { name: "Calibri", size: 9, italic: true, color: { argb: "FF64748B" } };
+      footerCell.alignment = { vertical: 'middle', horizontal: 'center' };
+
+      // Set column widths
+      ws.getColumn(1).width = 28;
+      for (let c = 2; c <= maxCols; c++) {
+        ws.getColumn(c).width = 16;
+      }
+
+      // Download file
+      const buffer = await wb.xlsx.writeBuffer();
+      const blob = new Blob([buffer], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      const segClean = (searchInfo?.segment || selectedSegment || "Segment").replace(/[^a-zA-Z0-9_-]/g, "_");
+      a.download = `Tata_Motors_PricePoint_${segClean}.xlsx`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      window.URL.revokeObjectURL(url);
+    } catch (err) {
+      console.error("ExcelJS export failed, falling back to XLSX:", err);
+      fallbackExportToExcel();
+    }
   };
 
   return (

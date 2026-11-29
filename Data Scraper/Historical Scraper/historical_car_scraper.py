@@ -104,217 +104,20 @@ EXCEL_FILE = EXCEL_FILE_ICE  # Default fallback
 BASE_URL = "https://www.cardekho.com"
 
 # ===========================================================================
-# 1. CAR NAMES ARRAYS (ICE & EV)
+# 1. CAR NAMES ARRAYS & SEGMENT MAPPINGS (SHARED CENTRAL CONFIG)
 # ===========================================================================
-
-COMPANY_MODELS = {
-    "TATA": {
-        "Punch", 
-        "Nexon", 
-        "Sierra", 
-        "Altroz", 
-        "Harrier", 
-        "Safari", 
-        "Safari Storme",
-        # "Hexa",
-        "Tiago", 
-        "Tigor", 
-        "Curvv", 
-        "Aeris"
-    },
-    "HYUNDAI": {
-        "Exter", "Venue", "Creta", "i20", "i20 N Line", "Alcazar", "Grand i10 Nios", "Grand i10", "Aura", "Xcent"
-    },
-    "MARUTI SUZUKI": {
-        "Fronx", "Brezza", "Vitara Brezza", "Grand Vitara", "S-Cross", "Baleno", "Wagon R", "Celerio", "Swift", "Dzire", "Victoris"
-    },
-    "RENAULT": {
-        "Kiger", "Duster"
-    },
-    "NISSAN": {
-        "Magnite"
-    },
-    "TOYOTA": {
-        "Urban Cruiser Taisor", "Urban Cruiser Hyryder", "Urban Cruiser", "Glanza"
-    },
-    "KIA": {
-        "Sonet", "Seltos"
-    },
-    "MAHINDRA": {
-        "3XO", "XUV300", "Scorpio-N", "Scorpio", "Scorpio Classic", "XUV 7XO", "XUV700", "XUV500"
-    },
-    "SKODA": {
-        "Kushaq"
-    },
-    "VOLKSWAGEN": {
-        "Taigun"
-    },
-    "JEEP": {
-        "Compass"
-    },
-    "MG MOTOR": {
-        "Hector Plus", "Hector", "Astor"
-    },
-    "HONDA": {
-        "Amaze", "Elevate", "WR-V"
-    },
-    "CITROEN": {
-        "Basalt"
-    }
-}
-
-# ---------------------------------------
-# FULL MODELS LIST (EV)
-# ---------------------------------------
-
-EV_MODELS = {
-    "TATA": {
-        "Punch.ev", 
-        "Nexon.ev", 
-        "Curvv.ev", 
-        "Tiago.ev", 
-        "Harrier.ev", 
-        "Tigor.ev", 
-        "Sierra.ev"
-    },
-    "CITROEN": {
-        "ë-C3"
-    },
-    "MAHINDRA": {
-        "XUV400 EV", "XUV 3XO EV", "BE 6", "XEV 9e"
-    },
-    "MG MOTOR": {
-        "ZS EV", "Windsor EV", "Comet EV"
-    },
-    "HYUNDAI": {
-        "Creta Electric", "Kona Electric"
-    },
-    "MARUTI SUZUKI": {
-        "e Vitara"
-    },
-    "VINFAST": {
-        "VF7", "VF6"
-    },
-    "TOYOTA": {
-        "Urban Cruiser Ebella"
-    },
-    "BYD": {
-        "Atto 3", "e6"
-    }
-}
-
-# ---------------------------------------
-# MODEL TO SEGMENT MAPPING
-# ---------------------------------------
-MODEL_SEGMENT_MAPPING = {
-    # 1. Sub compact SUV
-    "Punch": "Sub compact SUV",
-    "Punch.ev": "Sub compact SUV",
-    "Exter": "Sub compact SUV",
-    "Fronx": "Sub compact SUV",
-    "Kiger": "Sub compact SUV",
-    "Magnite": "Sub compact SUV",
-    "Urban Cruiser Taisor": "Sub compact SUV",
-    "ë-C3": "Sub compact SUV",
-    "e-C3": "Sub compact SUV",
-    "Citroën ë-C3": "Sub compact SUV",
-    "Citroen e-C3": "Sub compact SUV",
-
-    # 2. Compact SUV
-    "Nexon": "Compact SUV",
-    "Nexon.ev": "Compact SUV",
-    "Brezza": "Compact SUV",
-    "Vitara Brezza": "Compact SUV",
-    "Venue": "Compact SUV",
-    "Sonet": "Compact SUV",
-    "3XO": "Compact SUV",
-    "XUV 3XO": "Compact SUV",
-    "Mahindra 3XO": "Compact SUV",
-    "XUV300": "Compact SUV",
-    "Urban Cruiser": "Compact SUV",
-    "WR-V": "Compact SUV",
-    "XUV 3XO EV": "Compact SUV",
-    "XUV400 EV": "Compact SUV",
-    "ZS EV": "Compact SUV",
-
-    # 3. Mid SUV
-    "Sierra": "Mid SUV",
-    "Sierra.ev": "Mid SUV",
-    "Curvv": "Mid SUV",
-    "Curvv.ev": "Mid SUV",
-    "Creta": "Mid SUV",
-    "Creta Electric": "Mid SUV",
-    "Seltos": "Mid SUV",
-    "Kushaq": "Mid SUV",
-    "Taigun": "Mid SUV",
-    "Grand Vitara": "Mid SUV",
-    "S-Cross": "Mid SUV",
-    "e Vitara": "Mid SUV",
-    "Victoris": "Mid SUV",
-    "Urban Cruiser Hyryder": "Mid SUV",
-    "Urban Cruiser Ebella": "Mid SUV",
-    "Elevate": "Mid SUV",
-    "Astor": "Mid SUV",
-    "Windsor EV": "Mid SUV",
-    "Basalt": "Mid SUV",
-    "Duster": "Mid SUV",
-    "BE 6": "Mid SUV",
-    "Kona Electric": "Mid SUV",
-    "VF6": "Mid SUV",
-
-    # 4. High SUV
-    "Harrier": "High SUV",
-    "Harrier.ev": "High SUV",
-    "Safari": "High SUV",
-    "Safari Storme": "High SUV",
-    "Hexa": "High SUV",
-    "XUV700": "High SUV",
-    "XUV500": "High SUV",
-    "Scorpio-N": "High SUV",
-    "Scorpio": "High SUV",
-    "Scorpio Classic": "High SUV",
-    "XUV 7XO": "High SUV",
-    "XEV 9e": "High SUV",
-    "Hector": "High SUV",
-    "Hector Plus": "High SUV",
-    "Compass": "High SUV",
-    "Tucson": "High SUV",
-    "Alcazar": "High SUV",
-    "VF7": "High SUV",
-    "Atto 3": "High SUV",
-    "e6": "High SUV",
-
-    # 5. Mid Hatch
-    "Tiago": "Mid Hatch",
-    "Tiago.ev": "Mid Hatch",
-    "Altroz": "Mid Hatch",
-    "Swift": "Mid Hatch",
-    "Baleno": "Mid Hatch",
-    "Wagon R": "Mid Hatch",
-    "Celerio": "Mid Hatch",
-    "Grand i10 Nios": "Mid Hatch",
-    "Grand i10": "Mid Hatch",
-    "i20": "Mid Hatch",
-    "i20 N Line": "Mid Hatch",
-    "Glanza": "Mid Hatch",
-    "Comet EV": "Mid Hatch",
-
-    # 6. Entry Sedan
-    "Tigor": "Entry Sedan",
-    "Tigor.ev": "Entry Sedan",
-    "Aeris": "Entry Sedan",
-    "Dzire": "Entry Sedan",
-    "Aura": "Entry Sedan",
-    "Xcent": "Entry Sedan",
-    "Amaze": "Entry Sedan"
-}
-
-def get_segment_for_model(model_name: str) -> str:
-    """Returns the canonical segment for a model name."""
-    if not model_name:
-        return "Mid SUV"
-    clean = model_name.strip()
-    return MODEL_SEGMENT_MAPPING.get(clean, "Mid SUV")
+# All vehicle models, segments, and EV lists are centrally maintained in
+# `car_models_config.py`. To add a car or change segments, edit that file only.
+from car_models_config import (
+    ICE_MODELS,
+    COMPANY_MODELS,
+    EV_MODELS,
+    LIVE_ICE_MODELS,
+    LIVE_EV_MODELS,
+    HISTORICAL_ONLY_MODELS,
+    MODEL_SEGMENT_MAPPING,
+    get_segment_for_model
+)
 
 # ---------------------------------------------------------------------------
 # 2. DYNAMIC LIVE SITEMAP DISCOVERY + BACKUP REGISTRY FALLBACK
@@ -324,19 +127,121 @@ SITEMAP_TARGETS = [
     "https://www.cardekho.com/carreviews-sitemap-1.xml",
     "https://www.cardekho.com/carreviews-sitemap.xml"
 ]
+LIVE_VARIANT_SITEMAP = "https://www.cardekho.com/car-model-variant-sitemap.xml"
 SITEMAP_CACHE_FILE = SCRIPT_DIR / "sitemap_slugs_cache.json"
+
+# Populated alongside fetch_live_sitemap_slugs() to discover undated discontinued models cleanly
+ALL_REVIEW_SLUGS_CACHE: set = set()
+LIVE_ACTIVE_MODELS_CACHE: set = set()
+
+# Known slug aliases where CarDekho's URL slug differs from the display model name
+MODEL_SLUG_ALIASES = {
+    "konaelectric": {"konaelectric", "kona"},
+    "3xo": {"3xo", "xuv3xo"},
+    "urbancruiserhyryder": {"urbancruiserhyryder", "hyryder"},
+    "urbancruisertaisor": {"urbancruisertaisor", "taisor"},
+    "ec3": {"ec3"},
+    "dzire": {"dzire", "swiftdzire", "swiftdziretour"},
+    "brezza": {"brezza", "vitarabrezza"},
+    "i20": {"i20", "elitei20"},
+    "scorpioclassic": {"scorpioclassic", "scorpio"},
+}
+
+# Discontinued year-range labels for CarDekho slugs that omit -YYYY-YYYY in the URL
+UNDATED_DISCONTINUED_YEAR_RANGES = {
+    "mahindra-xuv300": "2019-2024",
+    "mahindra-xuv500": "2015-2021",
+    "tata-safari-storme": "2015-2019",
+    "tata-hexa": "2016-2020",
+    "hyundai-grand-i10": "2017-2019",
+    "hyundai-xcent": "2017-2020",
+    "hyundai-kona": "2019-2024",
+    "maruti-vitara-brezza": "2020-2022",
+    "maruti-s-cross": "2020-2022",
+    "toyota-urban-cruiser": "2020-2022",
+    "byd-e6": "2021-2024",
+    "mahindra-scorpio": "2022-2026",
+    "honda-wr-v": "2023-2024",
+}
+
+
+def _normalize_ascii_alnum(text: str) -> str:
+    """Normalizes accented characters (e.g. 'ë-C3' -> 'ec3') and strips non-alphanumerics."""
+    return re.sub(
+        r'[^a-z0-9]', '',
+        unicodedata.normalize('NFKD', text or '').encode('ASCII', 'ignore').decode('utf-8').lower()
+    )
+
+
+def _is_excluded_generation(clean_car: str, token_or_url: str, year_range: str) -> bool:
+    """Shared isolation guard blocking cross-model bleed, N-Line/NRG trims, and duplicate slugs."""
+    y_parts = (year_range or "").split("-")
+    if len(y_parts) == 2 and y_parts[0].isdigit() and y_parts[0] == y_parts[1]:
+        return True
+
+    tok = (token_or_url or "").lower()
+    # Canonical hyphenated tokens for clean word-level matching
+    tok_parts = set(re.split(r'[^a-z0-9]+', tok))
+
+    if clean_car == "tiago" and ("nrg" in tok_parts or "jtp" in tok_parts):
+        return True
+    if clean_car == "tigor" and "jtp" in tok_parts:
+        return True
+    if clean_car == "altroz" and "racer" in tok_parts:
+        return True
+    if clean_car == "safari" and "storme" in tok_parts:
+        return True
+    if clean_car == "swift" and "dzire" in tok_parts:
+        return True
+    if clean_car == "grandi10" and "nios" in tok_parts:
+        return True
+    if clean_car == "xcent" and "prime" in tok_parts:
+        return True
+    if clean_car == "baleno" and "rs" in tok_parts:
+        return True
+    if clean_car == "celerio" and "x" in tok_parts:
+        return True
+    if clean_car in ("venue", "i20", "creta") and (("n" in tok_parts and "line" in tok_parts) or "active" in tok_parts):
+        return True
+    if clean_car == "i20" and "elite-i20-2014-2017" in tok.replace("_", "-"):
+        # 100% duplicate of i20-2015-2017 (same 14 trims; i20-2015-2017 also includes Magna AT 1.4)
+        return True
+    if clean_car == "scorpio":
+        if "scorpio-n" in tok or "scorpion" in tok or "lifestyler" in tok_parts or "classic" in tok_parts:
+            return True
+        if tok == "mahindra-scorpio" or "/mahindra/scorpio" in tok:
+            if "2014-2022" not in year_range and "2009-2014" not in year_range:
+                return True
+    if clean_car == "scorpioclassic" and ("scorpio-n" in tok or bool(re.search(r'(?:19|20)\d{2}-(?:19|20)\d{2}', tok) and "2022-2026" not in year_range)):
+        return True
+    if clean_car == "hector" and (tok == "mg-hector" or tok.endswith("/mg/hector/variants.htm") or tok.endswith("/mg/hector")):
+        return True
+    if clean_car == "hectorplus" and (tok == "mg-hector-plus" or tok.endswith("/mg/hector-plus/variants.htm") or tok.endswith("/mg/hector-plus")):
+        return True
+    if clean_car == "tigor" and (tok == "tata-tigor" or "/tata/tigor/" in tok):
+        return True
+    if clean_car == "xuv7xo" and "xuv700" in tok.replace("-", ""):
+        return True
+    # Filter CarDekho 1-variant upcoming/placeholder slugs
+    if any(bad in tok for bad in ("s-cross-2022", "xuv500-2024", "kona-electric-2024")):
+        return True
+    return False
 
 
 def fetch_live_sitemap_slugs() -> Optional[set]:
     """
-    Directly opens CarDekho's live XML sitemaps over HTTP on every run.
-    If network/server is unreachable or XML format changes, automatically falls back
-    to the local sitemap_slugs_cache.json snapshot.
-    Guarantees the scraper NEVER halts or breaks on sitemap issues.
+    Directly opens CarDekho's live XML sitemaps over HTTP on every run:
+      - Dated & undated review slugs from carreviews-sitemap*.xml
+      - Active live showroom models from car-model-variant-sitemap.xml (to identify discontinued undated pages)
+    Falls back to sitemap_slugs_cache.json if unreachable.
     """
+    global ALL_REVIEW_SLUGS_CACHE, LIVE_ACTIVE_MODELS_CACHE
     headers = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"}
-    slug_pattern = re.compile(r'/user-review/([a-z0-9-]+-(?:19|20)\d{2}-(?:19|20)\d{2})/', re.I)
-    all_slugs = set()
+    all_rev_pattern = re.compile(r'/user-review/([a-z0-9-]+)/', re.I)
+    dated_pattern = re.compile(r'^([a-z0-9-]+-(?:19|20)\d{2}-(?:19|20)\d{2})$', re.I)
+    all_dated_slugs = set()
+    all_review_slugs = set()
+    live_active = set()
     success = False
 
     print("\n>>> Fetching CarDekho live XML sitemaps directly over HTTP...")
@@ -344,13 +249,15 @@ def fetch_live_sitemap_slugs() -> Optional[set]:
         for attempt in range(1, 3):
             try:
                 req = urllib.request.Request(u, headers=headers)
-                with urllib.request.urlopen(req, timeout=10) as resp:
+                with urllib.request.urlopen(req, timeout=15) as resp:
                     if resp.status == 200:
                         content = resp.read().decode("utf-8", errors="ignore")
-                        matches = slug_pattern.findall(content)
-                        all_slugs.update(matches)
+                        matches = [m.lower() for m in all_rev_pattern.findall(content)]
+                        all_review_slugs.update(matches)
+                        dated = [m for m in matches if dated_pattern.match(m)]
+                        all_dated_slugs.update(dated)
                         success = True
-                        print(f"    [Live Sitemap OK] {u.split('/')[-1]}: Found {len(matches)} historical slugs.")
+                        print(f"    [Live Sitemap OK] {u.split('/')[-1]}: {len(dated)} dated / {len(matches)} total review slugs.")
                         break
             except Exception as e:
                 if attempt < 2:
@@ -359,13 +266,29 @@ def fetch_live_sitemap_slugs() -> Optional[set]:
                 else:
                     print(f"    [Live Sitemap Warning] Failed to reach {u.split('/')[-1]}: {e}")
 
-    if success and all_slugs:
+    # Fetch live variant sitemap so we can distinguish discontinued undated slugs from active showroom models
+    try:
+        req_live = urllib.request.Request(LIVE_VARIANT_SITEMAP, headers=headers)
+        with urllib.request.urlopen(req_live, timeout=20) as resp_live:
+            if resp_live.status == 200:
+                live_xml = resp_live.read().decode("utf-8", errors="ignore")
+                for bm in set(re.findall(r'/overview/([^/]+)/', live_xml, re.I)):
+                    live_active.add(_normalize_ascii_alnum(bm))
+                print(f"    [Live Variant Sitemap OK] Identified {len(live_active)} active showroom models.")
+    except Exception as e:
+        print(f"    [Live Variant Sitemap Warning] Optional check failed ({e}).")
+
+    ALL_REVIEW_SLUGS_CACHE = all_review_slugs
+    if live_active:
+        LIVE_ACTIVE_MODELS_CACHE = live_active
+
+    if success and all_dated_slugs:
         try:
             with open(SITEMAP_CACHE_FILE, "w", encoding="utf-8") as f:
-                json.dump(sorted(list(all_slugs)), f, indent=2)
+                json.dump(sorted(list(all_dated_slugs)), f, indent=2)
         except Exception:
             pass
-        return all_slugs
+        return all_dated_slugs
 
     # Failover: Read from local sitemap cache
     if SITEMAP_CACHE_FILE.exists():
@@ -413,65 +336,90 @@ def resolve_generations_for_car(
     is_ev: bool = False
 ) -> List[Dict[str, str]]:
     """
-    PRIORITY 1: Searches the LIVE sitemap directly for all generations of this car.
-    PRIORITY 2: Merges seamlessly with pre-configured verified generations in backup registry!
-    Guarantees no discontinued generations are ever skipped or wiped out.
+    PRIORITY 1: Searches LIVE CarDekho sitemaps (both dated YYYY-YYYY slugs and undated discontinued slugs).
+    PRIORITY 2: Merges seamlessly with verified generations in backup registry.
+    Applies strict sub-model isolation guards and alias normalization.
     """
-    clean_car = re.sub(r'[^a-z0-9]', '', unicodedata.normalize('NFKD', car_name).encode('ASCII', 'ignore').decode('utf-8').lower())
-    brand_clean = re.sub(r'[^a-z0-9]', '', unicodedata.normalize('NFKD', company).encode('ASCII', 'ignore').decode('utf-8').lower())
+    clean_car = _normalize_ascii_alnum(car_name)
+    brand_clean = _normalize_ascii_alnum(company)
+    # Canonical brand prefix used in CarDekho URLs
+    cd_brand = "maruti" if "maruti" in brand_clean else ("mg" if "mgmotor" in brand_clean else brand_clean)
+    target_names = MODEL_SLUG_ALIASES.get(clean_car, {clean_car})
     generations_from_sitemap = []
 
+    def _matches_slug(prefix: str, for_alias_set: set) -> bool:
+        if not prefix.startswith(cd_brand + "-"):
+            return False
+        if _is_excluded_generation(clean_car, prefix, ""):
+            return False
+        prefix_model = prefix[len(cd_brand) + 1:]
+        prefix_model_clean = _normalize_ascii_alnum(prefix_model)
+        slug_parts = prefix.lower().split("-")
+        slug_has_ev = "ev" in slug_parts or "electric" in slug_parts
+        car_has_ev = "ev" in clean_car or "electric" in clean_car
+        if not is_ev and slug_has_ev:
+            return False
+        if prefix_model_clean in for_alias_set:
+            return True
+        if is_ev and slug_has_ev and any(a in prefix_model_clean for a in for_alias_set):
+            return True
+        return False
+
     # ---------------------------------------------------------
-    # 1. LIVE SITEMAP SEARCH
+    # 1a. LIVE SITEMAP SEARCH (DATED YYYY-YYYY SLUGS)
     # ---------------------------------------------------------
-    if live_slugs is not None and len(live_slugs) > 0:
-        seen_years = set()
+    seen_years = set()
+    if live_slugs:
         for s in sorted(list(live_slugs)):
             m_year = re.search(r'((?:19|20)\d{2}-(?:19|20)\d{2})$', s)
             if not m_year:
                 continue
             year_range = m_year.group(1)
             prefix = s[:-(len(year_range) + 1)]
-
-            is_brand_match = (
-                prefix.startswith(brand_clean + "-") or 
-                (brand_clean in ("marutisuzuki", "maruti") and prefix.startswith("maruti-"))
-            )
-            prefix_model = prefix.split("-", 1)[-1] if "-" in prefix else prefix
-            prefix_model_clean = re.sub(r'[^a-z0-9]', '', prefix_model.lower())
-
-            slug_parts = prefix.lower().split("-")
-            slug_has_ev = "ev" in slug_parts or "electric" in slug_parts
-            car_has_ev = "ev" in clean_car or "electric" in clean_car
-
-            # Prevent ICE model from grabbing EV generations and vice versa
-            if not is_ev and slug_has_ev:
+            if _is_excluded_generation(clean_car, s, year_range):
                 continue
-            if is_ev and not slug_has_ev and not car_has_ev:
-                continue
-
-            # Strict matching: ICE models require exact name match so "Safari" never grabs "Safari Storme"
-            # and "Grand i10" never grabs "Grand i10 Nios".
-            if is_ev:
-                matches_car = (clean_car == prefix_model_clean) or (clean_car in prefix_model_clean and slug_has_ev)
-            else:
-                matches_car = (clean_car == prefix_model_clean)
-
-            if is_brand_match and matches_car:
+            if _matches_slug(prefix, target_names):
                 if year_range not in seen_years:
                     seen_years.add(year_range)
-                    cardekho_brand = "maruti" if "maruti" in brand_clean else prefix.split("-")[0]
-                    sub_slug = prefix[len(cardekho_brand) + 1:] if prefix.startswith(cardekho_brand + "-") else prefix
-                    variants_url = f"{BASE_URL}/{cardekho_brand}/{sub_slug}-{year_range}/variants.htm"
-
-                    now_ts = time.strftime("%Y-%m-%d %H:%M:%S")
+                    sub_slug = prefix[len(cd_brand) + 1:]
+                    variants_url = f"{BASE_URL}/{cd_brand}/{sub_slug}-{year_range}/variants.htm"
                     generations_from_sitemap.append({
                         "model_name": car_name,
                         "year_range": year_range,
                         "variants_page_url": variants_url,
                         "source": "sitemap",
-                        "last_scraped": now_ts
+                        "last_scraped": None
                     })
+
+    # ---------------------------------------------------------
+    # 1b. UNDATED DISCONTINUED SLUGS (ONLY WHEN NOT IN LIVE VARIANT SITEMAP)
+    # ---------------------------------------------------------
+    if ALL_REVIEW_SLUGS_CACHE and LIVE_ACTIVE_MODELS_CACHE:
+        for s in sorted(list(ALL_REVIEW_SLUGS_CACHE)):
+            if re.search(r'-(?:19|20)\d{2}-(?:19|20)\d{2}$', s):
+                continue
+            if _is_excluded_generation(clean_car, s, ""):
+                continue
+            # Strictly match undated slugs that are explicitly cataloged in UNDATED_DISCONTINUED_YEAR_RANGES
+            # to prevent active live showroom cars from being falsely labeled as discontinued.
+            if s not in UNDATED_DISCONTINUED_YEAR_RANGES:
+                continue
+            if not _matches_slug(s, target_names):
+                continue
+            # Ensure this specific CarDekho slug is NOT currently an active live showroom model (except scorpio classic)
+            collapsed_full = _normalize_ascii_alnum(s)
+            if collapsed_full in LIVE_ACTIVE_MODELS_CACHE and clean_car != "scorpioclassic":
+                continue
+            yr_label = UNDATED_DISCONTINUED_YEAR_RANGES[s]
+            sub_slug = s[len(cd_brand) + 1:]
+            variants_url = f"{BASE_URL}/{cd_brand}/{sub_slug}/variants.htm"
+            generations_from_sitemap.append({
+                "model_name": car_name,
+                "year_range": yr_label,
+                "variants_page_url": variants_url,
+                "source": "sitemap_discontinued",
+                "last_scraped": None
+            })
 
     # ---------------------------------------------------------
     # 2. VERIFIED BACKUP REGISTRY COLLECTION & MERGE
@@ -482,25 +430,38 @@ def resolve_generations_for_car(
         reg_items = backup_registry[company_key]
         if isinstance(reg_items, list):
             for item in reg_items:
-                if re.sub(r'[^a-z0-9]', '', item.get("model_name", "").lower()) == clean_car:
+                if _normalize_ascii_alnum(item.get("model_name", "")) == clean_car:
+                    item_url = item.get("variants_page_url", "") or ""
+                    item_yr = item.get("year_range", "") or ""
+                    if _is_excluded_generation(clean_car, item_url, item_yr):
+                        continue
                     registry_gens.append({
                         "model_name": car_name,
-                        "year_range": item.get("year_range", ""),
-                        "variants_page_url": item.get("variants_page_url", ""),
+                        "year_range": item_yr,
+                        "variants_page_url": item_url,
                         "source": item.get("source", "verified_registry"),
-                        "last_scraped": item.get("last_scraped", "Unknown")
+                        "last_scraped": item.get("last_scraped")
                     })
 
-    # Merge both sources deduplicating by URL
-    combined_dict = {}
+    # Merge both sources deduplicating by URL AND by year_range (prevents /carmodels/ vs /variants.htm dupes)
+    combined_by_year = {}
     for g in registry_gens:
-        if g.get("variants_page_url"):
-            combined_dict[g["variants_page_url"]] = g
+        u = g.get("variants_page_url")
+        yr = g.get("year_range") or u
+        if u:
+            combined_by_year[yr] = g
     for g in generations_from_sitemap:
-        if g.get("variants_page_url"):
-            combined_dict[g["variants_page_url"]] = g
+        u = g.get("variants_page_url")
+        yr = g.get("year_range") or u
+        if u:
+            existing = combined_by_year.get(yr)
+            if existing:
+                # Preserve existing verified /carmodels/ URL & timestamp when year_range already resolved
+                if existing.get("last_scraped") or "/carmodels/" in (existing.get("variants_page_url") or ""):
+                    continue
+            combined_by_year[yr] = g
 
-    final_generations = list(combined_dict.values())
+    final_generations = list(combined_by_year.values())
 
     def get_start_year(g):
         m = re.search(r'(\d{4})', g.get("year_range", ""))
@@ -514,7 +475,7 @@ def resolve_generations_for_car(
             backup_registry[company_key] = []
         existing_others = [
             item for item in backup_registry[company_key]
-            if re.sub(r'[^a-z0-9]', '', item.get("model_name", "").lower()) != clean_car
+            if _normalize_ascii_alnum(item.get("model_name", "")) != clean_car
         ]
         backup_registry[company_key] = existing_others + final_generations
         save_backup_registry(backup_registry)
@@ -1060,6 +1021,11 @@ class HistoricalCarScraper:
         if not loaded:
             return []
 
+        current_url = (self.page.url or "").lower()
+        if re.search(r'cardekho\.com/(?:cars/[^/]+|[^/]+-cars)/?$', current_url):
+            print(f"    [Skip] Broken/redirected URL landed on brand homepage: {self.page.url}")
+            return []
+
         try:
             hrefs = self.page.evaluate("""() => {
                 const links = Array.from(document.querySelectorAll("a[href*='/overview/']"));
@@ -1324,6 +1290,10 @@ def process_mapping(
                                 )
                             except Exception as e_xls:
                                 print(f"    [Excel Save Failure] Error saving {model_display}: {e_xls}")
+
+                        # Record verified scrape timestamp once variants are saved
+                        g["last_scraped"] = time.strftime("%Y-%m-%d %H:%M:%S")
+                        save_backup_registry(backup_registry)
                     except Exception as e_gen:
                         print(f"    [Generation Warning] Failed generation {g.get('variants_page_url', '')}: {e_gen}")
                         continue

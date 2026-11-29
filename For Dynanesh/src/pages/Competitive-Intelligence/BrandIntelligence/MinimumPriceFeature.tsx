@@ -1,6 +1,8 @@
 import React, { useEffect, useState, useMemo, useCallback } from "react";
 import axios from "axios";
 import XLSX from "xlsx-js-style";
+import ExcelJS from "exceljs";
+import digitalAiLogo from "../../../assets/Digital-AI.png";
 import {
   Search as LucideSearch,
   Car as LucideCar,
@@ -75,8 +77,8 @@ function MinimumPriceFeature({ vehicleType = "ICE" }: { vehicleType?: string }) 
     if (menu4Result && Array.isArray(menu4Result.available_fuel_types)) {
       return menu4Result.available_fuel_types.filter(f => f !== "Electric") as ("Petrol" | "Diesel" | "CNG")[];
     }
-    // Default before any search is performed
-    return ["Petrol", "Diesel", "CNG"] as ("Petrol" | "Diesel" | "CNG")[];
+    // Default before search: empty (do not show filter until search is executed)
+    return [];
   }, [menu4Result, isIceMode]);
 
   // If currently selected fuel type is no longer available in the results, reset to "All"
@@ -120,6 +122,9 @@ function MinimumPriceFeature({ vehicleType = "ICE" }: { vehicleType?: string }) 
     setSelectedFeature("");
     setSelectedFeatureValue("");
     setFeatureValues([]);
+    setMenu4Result(null);
+    setSearchInfo(null);
+    setSelectedFuelType("All");
 
     axios.post<{
       features?: string[];
@@ -162,6 +167,9 @@ function MinimumPriceFeature({ vehicleType = "ICE" }: { vehicleType?: string }) 
     setSelectedFeature(newFeature);
     setSelectedFeatureValue("");
     setFeatureValues([]);
+    setMenu4Result(null);
+    setSearchInfo(null);
+    setSelectedFuelType("All");
 
     if (!newFeature) return;
 
@@ -177,11 +185,19 @@ function MinimumPriceFeature({ vehicleType = "ICE" }: { vehicleType?: string }) 
       .then(res => {
         const vals = Array.isArray(res.data) ? res.data : [];
         setFeatureValues(vals);
+        if (vals.length === 1) {
+          // If only 1 value exists, auto-select it and lock the dropdown
+          setSelectedFeatureValue(vals[0]);
+        } else {
+          // If multiple values exist, prompt user to choose one
+          setSelectedFeatureValue("");
+        }
         setFeatureValuesLoading(false);
       })
       .catch(err => {
         console.error("Error fetching feature values:", err);
         setFeatureValues([]);
+        setSelectedFeatureValue("");
         setFeatureValuesLoading(false);
       });
   };
@@ -222,6 +238,11 @@ function MinimumPriceFeature({ vehicleType = "ICE" }: { vehicleType?: string }) 
   const handleSearchClick = () => {
     if (!selectedFeature) {
       alert("Please select a feature to search");
+      return;
+    }
+
+    if (featureValues.length > 1 && !selectedFeatureValue) {
+      alert("Please select a specific value for this feature");
       return;
     }
 
@@ -270,45 +291,622 @@ function MinimumPriceFeature({ vehicleType = "ICE" }: { vehicleType?: string }) 
     );
   };
 
-  function exportToExcel() {
+  async function exportToExcel() {
+    if (!menu4Result || !searchInfo) return;
+
+    const isIce = vehicleType === "ICE";
+    const displayFeat = searchInfo.feature + (searchInfo.feature_value ? ` (${searchInfo.feature_value})` : "");
+    const sanitizedFeat = displayFeat.replace(/[\/\\?%*:|"<>]/g, '_');
+    const endColLetter = isIce ? 'F' : 'E';
+
+    try {
+      const wb = new ExcelJS.Workbook();
+      wb.creator = "Tata Motors Digital.AI Labs";
+      wb.created = new Date();
+      wb.modified = new Date();
+
+      const ws = wb.addWorksheet("Feature Min Price Benchmark", {
+        views: [{ showGridLines: true }]
+      });
+
+      // Set column widths
+      ws.columns = isIce
+        ? [
+            { key: "rank", width: 16 },
+            { key: "company", width: 22 },
+            { key: "model", width: 24 },
+            { key: "fuel", width: 16 },
+            { key: "variant", width: 32 },
+            { key: "price", width: 20 },
+          ]
+        : [
+            { key: "rank", width: 16 },
+            { key: "company", width: 22 },
+            { key: "model", width: 24 },
+            { key: "variant", width: 32 },
+            { key: "price", width: 20 },
+          ];
+
+      const thinBorder: Partial<ExcelJS.Borders> = {
+        top: { style: "thin", color: { argb: "FFD1D5DB" } },
+        bottom: { style: "thin", color: { argb: "FFD1D5DB" } },
+        left: { style: "thin", color: { argb: "FFD1D5DB" } },
+        right: { style: "thin", color: { argb: "FFD1D5DB" } },
+      };
+
+      const getFuelStyle = (fuel: string | undefined) => {
+        const f = (fuel || "").toLowerCase().trim();
+        if (f.includes("petrol")) {
+          return { bg: "FFD1FAE5", text: "FF065F46", label: "Petrol" };
+        }
+        if (f.includes("diesel")) {
+          return { bg: "FFFEF3C7", text: "FF92400E", label: "Diesel" };
+        }
+        if (f.includes("cng")) {
+          return { bg: "FFE0F2FE", text: "FF0369A1", label: "CNG" };
+        }
+        if (f.includes("electric") || f.includes("ev")) {
+          return { bg: "FFEDE9FE", text: "FF5B21B6", label: "Electric" };
+        }
+        if (f.includes("hybrid")) {
+          return { bg: "FFCCFBF1", text: "FF115E59", label: "Hybrid" };
+        }
+        return { bg: "FFF1F5F9", text: "FF475569", label: fuel || "—" };
+      };
+
+      const styleMergedRange = (
+        startCol: string,
+        startRow: number,
+        endCol: string,
+        endRow: number,
+        fillColor?: string,
+        border?: Partial<ExcelJS.Borders>
+      ) => {
+        const startC = startCol.charCodeAt(0) - 64;
+        const endC = endCol.charCodeAt(0) - 64;
+        for (let r = startRow; r <= endRow; r++) {
+          for (let c = startC; c <= endC; c++) {
+            const cell = ws.getRow(r).getCell(c);
+            if (fillColor) {
+              cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: fillColor } };
+            }
+            if (border) {
+              cell.border = border;
+            }
+          }
+        }
+      };
+
+      // ── Row 1 & 2: Executive Banner & Logo ──────────────────────────────────
+      ws.getRow(1).height = 28;
+      ws.getRow(2).height = 26;
+
+      // Merge A1:A2 for Logo Area (Single Column A)
+      ws.mergeCells('A1:A2');
+      styleMergedRange('A', 1, 'A', 2, 'FFFFFFFF', thinBorder);
+      const logoBox = ws.getCell('A1');
+      logoBox.alignment = { vertical: 'middle', horizontal: 'center' };
+
+      // Try to embed Digital-AI.png logo
+      try {
+        const logoRes = await fetch(digitalAiLogo);
+        const logoBlob = await logoRes.blob();
+        const logoBase64 = await new Promise<string | null>((resolve) => {
+          const reader = new FileReader();
+          reader.onloadend = () => {
+            const res = reader.result as string;
+            resolve(res?.includes(',') ? res.split(',')[1] : res);
+          };
+          reader.onerror = () => resolve(null);
+          reader.readAsDataURL(logoBlob);
+        });
+
+        if (logoBase64) {
+          const imageId = wb.addImage({
+            base64: logoBase64,
+            extension: 'png',
+          });
+          // Natural aspect ratio is 1.925 (693x360).
+          // Width: 88px, Height: 46px fits nicely inside Column A (width 16).
+          ws.addImage(imageId, {
+            tl: {
+              nativeCol: 0,
+              nativeColOff: 150000,
+              nativeRow: 0,
+              nativeRowOff: 45000,
+            } as any,
+            ext: { width: 88, height: 46 },
+            editAs: 'oneCell'
+          });
+        } else {
+          logoBox.value = "TATA MOTORS";
+          logoBox.font = { name: "Calibri", size: 12, bold: true, color: { argb: "FF0F294A" } };
+        }
+      } catch (e) {
+        logoBox.value = "TATA MOTORS";
+        logoBox.font = { name: "Calibri", size: 12, bold: true, color: { argb: "FF0F294A" } };
+      }
+
+      // Title Banner (B1 to endColLetter 1) - Starting immediately from Column B
+      ws.mergeCells(`B1:${endColLetter}1`);
+      styleMergedRange('B', 1, endColLetter, 1, 'FF0F294A', thinBorder);
+      const titleCell = ws.getCell('B1');
+      titleCell.value = "  TATA MOTORS — DIGITAL.AI LABS";
+      titleCell.font = { name: "Calibri", size: 13, bold: true, color: { argb: "FFFFFFFF" } };
+      titleCell.alignment = { vertical: 'middle', horizontal: 'left' };
+
+      // Subtitle Banner (B2 to endColLetter 2) - Starting immediately from Column B
+      ws.mergeCells(`B2:${endColLetter}2`);
+      styleMergedRange('B', 2, endColLetter, 2, 'FF1E3A8A', thinBorder);
+      const subtitleCell = ws.getCell('B2');
+      subtitleCell.value = "  SPIRO AI SEE RISK SEIZE OPPORTUNITY | BRAND INTELLIGENCE";
+      subtitleCell.font = { name: "Calibri", size: 9.5, bold: true, color: { argb: "FF93C5FD" } };
+      subtitleCell.alignment = { vertical: 'middle', horizontal: 'left' };
+
+      // ── Row 3: Spacer ──────────────────────────────────────────────────────
+      ws.getRow(3).height = 10;
+
+      // ── Rows 4-6: Context & Exploration Metadata Box ───────────────────────
+      // Column A for labels, and B:endCol for values
+      ws.getRow(4).height = 22;
+      styleMergedRange('A', 4, endColLetter, 4, 'FFEFF6FF', thinBorder);
+      const cellA4 = ws.getCell('A4');
+      cellA4.value = "Target Feature:";
+      cellA4.font = { name: "Calibri", size: 10, bold: true, color: { argb: "FF1E40AF" } };
+      cellA4.alignment = { vertical: 'middle', horizontal: 'center' };
+
+      ws.mergeCells(`B4:${endColLetter}4`);
+      const cellB4 = ws.getCell('B4');
+      cellB4.value = `  ${displayFeat}`;
+      cellB4.font = { name: "Calibri", size: 11, bold: true, color: { argb: "FF0F172A" } };
+      cellB4.alignment = { vertical: 'middle', horizontal: 'left' };
+
+      ws.getRow(5).height = 22;
+      styleMergedRange('A', 5, endColLetter, 5, 'FFF8FAFC', thinBorder);
+      const cellA5 = ws.getCell('A5');
+      cellA5.value = "Scope & Filter:";
+      cellA5.font = { name: "Calibri", size: 10, bold: true, color: { argb: "FF334155" } };
+      cellA5.alignment = { vertical: 'middle', horizontal: 'center' };
+
+      ws.mergeCells(`B5:${endColLetter}5`);
+      const cellB5 = ws.getCell('B5');
+      const fuelScope = isIce && searchInfo.fuel_type && searchInfo.fuel_type !== "All"
+        ? searchInfo.fuel_type
+        : (isIce ? "All Available Fuels" : "Electric (EV)");
+      cellB5.value = `  Category: ${searchInfo.category}    |    Mode: ${vehicleType}    |    Fuel Filter: ${fuelScope}`;
+      cellB5.font = { name: "Calibri", size: 10, color: { argb: "FF334155" } };
+      cellB5.alignment = { vertical: 'middle', horizontal: 'left' };
+
+      ws.getRow(6).height = 22;
+      styleMergedRange('A', 6, endColLetter, 6, 'FFEFF6FF', thinBorder);
+      const cellA6 = ws.getCell('A6');
+      cellA6.value = "Report Context:";
+      cellA6.font = { name: "Calibri", size: 10, bold: true, color: { argb: "FF334155" } };
+      cellA6.alignment = { vertical: 'middle', horizontal: 'center' };
+
+      ws.mergeCells(`B6:${endColLetter}6`);
+      const cellB6 = ws.getCell('B6');
+      const nowStr = new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) + ' ' + new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
+      cellB6.value = `  Currently exploring cars offering "${displayFeat}" under ${searchInfo.category} category • Generated on ${nowStr}`;
+      cellB6.font = { name: "Calibri", size: 9.5, italic: true, color: { argb: "FF475569" } };
+      cellB6.alignment = { vertical: 'middle', horizontal: 'left' };
+
+      // ── Row 7: Spacer ──────────────────────────────────────────────────────
+      ws.getRow(7).height = 12;
+
+      // ── Table 1: Company-wise Min Price ────────────────────────────────────
+      let curR = 8;
+      ws.getRow(curR).height = 24;
+      ws.mergeCells(`A${curR}:${endColLetter}${curR}`);
+      styleMergedRange('A', curR, endColLetter, curR, 'FF1E3A8A', thinBorder);
+      const t1Title = ws.getCell(`A${curR}`);
+      t1Title.value = `  1. OEM BENCHMARK — MINIMUM PRICE BY COMPANY (${displayFeat.toUpperCase()})`;
+      t1Title.font = { name: "Calibri", size: 11, bold: true, color: { argb: "FFFFFFFF" } };
+      t1Title.alignment = { vertical: 'middle', horizontal: 'left' };
+      curR++;
+
+      // Table 1 Header
+      ws.getRow(curR).height = 22;
+      const t1Headers = isIce
+        ? ["#", "Company", "Model", "Fuel Type", "Lowest Variant", "Price (₹ Lakh)"]
+        : ["#", "Company", "Model", "Lowest Variant", "Price (₹ Lakh)"];
+
+      t1Headers.forEach((h, colIdx) => {
+        const c = ws.getRow(curR).getCell(colIdx + 1);
+        c.value = h;
+        c.font = { name: "Calibri", size: 10, bold: true, color: { argb: "FFFFFFFF" } };
+        c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: "FF1E293B" } };
+        c.alignment = { vertical: 'middle', horizontal: 'center' };
+        c.border = thinBorder;
+      });
+      curR++;
+
+      // Table 1 Rows
+      const companyMinRows = [...menu4Result.company_min].sort((a, b) => extractPriceNum(a.price) - extractPriceNum(b.price));
+      companyMinRows.forEach((row, idx) => {
+        const isTata = row.company.toLowerCase().includes('tata');
+        const rowBg = isTata ? "FFEFF6FF" : (idx % 2 === 0 ? "FFFFFFFF" : "FFF8FAFC");
+        const r = ws.getRow(curR);
+        r.height = 21;
+
+        if (isIce) {
+          const fuelStyle = getFuelStyle(row.fuel_type || "Petrol");
+
+          // Col 1: #
+          const c1 = r.getCell(1);
+          c1.value = idx + 1;
+          c1.font = { name: "Calibri", size: 10, bold: isTata, color: { argb: isTata ? "FF1E40AF" : "FF475569" } };
+          c1.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: rowBg } };
+          c1.alignment = { vertical: 'middle', horizontal: 'center' };
+          c1.border = thinBorder;
+
+          // Col 2: Company
+          const c2 = r.getCell(2);
+          c2.value = isTata ? `★ ${row.company.toUpperCase()}` : row.company;
+          c2.font = { name: "Calibri", size: 10, bold: isTata, color: { argb: isTata ? "FF1E40AF" : "FF0F172A" } };
+          c2.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: rowBg } };
+          c2.alignment = { vertical: 'middle', horizontal: 'left' };
+          c2.border = thinBorder;
+
+          // Col 3: Model
+          const c3 = r.getCell(3);
+          c3.value = row.model;
+          c3.font = { name: "Calibri", size: 10, bold: isTata, color: { argb: isTata ? "FF1E3A8A" : "FF334155" } };
+          c3.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: rowBg } };
+          c3.alignment = { vertical: 'middle', horizontal: 'left' };
+          c3.border = thinBorder;
+
+          // Col 4: Fuel Type (Dedicated Fuel Color!)
+          const c4 = r.getCell(4);
+          c4.value = fuelStyle.label;
+          c4.font = { name: "Calibri", size: 10, bold: true, color: { argb: fuelStyle.text } };
+          c4.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: fuelStyle.bg } };
+          c4.alignment = { vertical: 'middle', horizontal: 'center' };
+          c4.border = thinBorder;
+
+          // Col 5: Variant
+          const c5 = r.getCell(5);
+          c5.value = row.variant;
+          c5.font = { name: "Calibri", size: 9.5, bold: isTata, color: { argb: isTata ? "FF1E3A8A" : "FF475569" } };
+          c5.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: rowBg } };
+          c5.alignment = { vertical: 'middle', horizontal: 'left' };
+          c5.border = thinBorder;
+
+          // Col 6: Price
+          const c6 = r.getCell(6);
+          c6.value = row.price;
+          c6.font = { name: "Calibri", size: 10.5, bold: true, color: { argb: isTata ? "FF1E40AF" : "FF0F172A" } };
+          c6.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: isTata ? "FFDBEAFE" : rowBg } };
+          c6.alignment = { vertical: 'middle', horizontal: 'right' };
+          c6.border = thinBorder;
+        } else {
+          // EV Mode
+          const c1 = r.getCell(1);
+          c1.value = idx + 1;
+          c1.font = { name: "Calibri", size: 10, bold: isTata, color: { argb: isTata ? "FF1E40AF" : "FF475569" } };
+          c1.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: rowBg } };
+          c1.alignment = { vertical: 'middle', horizontal: 'center' };
+          c1.border = thinBorder;
+
+          const c2 = r.getCell(2);
+          c2.value = isTata ? `★ ${row.company.toUpperCase()}` : row.company;
+          c2.font = { name: "Calibri", size: 10, bold: isTata, color: { argb: isTata ? "FF1E40AF" : "FF0F172A" } };
+          c2.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: rowBg } };
+          c2.alignment = { vertical: 'middle', horizontal: 'left' };
+          c2.border = thinBorder;
+
+          const c3 = r.getCell(3);
+          c3.value = row.model;
+          c3.font = { name: "Calibri", size: 10, bold: isTata, color: { argb: isTata ? "FF1E3A8A" : "FF334155" } };
+          c3.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: rowBg } };
+          c3.alignment = { vertical: 'middle', horizontal: 'left' };
+          c3.border = thinBorder;
+
+          const c4 = r.getCell(4);
+          c4.value = row.variant;
+          c4.font = { name: "Calibri", size: 9.5, bold: isTata, color: { argb: isTata ? "FF1E3A8A" : "FF475569" } };
+          c4.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: rowBg } };
+          c4.alignment = { vertical: 'middle', horizontal: 'left' };
+          c4.border = thinBorder;
+
+          const c5 = r.getCell(5);
+          c5.value = row.price;
+          c5.font = { name: "Calibri", size: 10.5, bold: true, color: { argb: isTata ? "FF1E40AF" : "FF0F172A" } };
+          c5.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: isTata ? "FFDBEAFE" : rowBg } };
+          c5.alignment = { vertical: 'middle', horizontal: 'right' };
+          c5.border = thinBorder;
+        }
+
+        curR++;
+      });
+
+      // ── Spacer ─────────────────────────────────────────────────────────────
+      ws.getRow(curR).height = 14;
+      curR++;
+
+      // ── Table 2: Model-wise Min Price ──────────────────────────────────────
+      ws.getRow(curR).height = 24;
+      ws.mergeCells(`A${curR}:${endColLetter}${curR}`);
+      styleMergedRange('A', curR, endColLetter, curR, 'FF0F172A', thinBorder);
+      const t2Title = ws.getCell(`A${curR}`);
+      t2Title.value = `  2. MARKET-WIDE MODEL RANKING — LOWEST TO HIGHEST STARTING PRICE`;
+      t2Title.font = { name: "Calibri", size: 11, bold: true, color: { argb: "FFFFFFFF" } };
+      t2Title.alignment = { vertical: 'middle', horizontal: 'left' };
+      curR++;
+
+      // Table 2 Header
+      ws.getRow(curR).height = 22;
+      const t2Headers = isIce
+        ? ["Rank", "Company", "Model", "Fuel Type", "Lowest Variant", "Starting Price (₹ Lakh)"]
+        : ["Rank", "Company", "Model", "Lowest Variant", "Starting Price (₹ Lakh)"];
+
+      t2Headers.forEach((h, colIdx) => {
+        const c = ws.getRow(curR).getCell(colIdx + 1);
+        c.value = h;
+        c.font = { name: "Calibri", size: 10, bold: true, color: { argb: "FFFFFFFF" } };
+        c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: "FF334155" } };
+        c.alignment = { vertical: 'middle', horizontal: 'center' };
+        c.border = thinBorder;
+      });
+      curR++;
+
+      // Table 2 Rows (Sorted by OEM group + lowest price)
+      const rows2 = [...menu4Result.model_min];
+      const companyMinPrice: Record<string, number> = {};
+      rows2.forEach(row => {
+        const comp = row.company.toLowerCase();
+        const price = extractPriceNum(row.price);
+        if (!(comp in companyMinPrice) || price < companyMinPrice[comp]) companyMinPrice[comp] = price;
+      });
+      rows2.sort((a, b) => {
+        const compA = a.company.toLowerCase();
+        const compB = b.company.toLowerCase();
+        if (compA !== compB) return companyMinPrice[compA] - companyMinPrice[compB];
+        return extractPriceNum(a.price) - extractPriceNum(b.price);
+      });
+
+      rows2.forEach((row, idx) => {
+        const isTata = row.company.toLowerCase().includes('tata');
+        const rowBg = isTata ? "FFEFF6FF" : (idx % 2 === 0 ? "FFFFFFFF" : "FFF8FAFC");
+        const r = ws.getRow(curR);
+        r.height = 21;
+
+        // Rank styling with top-3 podium tints
+        const rankBg = idx === 0 ? "FFFEF08A" : idx === 1 ? "FFE2E8F0" : idx === 2 ? "FFFFEDD5" : rowBg;
+        const rankColor = idx === 0 ? "FF854D0E" : idx === 1 ? "FF334155" : idx === 2 ? "FF9A3412" : (isTata ? "FF1E40AF" : "FF475569");
+
+        if (isIce) {
+          const fuelStyle = getFuelStyle(row.fuel_type || "Petrol");
+
+          // Col 1: Rank
+          const c1 = r.getCell(1);
+          c1.value = idx + 1;
+          c1.font = { name: "Calibri", size: 10, bold: true, color: { argb: rankColor } };
+          c1.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: rankBg } };
+          c1.alignment = { vertical: 'middle', horizontal: 'center' };
+          c1.border = thinBorder;
+
+          // Col 2: Company
+          const c2 = r.getCell(2);
+          c2.value = isTata ? `★ ${row.company.toUpperCase()}` : row.company;
+          c2.font = { name: "Calibri", size: 10, bold: isTata, color: { argb: isTata ? "FF1E40AF" : "FF0F172A" } };
+          c2.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: rowBg } };
+          c2.alignment = { vertical: 'middle', horizontal: 'left' };
+          c2.border = thinBorder;
+
+          // Col 3: Model
+          const c3 = r.getCell(3);
+          c3.value = row.model;
+          c3.font = { name: "Calibri", size: 10, bold: isTata, color: { argb: isTata ? "FF1E3A8A" : "FF334155" } };
+          c3.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: rowBg } };
+          c3.alignment = { vertical: 'middle', horizontal: 'left' };
+          c3.border = thinBorder;
+
+          // Col 4: Fuel Type (Dedicated Fuel Color!)
+          const c4 = r.getCell(4);
+          c4.value = fuelStyle.label;
+          c4.font = { name: "Calibri", size: 10, bold: true, color: { argb: fuelStyle.text } };
+          c4.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: fuelStyle.bg } };
+          c4.alignment = { vertical: 'middle', horizontal: 'center' };
+          c4.border = thinBorder;
+
+          // Col 5: Variant
+          const c5 = r.getCell(5);
+          c5.value = row.variant;
+          c5.font = { name: "Calibri", size: 9.5, bold: isTata, color: { argb: isTata ? "FF1E3A8A" : "FF475569" } };
+          c5.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: rowBg } };
+          c5.alignment = { vertical: 'middle', horizontal: 'left' };
+          c5.border = thinBorder;
+
+          // Col 6: Price
+          const c6 = r.getCell(6);
+          c6.value = row.price;
+          c6.font = { name: "Calibri", size: 10.5, bold: true, color: { argb: isTata ? "FF1E40AF" : "FF0F172A" } };
+          c6.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: isTata ? "FFDBEAFE" : rowBg } };
+          c6.alignment = { vertical: 'middle', horizontal: 'right' };
+          c6.border = thinBorder;
+        } else {
+          // EV Mode
+          const c1 = r.getCell(1);
+          c1.value = idx + 1;
+          c1.font = { name: "Calibri", size: 10, bold: true, color: { argb: rankColor } };
+          c1.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: rankBg } };
+          c1.alignment = { vertical: 'middle', horizontal: 'center' };
+          c1.border = thinBorder;
+
+          const c2 = r.getCell(2);
+          c2.value = isTata ? `★ ${row.company.toUpperCase()}` : row.company;
+          c2.font = { name: "Calibri", size: 10, bold: isTata, color: { argb: isTata ? "FF1E40AF" : "FF0F172A" } };
+          c2.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: rowBg } };
+          c2.alignment = { vertical: 'middle', horizontal: 'left' };
+          c2.border = thinBorder;
+
+          const c3 = r.getCell(3);
+          c3.value = row.model;
+          c3.font = { name: "Calibri", size: 10, bold: isTata, color: { argb: isTata ? "FF1E3A8A" : "FF334155" } };
+          c3.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: rowBg } };
+          c3.alignment = { vertical: 'middle', horizontal: 'left' };
+          c3.border = thinBorder;
+
+          const c4 = r.getCell(4);
+          c4.value = row.variant;
+          c4.font = { name: "Calibri", size: 9.5, bold: isTata, color: { argb: isTata ? "FF1E3A8A" : "FF475569" } };
+          c4.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: rowBg } };
+          c4.alignment = { vertical: 'middle', horizontal: 'left' };
+          c4.border = thinBorder;
+
+          const c5 = r.getCell(5);
+          c5.value = row.price;
+          c5.font = { name: "Calibri", size: 10.5, bold: true, color: { argb: isTata ? "FF1E40AF" : "FF0F172A" } };
+          c5.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: isTata ? "FFDBEAFE" : rowBg } };
+          c5.alignment = { vertical: 'middle', horizontal: 'right' };
+          c5.border = thinBorder;
+        }
+
+        curR++;
+      });
+
+      // ── Spacer ─────────────────────────────────────────────────────────────
+      ws.getRow(curR).height = 14;
+      curR++;
+
+      // ── Footer ─────────────────────────────────────────────────────────────
+      ws.getRow(curR).height = 20;
+      ws.mergeCells(`A${curR}:${endColLetter}${curR}`);
+      styleMergedRange('A', curR, endColLetter, curR, 'FFF1F5F9', thinBorder);
+      const footerCell = ws.getCell(`A${curR}`);
+      footerCell.value = "CONFIDENTIAL — TATA MOTORS DIGITAL & AI LABS • COMPETITIVE BENCHMARKING REPORT • FOR INTERNAL LEADERSHIP REVIEW ONLY";
+      footerCell.font = { name: "Calibri", size: 9, italic: true, color: { argb: "FF64748B" } };
+      footerCell.alignment = { vertical: 'middle', horizontal: 'center' };
+
+      // Write and download buffer
+      const buffer = await wb.xlsx.writeBuffer();
+      const blob = new Blob([buffer], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      const fuelSuffix = isIce && selectedFuelType && selectedFuelType !== "All" ? `_${selectedFuelType}` : "";
+      a.download = `Tata_Motors_Min_Price_${sanitizedFeat}${fuelSuffix}.xlsx`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      window.URL.revokeObjectURL(url);
+    } catch (err) {
+      console.error("ExcelJS export error, falling back to XLSX:", err);
+      fallbackExportToExcel();
+    }
+  }
+
+  function fallbackExportToExcel() {
     if (!menu4Result || !searchInfo) return;
 
     const wb = XLSX.utils.book_new();
     const allData: any[][] = [];
     const merges: XLSX.Range[] = [];
-    const boldCells = new Set<string>();
+    const cellStyles: Record<string, any> = {};
     let currentRow = 0;
 
     const isIce = vehicleType === "ICE";
     const displayFeat = searchInfo.feature + (searchInfo.feature_value ? ` (${searchInfo.feature_value})` : "");
-    const fuelText = isIce && searchInfo.fuel_type && searchInfo.fuel_type !== "All"
-      ? ` [Fuel: ${searchInfo.fuel_type}]`
-      : "";
+    const sanitizedFeat = displayFeat.replace(/[\/\\?%*:|"<>]/g, '_');
+    const maxCols = isIce ? 6 : 5;
 
-    // Main Header
-    allData.push([`Currently exploring cars with ${displayFeat} feature under ${searchInfo.category} category${fuelText}`]);
-    boldCells.add(XLSX.utils.encode_cell({ r: 0, c: 0 }));
+    // Header 1: TATA MOTORS DIGITAL & AI LABS
+    allData.push(["TATA MOTORS — DIGITAL & AI LABS"]);
+    merges.push({ s: { r: 0, c: 0 }, e: { r: 0, c: maxCols - 1 } });
+    cellStyles[XLSX.utils.encode_cell({ r: 0, c: 0 })] = {
+      font: { bold: true, sz: 14, color: { rgb: "FFFFFF" } },
+      fill: { fgColor: { rgb: "0F294A" } },
+      alignment: { vertical: 'middle', horizontal: 'center' }
+    };
+    currentRow++;
+
+    // Header 2: Subtitle
+    allData.push(["COMPETITIVE BENCHMARKING | MINIMUM PRICE FEATURE INTELLIGENCE"]);
+    merges.push({ s: { r: 1, c: 0 }, e: { r: 1, c: maxCols - 1 } });
+    cellStyles[XLSX.utils.encode_cell({ r: 1, c: 0 })] = {
+      font: { bold: true, sz: 10, color: { rgb: "93C5FD" } },
+      fill: { fgColor: { rgb: "1E3A8A" } },
+      alignment: { vertical: 'middle', horizontal: 'center' }
+    };
+    currentRow++;
+
+    // Spacer
     allData.push([]);
-    currentRow = 2;
+    currentRow++;
 
-    // Table 1: Company-wise Min Price
-    allData.push([`Minimum Price starting for Feature ${displayFeat}`.toUpperCase()]);
-    boldCells.add(XLSX.utils.encode_cell({ r: currentRow, c: 0 }));
-    merges.push({ s: { r: currentRow, c: 0 }, e: { r: currentRow, c: isIce ? 4 : 3 } });
+    // Context Row
+    allData.push([`Target Feature: ${displayFeat} | Category: ${searchInfo.category} | Fuel Filter: ${selectedFuelType || 'All'}`]);
+    merges.push({ s: { r: currentRow, c: 0 }, e: { r: currentRow, c: maxCols - 1 } });
+    cellStyles[XLSX.utils.encode_cell({ r: currentRow, c: 0 })] = {
+      font: { bold: true, sz: 10, color: { rgb: "1E40AF" } },
+      fill: { fgColor: { rgb: "EFF6FF" } },
+      alignment: { vertical: 'middle', horizontal: 'left' }
+    };
+    currentRow++;
+
+    // Spacer
+    allData.push([]);
+    currentRow++;
+
+    // Table 1 Title
+    allData.push([`1. OEM BENCHMARK — MINIMUM PRICE BY COMPANY (${displayFeat.toUpperCase()})`]);
+    merges.push({ s: { r: currentRow, c: 0 }, e: { r: currentRow, c: maxCols - 1 } });
+    cellStyles[XLSX.utils.encode_cell({ r: currentRow, c: 0 })] = {
+      font: { bold: true, sz: 11, color: { rgb: "FFFFFF" } },
+      fill: { fgColor: { rgb: "1E3A8A" } },
+      alignment: { vertical: 'middle', horizontal: 'left' }
+    };
     currentRow++;
 
     const header = isIce
-      ? ["Company", "Model", "Fuel Type", "Variant", "Price (Lakh)"]
-      : ["Company", "Model", "Variant", "Price (Lakh)"];
+      ? ["#", "Company", "Model", "Fuel Type", "Lowest Variant", "Price (₹ Lakh)"]
+      : ["#", "Company", "Model", "Lowest Variant", "Price (₹ Lakh)"];
     allData.push(header);
-    header.forEach((_, c) => boldCells.add(XLSX.utils.encode_cell({ r: currentRow, c })));
+    header.forEach((_, c) => {
+      cellStyles[XLSX.utils.encode_cell({ r: currentRow, c })] = {
+        font: { bold: true, sz: 10, color: { rgb: "FFFFFF" } },
+        fill: { fgColor: { rgb: "1E293B" } },
+        alignment: { vertical: 'middle', horizontal: 'center' }
+      };
+    });
     currentRow++;
 
-    [...menu4Result.company_min].sort((a, b) => extractPriceNum(a.price) - extractPriceNum(b.price)).forEach(row => {
+    [...menu4Result.company_min].sort((a, b) => extractPriceNum(a.price) - extractPriceNum(b.price)).forEach((row, idx) => {
+      const isTata = row.company.toLowerCase().includes('tata');
+      const rowBg = isTata ? "EFF6FF" : (idx % 2 === 0 ? "FFFFFF" : "F8FAFC");
+      const rIdx = currentRow;
+
       if (isIce) {
-        allData.push([row.company, row.model, row.fuel_type || "Petrol", row.variant, row.price]);
+        allData.push([idx + 1, isTata ? `★ ${row.company.toUpperCase()}` : row.company, row.model, row.fuel_type || "Petrol", row.variant, row.price]);
+        
+        // Fuel color styling
+        const fuel = (row.fuel_type || "Petrol").toLowerCase();
+        let fBg = "F1F5F9";
+        let fColor = "475569";
+        if (fuel.includes("petrol")) { fBg = "D1FAE5"; fColor = "065F46"; }
+        else if (fuel.includes("diesel")) { fBg = "FEF3C7"; fColor = "92400E"; }
+        else if (fuel.includes("cng")) { fBg = "E0F2FE"; fColor = "0369A1"; }
+
+        cellStyles[XLSX.utils.encode_cell({ r: rIdx, c: 3 })] = {
+          font: { bold: true, sz: 10, color: { rgb: fColor } },
+          fill: { fgColor: { rgb: fBg } },
+          alignment: { vertical: 'middle', horizontal: 'center' }
+        };
       } else {
-        allData.push([row.company, row.model, row.variant, row.price]);
+        allData.push([idx + 1, isTata ? `★ ${row.company.toUpperCase()}` : row.company, row.model, row.variant, row.price]);
+      }
+
+      // Tata highlight
+      if (isTata) {
+        for (let col = 0; col < maxCols; col++) {
+          if (isIce && col === 3) continue; // Keep fuel badge color
+          cellStyles[XLSX.utils.encode_cell({ r: rIdx, c: col })] = {
+            font: { bold: true, sz: 10, color: { rgb: "1E40AF" } },
+            fill: { fgColor: { rgb: "EFF6FF" } },
+            alignment: { vertical: 'middle', horizontal: col === 0 ? 'center' : (col === maxCols - 1 ? 'right' : 'left') }
+          };
+        }
       }
       currentRow++;
     });
@@ -316,17 +914,27 @@ function MinimumPriceFeature({ vehicleType = "ICE" }: { vehicleType?: string }) 
     allData.push([]);
     currentRow++;
 
-    // Table 2: Model-wise Min Price
-    allData.push([`Model-wise Minimum Price starting for Feature ${displayFeat}`.toUpperCase()]);
-    boldCells.add(XLSX.utils.encode_cell({ r: currentRow, c: 0 }));
-    merges.push({ s: { r: currentRow, c: 0 }, e: { r: currentRow, c: isIce ? 5 : 4 } });
+    // Table 2 Title
+    allData.push([`2. MARKET-WIDE MODEL RANKING — LOWEST TO HIGHEST PRICE`]);
+    merges.push({ s: { r: currentRow, c: 0 }, e: { r: currentRow, c: maxCols - 1 } });
+    cellStyles[XLSX.utils.encode_cell({ r: currentRow, c: 0 })] = {
+      font: { bold: true, sz: 11, color: { rgb: "FFFFFF" } },
+      fill: { fgColor: { rgb: "0F172A" } },
+      alignment: { vertical: 'middle', horizontal: 'left' }
+    };
     currentRow++;
 
     const header2 = isIce
-      ? ["Rank", "Company", "Model", "Fuel Type", "Variant", "Price (Lakh)"]
-      : ["Rank", "Company", "Model", "Variant", "Price (Lakh)"];
+      ? ["Rank", "Company", "Model", "Fuel Type", "Lowest Variant", "Starting Price (₹ Lakh)"]
+      : ["Rank", "Company", "Model", "Lowest Variant", "Starting Price (₹ Lakh)"];
     allData.push(header2);
-    header2.forEach((_, c) => boldCells.add(XLSX.utils.encode_cell({ r: currentRow, c })));
+    header2.forEach((_, c) => {
+      cellStyles[XLSX.utils.encode_cell({ r: currentRow, c })] = {
+        font: { bold: true, sz: 10, color: { rgb: "FFFFFF" } },
+        fill: { fgColor: { rgb: "334155" } },
+        alignment: { vertical: 'middle', horizontal: 'center' }
+      };
+    });
     currentRow++;
 
     const rows2 = [...menu4Result.model_min];
@@ -342,24 +950,53 @@ function MinimumPriceFeature({ vehicleType = "ICE" }: { vehicleType?: string }) 
       if (compA !== compB) return companyMinPrice[compA] - companyMinPrice[compB];
       return extractPriceNum(a.price) - extractPriceNum(b.price);
     }).forEach((row, idx) => {
+      const isTata = row.company.toLowerCase().includes('tata');
+      const rIdx = currentRow;
+
       if (isIce) {
-        allData.push([idx + 1, row.company, row.model, row.fuel_type || "Petrol", row.variant, row.price]);
+        allData.push([idx + 1, isTata ? `★ ${row.company.toUpperCase()}` : row.company, row.model, row.fuel_type || "Petrol", row.variant, row.price]);
+        
+        // Fuel color styling
+        const fuel = (row.fuel_type || "Petrol").toLowerCase();
+        let fBg = "F1F5F9";
+        let fColor = "475569";
+        if (fuel.includes("petrol")) { fBg = "D1FAE5"; fColor = "065F46"; }
+        else if (fuel.includes("diesel")) { fBg = "FEF3C7"; fColor = "92400E"; }
+        else if (fuel.includes("cng")) { fBg = "E0F2FE"; fColor = "0369A1"; }
+
+        cellStyles[XLSX.utils.encode_cell({ r: rIdx, c: 3 })] = {
+          font: { bold: true, sz: 10, color: { rgb: fColor } },
+          fill: { fgColor: { rgb: fBg } },
+          alignment: { vertical: 'middle', horizontal: 'center' }
+        };
       } else {
-        allData.push([idx + 1, row.company, row.model, row.variant, row.price]);
+        allData.push([idx + 1, isTata ? `★ ${row.company.toUpperCase()}` : row.company, row.model, row.variant, row.price]);
+      }
+
+      if (isTata) {
+        for (let col = 0; col < maxCols; col++) {
+          if (isIce && col === 3) continue;
+          cellStyles[XLSX.utils.encode_cell({ r: rIdx, c: col })] = {
+            font: { bold: true, sz: 10, color: { rgb: "1E40AF" } },
+            fill: { fgColor: { rgb: "EFF6FF" } },
+            alignment: { vertical: 'middle', horizontal: col === 0 ? 'center' : (col === maxCols - 1 ? 'right' : 'left') }
+          };
+        }
       }
       currentRow++;
     });
 
     const ws = XLSX.utils.aoa_to_sheet(allData);
-    const borderStyle = { style: 'thin', color: { rgb: "000000" } };
+    const borderStyle = { style: 'thin', color: { rgb: "D1D5DB" } };
 
     for (const cellId in ws) {
       if (cellId[0] === '!') continue;
       const cell = ws[cellId];
-      const isBold = boldCells.has(cellId);
+      const customStyle = cellStyles[cellId] || {};
       cell.s = {
-        font: { bold: isBold, sz: 10 },
-        alignment: { vertical: 'middle', horizontal: 'center', wrapText: true },
+        font: { sz: 10, ...customStyle.font },
+        alignment: { vertical: 'middle', horizontal: 'center', wrapText: true, ...customStyle.alignment },
+        ...(customStyle.fill ? { fill: customStyle.fill } : {}),
         border: {
           top: borderStyle,
           bottom: borderStyle,
@@ -371,12 +1008,12 @@ function MinimumPriceFeature({ vehicleType = "ICE" }: { vehicleType?: string }) 
 
     ws['!merges'] = merges;
     ws['!cols'] = isIce
-      ? [{ wch: 8 }, { wch: 20 }, { wch: 20 }, { wch: 15 }, { wch: 30 }, { wch: 15 }]
-      : [{ wch: 8 }, { wch: 20 }, { wch: 20 }, { wch: 30 }, { wch: 15 }];
+      ? [{ wch: 9 }, { wch: 22 }, { wch: 24 }, { wch: 16 }, { wch: 32 }, { wch: 20 }]
+      : [{ wch: 9 }, { wch: 22 }, { wch: 24 }, { wch: 32 }, { wch: 20 }];
 
     XLSX.utils.book_append_sheet(wb, ws, "Min Price Feature");
-    const sanitizedFeat = displayFeat.replace(/[\/\\?%*:|"<>]/g, '_');
-    XLSX.writeFile(wb, `Min_Price_${sanitizedFeat}${selectedFuelType !== "All" ? `_${selectedFuelType}` : ""}.xlsx`);
+    const fuelSuffix = isIce && selectedFuelType && selectedFuelType !== "All" ? `_${selectedFuelType}` : "";
+    XLSX.writeFile(wb, `Tata_Motors_Min_Price_${sanitizedFeat}${fuelSuffix}.xlsx`);
   }
 
   const displaySearchFeature = searchInfo
@@ -448,24 +1085,26 @@ function MinimumPriceFeature({ vehicleType = "ICE" }: { vehicleType?: string }) 
             </select>
           </div>
 
-          {/* Feature Value Dropdown (if feature has values, optional) */}
+          {/* Feature Value Dropdown (if feature has values) */}
           {featureValues.length > 0 && (
             <div className="flex-1 min-w-[160px] animate-fadeIn">
               <label className="flex items-center gap-1 text-[12px] font-semibold text-[#555] mb-1 uppercase tracking-[0.5px]">
                 <Settings className="text-[14px] text-blue-600" />
-                Select Value <span className="text-[10px] text-gray-400 font-normal lowercase">(optional)</span>
+                Select Value
               </label>
               <select
                 className="w-full p-[7px_10px] text-[13px] border border-[#e0e0e0] rounded-[8px] bg-white cursor-pointer transition-all duration-300 hover:border-blue-500 focus:outline-none focus:border-blue-500 focus:shadow-[0_0_0_2px_rgba(59,130,246,0.1)] disabled:bg-[#f5f5f5] disabled:cursor-not-allowed disabled:opacity-70"
                 value={selectedFeatureValue}
                 onChange={(e) => setSelectedFeatureValue(e.target.value)}
-                disabled={featureValuesLoading || loading}
+                disabled={featureValues.length === 1 || featureValuesLoading || loading}
               >
                 {featureValuesLoading ? (
                   <option>Loading values...</option>
+                ) : featureValues.length === 1 ? (
+                  <option value={featureValues[0]}>{featureValues[0]}</option>
                 ) : (
                   <>
-                    <option value="">All Values / Any Option ({featureValues.length})</option>
+                    <option value="" disabled>-- Select a Value --</option>
                     {featureValues.map((v, i) => (
                       <option key={i} value={v}>{v}</option>
                     ))}
@@ -486,31 +1125,33 @@ function MinimumPriceFeature({ vehicleType = "ICE" }: { vehicleType?: string }) 
           </button>
         </div>
 
-        {/* Fuel Type Filters (ICE Mode Only - Hidden in EV Mode, dynamically filtered) */}
-        {isIceMode && availableFuelTypes.length > 0 && (
-          <div className="flex items-center justify-between border-t border-gray-100 pt-2 flex-wrap gap-2">
+        {/* Fuel Type Filters (ICE Mode Only - Shown ONLY AFTER search when results are ready) */}
+        {isIceMode && menu4Result && searchInfo && !loading && availableFuelTypes.length > 0 && (
+          <div className="flex items-center justify-between border-t border-gray-100 pt-2 flex-wrap gap-2 animate-fadeIn">
             <div className="flex items-center gap-2 flex-wrap">
               <span className="text-[12px] font-semibold text-gray-600 flex items-center gap-1">
                 <Fuel className="text-[14px] text-blue-600" />
                 Fuel Type Filter:
               </span>
               <div className="inline-flex rounded-lg bg-gray-100 p-0.5 border border-gray-200 flex-wrap">
-                {/* "All Fuel Types" button */}
-                <button
-                  type="button"
-                  onClick={() => handleFuelFilterClick("All")}
-                  className={`px-3 py-1 text-[11px] font-semibold rounded-md transition-all duration-200 flex items-center gap-1.5 ${
-                    selectedFuelType === "All"
-                      ? "bg-blue-600 text-white shadow-sm"
-                      : "text-gray-600 hover:text-gray-900 hover:bg-white/60"
-                  }`}
-                >
-                  All Fuel Types {menu4Result?.fuel_counts ? `(${Object.values(menu4Result.fuel_counts).reduce((a, b) => a + b, 0)})` : ""}
-                </button>
+                {/* "All Fuel Types" button (only shown if there are multiple fuel types available to choose from) */}
+                {availableFuelTypes.length > 1 && (
+                  <button
+                    type="button"
+                    onClick={() => handleFuelFilterClick("All")}
+                    className={`px-3 py-1 text-[11px] font-semibold rounded-md transition-all duration-200 flex items-center gap-1.5 ${
+                      selectedFuelType === "All"
+                        ? "bg-blue-600 text-white shadow-sm"
+                        : "text-gray-600 hover:text-gray-900 hover:bg-white/60"
+                    }`}
+                  >
+                    All Fuel Types {menu4Result?.fuel_counts ? `(${Object.values(menu4Result.fuel_counts).reduce((a, b) => a + b, 0)})` : ""}
+                  </button>
+                )}
 
                 {/* Only render buttons for fuel types that actually exist for this feature! */}
                 {(["Petrol", "Diesel", "CNG"] as const).filter(f => availableFuelTypes.includes(f)).map(fuel => {
-                  const isSelected = selectedFuelType === fuel;
+                  const isSelected = selectedFuelType === fuel || (availableFuelTypes.length === 1 && selectedFuelType === "All");
                   const count = menu4Result?.fuel_counts?.[fuel];
                   return (
                     <button
@@ -536,7 +1177,6 @@ function MinimumPriceFeature({ vehicleType = "ICE" }: { vehicleType?: string }) 
                 })}
               </div>
             </div>
-
           </div>
         )}
       </div>

@@ -3,6 +3,8 @@ import axios from 'axios';
 import { BASE_URL } from './BrandIntelligence';
 import { Car, CheckCircle, XCircle, Info, ChevronDown, ChevronUp, Search, FileText, FileSpreadsheet, Grid3x3, LayoutGrid } from "lucide-react";
 import * as XLSX from 'xlsx-js-style';
+import ExcelJS from 'exceljs';
+import digitalAiLogo from '../../../assets/Digital-AI.png';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 
@@ -463,11 +465,13 @@ export const ModelComparison = ({ vehicleType = "ICE" }: MarketPositioningProps)
       const body: any = {
         tata_model: tataModel,
         tata_variant: tataVariant,
+        rival1_oem: r1Oem,
         rival1_model: r1Model,
         rival1_variant: r1Variant,
         hide_common: false
       };
       if (r2Oem && r2Model && r2Variant) {
+        body.rival2_oem = r2Oem;
         body.rival2_model = r2Model;
         body.rival2_variant = r2Variant;
       }
@@ -492,7 +496,7 @@ export const ModelComparison = ({ vehicleType = "ICE" }: MarketPositioningProps)
 
   const isReady = tataModel && tataVariant && r1Model && r1Variant;
 
-  const exportToExcel = () => {
+  const fallbackExportToExcel = () => {
     if (!result) return;
 
     const workbook = XLSX.utils.book_new();
@@ -631,6 +635,460 @@ export const ModelComparison = ({ vehicleType = "ICE" }: MarketPositioningProps)
 
     XLSX.utils.book_append_sheet(workbook, worksheet, "Analysis");
     XLSX.writeFile(workbook, `Market_Analysis_${tataModel}.xlsx`);
+  };
+
+  const exportToExcel = async () => {
+    if (!result || !result.scorecard || result.scorecard.length === 0) return;
+
+    try {
+      const getCleanHex = (hex: string): string => hex.replace('#', '').toUpperCase();
+
+      const getLightTintHex = (hex: string, tintFactor = 0.9): string => {
+        const clean = hex.replace('#', '');
+        const r = parseInt(clean.slice(0, 2), 16);
+        const g = parseInt(clean.slice(2, 4), 16);
+        const b = parseInt(clean.slice(4, 6), 16);
+        
+        const tr = Math.round(r * (1 - tintFactor) + 255 * tintFactor);
+        const tg = Math.round(g * (1 - tintFactor) + 255 * tintFactor);
+        const tb = Math.round(b * (1 - tintFactor) + 255 * tintFactor);
+        
+        return [tr, tg, tb].map(x => x.toString(16).padStart(2, '0')).join('').toUpperCase();
+      };
+
+      const toArgb = (hex: string): string => 'FF' + getCleanHex(hex);
+      const toTintArgb = (hex: string, factor = 0.92): string => 'FF' + getLightTintHex(hex, factor);
+
+      const numToColLetter = (num: number): string => {
+        let temp = num;
+        let letter = '';
+        while (temp > 0) {
+          let mod = (temp - 1) % 26;
+          letter = String.fromCharCode(65 + mod) + letter;
+          temp = Math.floor((temp - mod) / 26);
+        }
+        return letter;
+      };
+
+      const totalCols = Math.max(2 + result.scorecard.length, 6);
+      const endColLetter = numToColLetter(totalCols);
+
+      const wb = new ExcelJS.Workbook();
+      wb.creator = "Tata Motors Digital & AI Labs";
+      wb.created = new Date();
+
+      const ws = wb.addWorksheet("Model Comparison", {
+        views: [{ showGridLines: true }]
+      });
+
+      const thinBorder: Partial<ExcelJS.Borders> = {
+        top: { style: 'thin', color: { argb: 'FFD1D5DB' } },
+        bottom: { style: 'thin', color: { argb: 'FFD1D5DB' } },
+        left: { style: 'thin', color: { argb: 'FFD1D5DB' } },
+        right: { style: 'thin', color: { argb: 'FFD1D5DB' } },
+      };
+
+      // ── Adaptive Column Widths (Accommodating long vehicle & variant names) ─
+      ws.getColumn(1).width = 24; // Category / Model
+      ws.getColumn(2).width = 38; // Feature / Variant
+
+      for (let c = 3; c <= totalCols; c++) {
+        const sc = result.scorecard[c - 3];
+        if (sc) {
+          const oemModel = `${sc.oem} ${sc.model}`;
+          const variant = sc.variant || '';
+          const maxLen = Math.max(oemModel.length, variant.length);
+          // Optimal width between 28 and 36 based on car & variant length
+          const colW = Math.min(36, Math.max(28, Math.ceil(maxLen * 0.72)));
+          ws.getColumn(c).width = colW;
+        } else {
+          ws.getColumn(c).width = 28;
+        }
+      }
+
+      const styleRange = (
+        startCol: number,
+        startRow: number,
+        endCol: number,
+        endRow: number,
+        fillColor?: string,
+        border?: Partial<ExcelJS.Borders>
+      ) => {
+        for (let r = startRow; r <= endRow; r++) {
+          const row = ws.getRow(r);
+          for (let c = startCol; c <= endCol; c++) {
+            const cell = row.getCell(c);
+            if (fillColor) {
+              cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: fillColor } };
+            }
+            if (border) {
+              cell.border = border;
+            }
+          }
+        }
+      };
+
+      // ── Row 1 & 2: Executive Banner & Logo ──────────────────────────────────
+      ws.getRow(1).height = 28;
+      ws.getRow(2).height = 26;
+
+      // Merge A1:A2 for Logo Area (Single Column A)
+      ws.mergeCells('A1:A2');
+      styleRange(1, 1, 1, 2, 'FFFFFFFF', thinBorder);
+      const logoBox = ws.getCell('A1');
+      logoBox.alignment = { vertical: 'middle', horizontal: 'center' };
+
+      // Embed Digital-AI.png logo
+      try {
+        const logoRes = await fetch(digitalAiLogo);
+        const logoBlob = await logoRes.blob();
+        const logoBase64 = await new Promise<string | null>((resolve) => {
+          const reader = new FileReader();
+          reader.onloadend = () => {
+            const res = reader.result as string;
+            resolve(res?.includes(',') ? res.split(',')[1] : res);
+          };
+          reader.onerror = () => resolve(null);
+          reader.readAsDataURL(logoBlob);
+        });
+
+        if (logoBase64) {
+          const imageId = wb.addImage({
+            base64: logoBase64,
+            extension: 'png',
+          });
+          // Natural aspect ratio is 1.925 (693x360).
+          // Width: 92px, Height: 48px fits nicely inside Column A (width 24).
+          ws.addImage(imageId, {
+            tl: {
+              nativeCol: 0,
+              nativeColOff: 350000,
+              nativeRow: 0,
+              nativeRowOff: 45000,
+            } as any,
+            ext: { width: 92, height: 48 },
+            editAs: 'oneCell'
+          });
+        } else {
+          logoBox.value = "TATA MOTORS";
+          logoBox.font = { name: "Calibri", size: 12, bold: true, color: { argb: "FF0F294A" } };
+        }
+      } catch (e) {
+        logoBox.value = "TATA MOTORS";
+        logoBox.font = { name: "Calibri", size: 12, bold: true, color: { argb: "FF0F294A" } };
+      }
+
+      // Title Banner (B1 to endColLetter 1) - Starting immediately from Column B
+      ws.mergeCells(`B1:${endColLetter}1`);
+      styleRange(2, 1, totalCols, 1, 'FF0F294A', thinBorder);
+      const titleCell = ws.getCell('B1');
+      titleCell.value = "  TATA MOTORS — DIGITAL.AI LABS";
+      titleCell.font = { name: "Calibri", size: 13, bold: true, color: { argb: "FFFFFFFF" } };
+      titleCell.alignment = { vertical: 'middle', horizontal: 'left' };
+
+      // Subtitle Banner (B2 to endColLetter 2) - Starting immediately from Column B
+      ws.mergeCells(`B2:${endColLetter}2`);
+      styleRange(2, 2, totalCols, 2, 'FF1E3A8A', thinBorder);
+      const subtitleCell = ws.getCell('B2');
+      subtitleCell.value = "  SPIRO AI SEE RISK SEIZE OPPORTUNITY | BRAND INTELLIGENCE";
+      subtitleCell.font = { name: "Calibri", size: 9.5, bold: true, color: { argb: "FF93C5FD" } };
+      subtitleCell.alignment = { vertical: 'middle', horizontal: 'left' };
+
+      // ── Row 3: Spacer ──────────────────────────────────────────────────────
+      ws.getRow(3).height = 10;
+
+      // ── Rows 4-6: Context & Exploration Metadata Box ───────────────────────
+      const rivalsStr = result.scorecard.slice(1).map(s => `${s.oem} ${s.model}${s.variant ? ` (${s.variant})` : ''}`).join(', ');
+      const targetText = `  ${tataModel}${tataVariant ? ` (${tataVariant})` : ''}${rivalsStr ? ` vs ${rivalsStr}` : ''}`;
+      const approxTargetLines = Math.ceil(targetText.length / (totalCols * 18)) || 1;
+
+      ws.getRow(4).height = approxTargetLines > 1 ? Math.max(24, approxTargetLines * 18) : 22;
+      styleRange(1, 4, totalCols, 4, 'FFEFF6FF', thinBorder);
+      const cellA4 = ws.getCell('A4');
+      cellA4.value = "Benchmark Target:";
+      cellA4.font = { name: "Calibri", size: 10, bold: true, color: { argb: "FF1E40AF" } };
+      cellA4.alignment = { vertical: 'middle', horizontal: 'center' };
+
+      ws.mergeCells(`B4:${endColLetter}4`);
+      const cellB4 = ws.getCell('B4');
+      cellB4.value = targetText;
+      cellB4.font = { name: "Calibri", size: 10.5, bold: true, color: { argb: "FF0F172A" } };
+      cellB4.alignment = { vertical: 'middle', horizontal: 'left', wrapText: true };
+
+      ws.getRow(5).height = 22;
+      styleRange(1, 5, totalCols, 5, 'FFF8FAFC', thinBorder);
+      const cellA5 = ws.getCell('A5');
+      cellA5.value = "Scope & Mode:";
+      cellA5.font = { name: "Calibri", size: 10, bold: true, color: { argb: "FF334155" } };
+      cellA5.alignment = { vertical: 'middle', horizontal: 'center' };
+
+      ws.mergeCells(`B5:${endColLetter}5`);
+      const cellB5 = ws.getCell('B5');
+      cellB5.value = `  Scope: Head-to-Head Feature Parity & Scorecard    |    Mode: ${vehicleType}    |    Vehicles Analyzed: ${result.scorecard.length}`;
+      cellB5.font = { name: "Calibri", size: 10, color: { argb: "FF334155" } };
+      cellB5.alignment = { vertical: 'middle', horizontal: 'left' };
+
+      ws.getRow(6).height = 22;
+      styleRange(1, 6, totalCols, 6, 'FFEFF6FF', thinBorder);
+      const cellA6 = ws.getCell('A6');
+      cellA6.value = "Report Context:";
+      cellA6.font = { name: "Calibri", size: 10, bold: true, color: { argb: "FF334155" } };
+      cellA6.alignment = { vertical: 'middle', horizontal: 'center' };
+
+      ws.mergeCells(`B6:${endColLetter}6`);
+      const cellB6 = ws.getCell('B6');
+      const nowStr = new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) + ' ' + new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
+      cellB6.value = `  Competitive intelligence & feature-by-feature benchmark analysis • Generated on ${nowStr}`;
+      cellB6.font = { name: "Calibri", size: 9.5, italic: true, color: { argb: "FF475569" } };
+      cellB6.alignment = { vertical: 'middle', horizontal: 'left' };
+
+      // ── Row 7: Spacer ──────────────────────────────────────────────────────
+      ws.getRow(7).height = 12;
+
+      // ── SECTION A: SCORECARD SUMMARY (Row 8) ───────────────────────────────
+      let curR = 8;
+      ws.getRow(curR).height = 24;
+      ws.mergeCells(curR, 1, curR, totalCols);
+      styleRange(1, curR, totalCols, curR, 'FF1E3A8A', thinBorder);
+      const scTitleCell = ws.getCell(curR, 1);
+      scTitleCell.value = "  1. PERFORMANCE & VALUE SCORECARD SUMMARY";
+      scTitleCell.font = { name: "Calibri", size: 11, bold: true, color: { argb: "FFFFFFFF" } };
+      scTitleCell.alignment = { vertical: 'middle', horizontal: 'left' };
+      curR++;
+
+      // Scorecard Headers
+      ws.getRow(curR).height = 22;
+      const scHeaders = ["Model", "Variant", "Overall Score", "Price (₹ Lakh)"];
+      scHeaders.forEach((h, idx) => {
+        const cell = ws.getCell(curR, idx + 1);
+        cell.value = h;
+        cell.font = { name: "Calibri", size: 10, bold: true, color: { argb: "FFFFFFFF" } };
+        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: "FF1E293B" } };
+        cell.alignment = { vertical: 'middle', horizontal: idx === 0 || idx === 1 ? 'left' : 'center' };
+        cell.border = thinBorder;
+      });
+      curR++;
+
+      // Scorecard Rows
+      result.scorecard.forEach((sc, idx) => {
+        const isTata = sc.oem.toLowerCase().includes('tata');
+        const rowBg = isTata ? "FFEFF6FF" : (idx % 2 === 0 ? "FFFFFFFF" : "FFF8FAFC");
+        const r = ws.getRow(curR);
+        const isLongVariant = (sc.variant || '').length > 38;
+        r.height = isLongVariant ? 28 : 22;
+
+        // Model
+        const c1 = r.getCell(1);
+        c1.value = isTata ? `★ ${sc.model.toUpperCase()}` : sc.model;
+        c1.font = { name: "Calibri", size: 10, bold: isTata, color: { argb: isTata ? "FF1E40AF" : "FF0F172A" } };
+        c1.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: rowBg } };
+        c1.alignment = { vertical: 'middle', horizontal: 'left', wrapText: true };
+        c1.border = thinBorder;
+
+        // Variant
+        const c2 = r.getCell(2);
+        c2.value = sc.variant;
+        c2.font = { name: "Calibri", size: 9.5, bold: isTata, color: { argb: isTata ? "FF1E3A8A" : "FF334155" } };
+        c2.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: rowBg } };
+        c2.alignment = { vertical: 'middle', horizontal: 'left', wrapText: true };
+        c2.border = thinBorder;
+
+        // Score
+        const c3 = r.getCell(3);
+        c3.value = sc.overall;
+        c3.font = { name: "Calibri", size: 10, bold: true, color: { argb: isTata ? "FF1E40AF" : "FF1E293B" } };
+        c3.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: isTata ? "FFDBEAFE" : rowBg } };
+        c3.alignment = { vertical: 'middle', horizontal: 'center' };
+        c3.border = thinBorder;
+
+        // Price
+        const c4 = r.getCell(4);
+        c4.value = sc.price_lakh ? `₹ ${sc.price_lakh} L` : "N/A";
+        c4.font = { name: "Calibri", size: 10, bold: true, color: { argb: isTata ? "FF1E40AF" : "FF0F172A" } };
+        c4.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: rowBg } };
+        c4.alignment = { vertical: 'middle', horizontal: 'right' };
+        c4.border = thinBorder;
+
+        curR++;
+      });
+
+      // Spacer between Section A and Section B
+      ws.getRow(curR).height = 16;
+      curR++;
+
+      // ── SECTION B: DETAILED COMPARISON TABLE ────────────────────────────────
+      ws.getRow(curR).height = 24;
+      ws.mergeCells(curR, 1, curR, totalCols);
+      styleRange(1, curR, totalCols, curR, 'FF0F294A', thinBorder);
+      const featTitleCell = ws.getCell(curR, 1);
+      featTitleCell.value = "  2. DETAILED FEATURE-BY-FEATURE COMPARISON";
+      featTitleCell.font = { name: "Calibri", size: 11, bold: true, color: { argb: "FFFFFFFF" } };
+      featTitleCell.alignment = { vertical: 'middle', horizontal: 'left' };
+      curR++;
+
+      // Table Header Row Height & RichText Formatting (Auto-fits long vehicle & variant names)
+      let maxHeaderLines = 2;
+      result.scorecard.forEach((sc, idx) => {
+        const colW = ws.getColumn(idx + 3).width || 28;
+        const oemModel = `${sc.oem} ${sc.model}`;
+        const variant = `(${sc.variant || ''})`;
+        const l1 = Math.ceil(oemModel.length / (colW - 4)) || 1;
+        const l2 = Math.ceil(variant.length / (colW - 4)) || 1;
+        const total = l1 + l2;
+        if (total > maxHeaderLines) maxHeaderLines = total;
+      });
+
+      const headerRowHeight = Math.max(44, maxHeaderLines * 16 + 10);
+      ws.getRow(curR).height = headerRowHeight;
+
+      const tableHeaders = ["Category", "Feature", ...result.scorecard.map(sc => `${sc.oem} ${sc.model}\n(${sc.variant})`)];
+      tableHeaders.forEach((h, idx) => {
+        const cell = ws.getCell(curR, idx + 1);
+        const isTataCol = idx >= 2 && result.scorecard[idx - 2]?.oem?.toLowerCase().includes('tata');
+        const sc = idx >= 2 ? result.scorecard[idx - 2] : null;
+
+        if (sc) {
+          cell.value = {
+            richText: [
+              {
+                text: `${isTataCol ? '★ ' : ''}${sc.oem} ${sc.model}\n`,
+                font: { name: "Calibri", size: 10, bold: true, color: { argb: "FFFFFFFF" } }
+              },
+              {
+                text: sc.variant ? `(${sc.variant})` : '',
+                font: { name: "Calibri", size: 8.5, color: { argb: isTataCol ? "FFDBEAFE" : "FFE2E8F0" } }
+              }
+            ]
+          };
+        } else {
+          cell.value = h;
+          cell.font = { name: "Calibri", size: 9.5, bold: true, color: { argb: "FFFFFFFF" } };
+        }
+
+        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: isTataCol ? "FF1E40AF" : "FF1E293B" } };
+        cell.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
+        cell.border = thinBorder;
+      });
+      curR++;
+
+      // Apply Filters (Preserving 100% of the existing filter logic)
+      let filtered_table = [...result.feature_table].sort((a, b) => {
+        const catCompare = a.category.localeCompare(b.category);
+        if (catCompare !== 0) return catCompare;
+        return a.feature.localeCompare(b.feature);
+      });
+
+      if (visibleFeatures && visibleCategories) {
+        const allowedFeats = new Set(visibleFeatures);
+        const allowedCats = new Set(visibleCategories);
+        filtered_table = filtered_table.filter(row =>
+          allowedFeats.has(row.feature) && allowedCats.has(row.category)
+        );
+      }
+
+      if (hideCommon || showAdvantages || showDisadvantages) {
+        filtered_table = filtered_table.filter(row =>
+          matchesRowFilters(row, hideCommon, showAdvantages, showDisadvantages)
+        );
+      }
+
+      // Prepare feature table data with category grouping
+      const catGroups: Record<string, any[]> = {};
+      filtered_table.forEach(row => {
+        if (!catGroups[row.category]) catGroups[row.category] = [];
+        catGroups[row.category].push(row);
+      });
+
+      // Render category-grouped rows
+      Object.entries(catGroups)
+        .sort(([a], [b]) => a.localeCompare(b))
+        .forEach(([cat, rowsData]) => {
+          const startRow = curR;
+          const catColor = DIM_COLORS[cat] || '#1F2937';
+
+          rowsData.forEach((rowData) => {
+            const rowNum = curR;
+            ws.getRow(rowNum).height = rowData.feature.length > 38 ? 26 : 22;
+
+            // Col 1: Category
+            const c1 = ws.getCell(rowNum, 1);
+            c1.value = cat;
+            c1.font = { name: "Calibri", size: 9.5, bold: true, color: { argb: toArgb(catColor) } };
+            c1.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: toTintArgb(catColor, 0.90) } };
+            c1.alignment = { vertical: 'middle', horizontal: 'center' };
+            c1.border = thinBorder;
+
+            // Col 2: Feature
+            const c2 = ws.getCell(rowNum, 2);
+            c2.value = rowData.feature;
+            c2.font = { name: "Calibri", size: 9.5, bold: true, color: { argb: "FF1E293B" } };
+            c2.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: "FFFFFFFF" } };
+            c2.alignment = { vertical: 'middle', horizontal: 'left', wrapText: true };
+            c2.border = thinBorder;
+
+            // Col 3..N: Values
+            rowData.values.forEach((v: SOPData | boolean | string, vIdx: number) => {
+              const displayVal = getFeatureDisplayValue(v, showSOP);
+              const cell = ws.getCell(rowNum, vIdx + 3);
+              cell.value = displayVal;
+
+              let fontColor = "FF374151";
+              let isBold = false;
+              let fontSize = 9.5;
+
+              if (displayVal === "YES" || displayVal === "✔") {
+                fontColor = "FF16A34A";
+                isBold = true;
+                fontSize = 10;
+              } else if (displayVal === "NO" || displayVal === "Not Available" || displayVal === "✘") {
+                fontColor = "FFDC2626";
+                isBold = true;
+                fontSize = 9.5;
+              }
+
+              cell.font = { name: "Calibri", size: fontSize, bold: isBold, color: { argb: fontColor } };
+              cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: "FFFFFFFF" } };
+              cell.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
+              cell.border = thinBorder;
+            });
+
+            curR++;
+          });
+
+          // Merge category vertically if it has multiple rows
+          if (rowsData.length > 1) {
+            ws.mergeCells(startRow, 1, curR - 1, 1);
+          }
+        });
+
+      // Spacer before footer
+      ws.getRow(curR).height = 16;
+      curR++;
+
+      // ── Footer ─────────────────────────────────────────────────────────────
+      ws.getRow(curR).height = 20;
+      ws.mergeCells(curR, 1, curR, totalCols);
+      styleRange(1, curR, totalCols, curR, 'FFF1F5F9', thinBorder);
+      const footerCell = ws.getCell(curR, 1);
+      footerCell.value = "CONFIDENTIAL — TATA MOTORS DIGITAL & AI LABS • COMPETITIVE BENCHMARKING REPORT • FOR INTERNAL LEADERSHIP REVIEW ONLY";
+      footerCell.font = { name: "Calibri", size: 9, italic: true, color: { argb: "FF64748B" } };
+      footerCell.alignment = { vertical: 'middle', horizontal: 'center' };
+
+      // Download file
+      const buffer = await wb.xlsx.writeBuffer();
+      const blob = new Blob([buffer], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `Tata_Motors_Model_Comparison_${tataModel || 'Export'}.xlsx`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      window.URL.revokeObjectURL(url);
+    } catch (err) {
+      console.error("ExcelJS export failed, falling back to XLSX:", err);
+      fallbackExportToExcel();
+    }
   };
 
   const generateBattleCardPDF = () => {

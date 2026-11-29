@@ -63,239 +63,25 @@ ENABLE_EXCEL_EXPORT = True
 EXCEL_ICE_FILE = "Variant_Features_ICE.xlsx"
 EXCEL_EV_FILE = "Variant_Features_EV.xlsx"
 
-# ---------------------------------------
-# CAR NAMES TO SCRAPE
-# ---------------------------------------
+# ---------------------------------------------------------------------------
+# CAR NAMES TO SCRAPE & SEGMENT MAPPINGS (SHARED CENTRAL CONFIG)
+# ---------------------------------------------------------------------------
+# All vehicle models, segments, and EV lists are centrally maintained in
+# `car_models_config.py`. To add a car or change segments, edit that file only.
+from car_models_config import (
+    ICE_MODELS,
+    COMPANY_MODELS,
+    EV_MODELS as ALL_EV_MODELS,
+    LIVE_ICE_MODELS,
+    LIVE_EV_MODELS,
+    HISTORICAL_ONLY_MODELS,
+    MODEL_SEGMENT_MAPPING,
+    get_segment_for_model
+)
 
-COMPANY_MODELS = {
-    "TATA": {
-        "Punch", 
-        "Nexon", 
-        "Sierra", 
-        "Altroz", 
-        "Harrier", 
-        "Safari", 
-        "Tiago", 
-        "Tigor", 
-        "Curvv", 
-        "Aeris"
-    },
-    "HYUNDAI": {
-        "Exter", "Venue", "Creta", "i20", "i20 N Line", "Alcazar", "Grand i10 Nios", "Aura", "Bayon"
-    },
-    "MARUTI SUZUKI": {
-        "Fronx", "Brezza", "Grand Vitara", "Baleno", "Wagon R", "Celerio", "Swift", "Dzire", "Victoris"
-    },
-    "RENAULT": {
-        "Kiger", "Duster"
-    },
-    "NISSAN": {
-        "Magnite", "Tekton"
-    },
-    "TOYOTA": {
-        "Urban Cruiser Taisor", "Urban Cruiser Hyryder", "Glanza"
-    },
-    "KIA": {
-        "Sonet", "Seltos", "Syros", "Carens Clavis"
-    },
-    "MAHINDRA": {
-        "3XO", "Scorpio-N", "XUV 7XO"
-    },
-    "SKODA": {
-        "Kushaq", "Kylaq"
-    },
-    "VOLKSWAGEN": {
-        "Taigun"
-    },
-    "JEEP": {
-        "Compass", "Meridian"
-    },
-    "MG MOTOR": {
-        "Hector Plus", "Astor", "Hector"
-    },
-    "HONDA": {
-        "Amaze", "Elevate"
-    },
-    "CITROEN": {
-        "Basalt", "C5 Aircross"
-    }
-}
-
-# ---------------------------------------
-# FULL MODELS LIST (EV)
-# ---------------------------------------
-
-EV_MODELS = {
-    "TATA": {
-        "Punch.ev", 
-        "Nexon.ev", 
-        "Curvv.ev", 
-        "Tiago.ev", 
-        "Harrier.ev", 
-        "Tigor.ev", 
-        "Sierra.ev"
-    },
-    "CITROEN": {
-        "ë-C3"
-    },
-    "MAHINDRA": {
-        "XUV400 EV", "XUV 3XO EV", "BE 6", "XEV 9e", "XEV 9s"
-    },
-    "MG MOTOR": {
-        "ZS EV", "Windsor EV", "Comet EV"
-    },
-    "HYUNDAI": {
-        "Creta Electric"
-    },
-    "MARUTI SUZUKI": {
-        "e Vitara"
-    },
-    "VINFAST": {
-        "VF7", "VF6"
-    },
-    "TOYOTA": {
-        "Urban Cruiser Ebella"
-    },
-    "BYD": {
-        "Atto 3"
-    }
-    "KIA": {
-        "Syros EV"
-    }
-}
-
-# ---------------------------------------
-# MODEL TO SEGMENT MAPPING (MANAGEMENT STANDARD)
-# ---------------------------------------
-# Explicit mapping of each vehicle model to its canonical segment as defined
-# by management. Bypasses error-prone webpage text scraping and guarantees
-# consistent segment classification without duplicates.
-
-MODEL_SEGMENT_MAPPING = {
-    # 1. Sub compact SUV
-    "Punch": "Sub compact SUV",
-    "Punch.ev": "Sub compact SUV",
-    "Exter": "Sub compact SUV",
-    "Fronx": "Sub compact SUV",
-    "Kiger": "Sub compact SUV",
-    "Magnite": "Sub compact SUV",
-    "Urban Cruiser Taisor": "Sub compact SUV",
-    "ë-C3": "Sub compact SUV",
-    "e-C3": "Sub compact SUV",
-    "Citroën ë-C3": "Sub compact SUV",
-    "Citroen e-C3": "Sub compact SUV",
-
-    # 2. Compact SUV
-    "Nexon": "Compact SUV",
-    "Nexon.ev": "Compact SUV",
-    "Brezza": "Compact SUV",
-    "Venue": "Compact SUV",
-    "Sonet": "Compact SUV",
-    "3XO": "Compact SUV",
-    "XUV 3XO": "Compact SUV",
-    "Mahindra 3XO": "Compact SUV",
-    "XUV 3XO EV": "Compact SUV",
-    "XUV400 EV": "Compact SUV",
-    "ZS EV": "Compact SUV",
-    "Syros": "Compact SUV",
-    "Kylaq": "Compact SUV",
-
-    # 3. Mid SUV
-    "Sierra": "Mid SUV",
-    "Sierra.ev": "Mid SUV",
-    "Curvv": "Mid SUV",
-    "Curvv.ev": "Mid SUV",
-    "Creta": "Mid SUV",
-    "Creta Electric": "Mid SUV",
-    "Seltos": "Mid SUV",
-    "Kushaq": "Mid SUV",
-    "Taigun": "Mid SUV",
-    "Grand Vitara": "Mid SUV",
-    "e Vitara": "Mid SUV",
-    "Victoris": "Mid SUV",
-    "Urban Cruiser Hyryder": "Mid SUV",
-    "Urban Cruiser Ebella": "Mid SUV",
-    "Elevate": "Mid SUV",
-    "Astor": "Mid SUV",
-    "Windsor EV": "Mid SUV",
-    "Basalt": "Mid SUV",
-    "Duster": "Mid SUV",
-    "BE 6": "Mid SUV",
-    "Kona Electric": "Mid SUV",
-    "VF6": "Mid SUV",
-    "Tekton": "Mid SUV"
-
-    # 4. High SUV
-    "Harrier": "High SUV",
-    "Harrier.ev": "High SUV",
-    "Safari": "High SUV",
-    "XUV700": "High SUV",
-    "Scorpio-N": "High SUV",
-    "XUV 7XO": "High SUV",
-    "XEV 9e": "High SUV",
-    "Hector Plus": "High SUV",
-    "Compass": "High SUV",
-    "Tucson": "High SUV",
-    "Alcazar": "High SUV",
-    "VF7": "High SUV",
-    "Atto 3": "High SUV",
-    "Meridian": "High SUV",
-    "C5 Aircross": "High SUV",
-    "Hector": "High SUV",
-    "XEV 9s": "High SUV"
-    "Carens Clavis": "High SUV"
-
-    # 5. Mid Hatch
-    "Tiago": "Mid Hatch",
-    "Tiago.ev": "Mid Hatch",
-    "Altroz": "Mid Hatch",
-    "Swift": "Mid Hatch",
-    "Baleno": "Mid Hatch",
-    "Wagon R": "Mid Hatch",
-    "Celerio": "Mid Hatch",
-    "Grand i10 Nios": "Mid Hatch",
-    "i20": "Mid Hatch",
-    "i20 N Line": "Mid Hatch",
-    "Glanza": "Mid Hatch",
-    "Comet EV": "Mid Hatch",
-
-    # 6. Entry Sedan
-    "Tigor": "Entry Sedan",
-    "Tigor.ev": "Entry Sedan",
-    "Aeris": "Entry Sedan",
-    "Dzire": "Entry Sedan",
-    "Aura": "Entry Sedan",
-    "Amaze": "Entry Sedan"
-}
-
-def get_segment_for_model(model_name: str) -> str:
-    """Returns the canonical segment for a given model name using predefined business mapping."""
-    if not model_name:
-        return "Other"
-    clean_name = model_name.strip()
-    if clean_name in MODEL_SEGMENT_MAPPING:
-        return MODEL_SEGMENT_MAPPING[clean_name]
-    
-    # Case-insensitive lookup
-    lower_name = clean_name.lower()
-    for k, v in MODEL_SEGMENT_MAPPING.items():
-        if k.lower() == lower_name:
-            return v
-            
-    # Strip brand prefixes (e.g. 'Tata Nexon' -> 'Nexon', 'Hyundai Creta' -> 'Creta')
-    stripped = re.sub(
-        r'^(Tata|Maruti Suzuki|Maruti|Hyundai|Renault|Nissan|Toyota|Kia|Mahindra|Skoda|Volkswagen|Jeep|MG Motor|MG|Citroën|Citroen|VinFast|BYD|Honda)\s+',
-        '',
-        clean_name,
-        flags=re.IGNORECASE
-    ).strip()
-    if stripped in MODEL_SEGMENT_MAPPING:
-        return MODEL_SEGMENT_MAPPING[stripped]
-    for k, v in MODEL_SEGMENT_MAPPING.items():
-        if k.lower() == stripped.lower():
-            return v
-            
-    return normalize_segment(clean_name)
+# For the live showroom scraper, only scrape active showroom models
+COMPANY_MODELS = LIVE_ICE_MODELS
+EV_MODELS = LIVE_EV_MODELS
 
 HEADERS = {
     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "

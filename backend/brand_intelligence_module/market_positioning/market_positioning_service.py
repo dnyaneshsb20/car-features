@@ -1076,6 +1076,8 @@ class CarComparatorBackend:
         rival2_model:   Optional[str] = None,
         rival2_variant: Optional[str] = None,
         hide_common:    bool = False,
+        rival1_oem:     Optional[str] = None,
+        rival2_oem:     Optional[str] = None,
     ) -> dict:
         """
         Compare Tata (fixed left column) against 1 or 2 rivals.
@@ -1092,7 +1094,7 @@ class CarComparatorBackend:
           "recommendation": {"winner_index","winner_label","reason"},
         }
         """
-        r1_oem = self._oem_for_model(rival1_model)
+        r1_oem = rival1_oem or self._oem_for_model(rival1_model)
         if not r1_oem:
             raise ValueError(f"'{rival1_model}' not found in features data.")
 
@@ -1101,7 +1103,7 @@ class CarComparatorBackend:
             self._build_profile(r1_oem, rival1_model, rival1_variant),
         ]
         if rival2_model and rival2_variant:
-            r2_oem = self._oem_for_model(rival2_model)
+            r2_oem = rival2_oem or self._oem_for_model(rival2_model)
             if not r2_oem:
                 raise ValueError(f"'{rival2_model}' not found in features data.")
             profiles.append(self._build_profile(r2_oem, rival2_model, rival2_variant))
