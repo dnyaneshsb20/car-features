@@ -49,7 +49,6 @@ import FeaturePriceBucket from "./FeaturePriceBucket";
 import ModelComparison from "./ModelComparison";
 import VariantSimulator from "./VariantSimulator";
 import CompetitiveGapAlerts from "./CompetitiveGapAlerts";
-// import FeatureTrendAnalysis from "./FeatureTrendAnalysis";
 
 function BrandIntelligence() {
   const [mode, setMode] = useState<string>("pricepoint");

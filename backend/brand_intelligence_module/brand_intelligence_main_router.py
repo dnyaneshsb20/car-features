@@ -43,18 +43,6 @@ try:
         SimulatePayload,
         SaveSimulationPayload
     )
-    from .feature_trends import (
-        get_available_models as ft_get_available_models,
-        get_categories_for_model as ft_get_categories_for_model,
-        compute_model_progression as ft_compute_model_progression,
-        get_available_segments as ft_get_available_segments,
-        get_feature_categories as ft_get_feature_categories,
-        compute_segment_trends as ft_compute_segment_trends,
-        get_available_price_models as ft_get_available_price_models,
-        compute_model_price_progression as ft_compute_model_price_progression,
-        get_available_price_segments as ft_get_available_price_segments,
-        compute_segment_price_trends as ft_compute_segment_price_trends
-    )
 except (ImportError, ValueError):
     from pricepoint import get_price_ranges_for_segment, get_segments, get_full_data
     from minimum_price_feature import (
@@ -86,18 +74,6 @@ except (ImportError, ValueError):
         save_simulation,
         SimulatePayload,
         SaveSimulationPayload
-    )
-    from feature_trends import (
-        get_available_models as ft_get_available_models,
-        get_categories_for_model as ft_get_categories_for_model,
-        compute_model_progression as ft_compute_model_progression,
-        get_available_segments as ft_get_available_segments,
-        get_feature_categories as ft_get_feature_categories,
-        compute_segment_trends as ft_compute_segment_trends,
-        get_available_price_models as ft_get_available_price_models,
-        compute_model_price_progression as ft_compute_model_price_progression,
-        get_available_price_segments as ft_get_available_price_segments,
-        compute_segment_price_trends as ft_compute_segment_price_trends
     )
 from urllib.parse import unquote
 
@@ -227,13 +203,6 @@ def first_dropdown(data: FirstDropdownRequest):
             return tab3_segments(vehicle_type)
         case "tata-models":
             return get_tata_models(vehicle_type)
-        case "ft-models" | "feature-trends-models":
-            company = getattr(data, "company", None) or "TATA"
-            models = ft_get_available_models(company=company, vehicle_type=vehicle_type)
-            return {"status": "success", "company": company, "vehicle_type": vehicle_type, "models": models}
-        case "ft-segments" | "feature-trends-segments":
-            segments = ft_get_available_segments(vehicle_type=vehicle_type)
-            return {"status": "success", "segments": segments}
         case _:
             return JSONResponse(status_code=400, content={"error": "Invalid type"})
 
@@ -254,17 +223,6 @@ def second_dropdown(data: SecondDropdownRequest):
             return api.list_models(data.type_name)
         case "competitor-models":
             return get_competitor_models(data.type_name)
-        case "ft-model-categories" | "feature-trends-model-categories":
-            company = getattr(data, "company", None) or "TATA"
-            categories = ft_get_categories_for_model(
-                model_name=data.type_name,
-                company=company,
-                vehicle_type=vehicle_type
-            )
-            return {"status": "success", "model_name": data.type_name, "categories": categories}
-        case "ft-segment-categories" | "feature-trends-segment-categories":
-            categories = ft_get_feature_categories(vehicle_type=vehicle_type, segment=data.type_name)
-            return {"status": "success", "segment": data.type_name, "categories": categories}
         case _:
             return JSONResponse(status_code=400, content={"error": "Invalid type"})
 
@@ -450,237 +408,5 @@ async def smart_analyzer(request: Request):
         return JSONResponse(status_code=400, content={"error": str(e)})
     except Exception as e:
         return JSONResponse(status_code=500, content={"error": f"Internal error: {e}"})
-
-
-# ============================================================================
-# FEATURE TREND ANALYSIS SCHEMAS & ENDPOINTS
-# ============================================================================
-
-class FTModelsRequest(BaseModel):
-    company: Optional[str] = "TATA"
-    vehicle_type: Optional[str] = "ICE"
-
-
-class FTCategoriesRequest(BaseModel):
-    model_name: Optional[str] = None
-    segment: Optional[str] = None
-    company: Optional[str] = "TATA"
-    vehicle_type: Optional[str] = "ICE"
-
-
-class FTModelDataRequest(BaseModel):
-    model_name: str
-    company: Optional[str] = "TATA"
-    vehicle_type: Optional[str] = "ICE"
-    category: Optional[str] = None
-    variant_filter: Optional[dict] = None
-
-
-class FTSegmentsRequest(BaseModel):
-    vehicle_type: Optional[str] = "ICE"
-
-
-class FTSegmentDataRequest(BaseModel):
-    segment: Optional[str] = None
-    segment_name: Optional[str] = None
-    segment_id: Optional[int] = None
-    vehicle_type: Optional[str] = "ICE"
-    category: Optional[str] = None
-    variant_filter: Optional[dict] = None
-
-
-class FTPriceModelsRequest(BaseModel):
-    company: Optional[str] = "TATA"
-    vehicle_type: Optional[str] = "ICE"
-
-
-class FTPriceModelDataRequest(BaseModel):
-    model_name: str
-    company: Optional[str] = "TATA"
-    vehicle_type: Optional[str] = "ICE"
-    fuel: Optional[str] = None
-    transmission: Optional[str] = None
-
-
-class FTPriceSegmentsRequest(BaseModel):
-    vehicle_type: Optional[str] = "ICE"
-
-
-class FTPriceSegmentDataRequest(BaseModel):
-    segment: Optional[str] = None
-    segment_name: Optional[str] = None
-    vehicle_type: Optional[str] = "ICE"
-
-
-@router.post("/feature-trends/models")
-def api_ft_models(req: Optional[FTModelsRequest] = None):
-    try:
-        company = req.company if req and req.company else "TATA"
-        vehicle_type = req.vehicle_type if req and req.vehicle_type else "ICE"
-        models = ft_get_available_models(company=company, vehicle_type=vehicle_type)
-        return {
-            "status": "success",
-            "company": company,
-            "vehicle_type": vehicle_type,
-            "models": models
-        }
-    except Exception as e:
-        return JSONResponse(status_code=500, content={"error": str(e)})
-
-
-@router.post("/feature-trends/categories")
-def api_ft_categories(req: Optional[FTCategoriesRequest] = None):
-    try:
-        vehicle_type = req.vehicle_type if req and req.vehicle_type else "ICE"
-        model_name = req.model_name if req else None
-        segment = req.segment if req else None
-
-        if model_name:
-            company = req.company if req and req.company else "TATA"
-            categories = ft_get_categories_for_model(
-                model_name=model_name,
-                company=company,
-                vehicle_type=vehicle_type
-            )
-            return {
-                "status": "success",
-                "model_name": model_name,
-                "categories": categories
-            }
-        else:
-            categories = ft_get_feature_categories(vehicle_type=vehicle_type, segment=segment)
-            return {
-                "status": "success",
-                "segment": segment,
-                "vehicle_type": vehicle_type,
-                "categories": categories
-            }
-    except Exception as e:
-        return JSONResponse(status_code=500, content={"error": str(e)})
-
-
-@router.post("/feature-trend-model-analyzer")
-@router.post("/feature-trends/model-data")
-def api_ft_model_data(req: FTModelDataRequest):
-    try:
-        result = ft_compute_model_progression(
-            model_name=req.model_name,
-            company=req.company,
-            vehicle_type=req.vehicle_type,
-            category_filter=req.category,
-            variant_name_filter=req.variant_filter
-        )
-        if "error" in result:
-            return {"status": "error", "message": result["error"], "data": result}
-        return {
-            "status": "success",
-            "data": result
-        }
-    except Exception as e:
-        return JSONResponse(status_code=500, content={"error": str(e)})
-
-
-@router.post("/feature-trends/segments")
-def api_ft_segments(req: Optional[FTSegmentsRequest] = None):
-    try:
-        v_type = req.vehicle_type if req and req.vehicle_type else "ICE"
-        segments = ft_get_available_segments(vehicle_type=v_type)
-        return {
-            "status": "success",
-            "segments": segments
-        }
-    except Exception as e:
-        return JSONResponse(status_code=500, content={"error": str(e)})
-
-
-@router.post("/feature-trend-segment-analyzer")
-@router.post("/feature-trends/data")
-def api_ft_segment_data(req: FTSegmentDataRequest):
-    try:
-        seg_name = req.segment or req.segment_name
-        if not seg_name:
-            return JSONResponse(status_code=400, content={"error": "segment or segment_name is required"})
-        result = ft_compute_segment_trends(
-            segment_name=seg_name,
-            vehicle_type=req.vehicle_type or "ICE",
-            category_filter=req.category
-        )
-        if "error" in result:
-            return {"status": "error", "message": result["error"], "data": result}
-        return {
-            "status": "success",
-            "data": result
-        }
-    except Exception as e:
-        return JSONResponse(status_code=500, content={"error": str(e)})
-
-
-@router.post("/price-trends/models")
-def api_ft_price_models(req: Optional[FTPriceModelsRequest] = None):
-    try:
-        company = req.company if req and req.company else "TATA"
-        vehicle_type = req.vehicle_type if req and req.vehicle_type else "ICE"
-        models = ft_get_available_price_models(company=company, vehicle_type=vehicle_type)
-        return {
-            "status": "success",
-            "company": company,
-            "vehicle_type": vehicle_type,
-            "models": models
-        }
-    except Exception as e:
-        return JSONResponse(status_code=500, content={"error": str(e)})
-
-
-@router.post("/price-trends/model-data")
-def api_ft_price_model_data(req: FTPriceModelDataRequest):
-    try:
-        result = ft_compute_model_price_progression(
-            model_name=req.model_name,
-            company=req.company or "TATA",
-            vehicle_type=req.vehicle_type or "ICE",
-            fuel_filter=req.fuel,
-            transmission_filter=req.transmission
-        )
-        if "error" in result:
-            return {"status": "error", "message": result["error"], "data": result}
-        return {
-            "status": "success",
-            "data": result
-        }
-    except Exception as e:
-        return JSONResponse(status_code=500, content={"error": str(e)})
-
-
-@router.post("/price-trends/segments")
-def api_ft_price_segments(req: Optional[FTPriceSegmentsRequest] = None):
-    try:
-        v_type = req.vehicle_type if req and req.vehicle_type else "ICE"
-        segments = ft_get_available_price_segments(vehicle_type=v_type)
-        return {
-            "status": "success",
-            "segments": segments
-        }
-    except Exception as e:
-        return JSONResponse(status_code=500, content={"error": str(e)})
-
-
-@router.post("/price-trends/segment-data")
-def api_ft_price_segment_data(req: FTPriceSegmentDataRequest):
-    try:
-        seg_name = req.segment or req.segment_name
-        if not seg_name:
-            return JSONResponse(status_code=400, content={"error": "segment or segment_name is required"})
-        result = ft_compute_segment_price_trends(
-            segment_name=seg_name,
-            vehicle_type=req.vehicle_type or "ICE"
-        )
-        if "error" in result:
-            return {"status": "error", "message": result["error"], "data": result}
-        return {
-            "status": "success",
-            "data": result
-        }
-    except Exception as e:
-        return JSONResponse(status_code=500, content={"error": str(e)})
 
 
