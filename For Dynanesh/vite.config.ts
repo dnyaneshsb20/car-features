@@ -20,5 +20,12 @@ export default defineConfig({
   server: {
     open: true,
     port: 5173,
+    proxy: {
+      '/auth-api': {
+        target: 'https://tml-az-dev-cv-ori-be-app.azurewebsites.net',
+        changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/auth-api/, ''),
+      },
+    },
   },
 });

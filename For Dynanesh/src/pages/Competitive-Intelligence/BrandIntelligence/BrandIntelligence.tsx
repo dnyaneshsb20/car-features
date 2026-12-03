@@ -3,7 +3,8 @@
 // Change / comment / uncomment here in ONE single place for all Brand Intelligence tabs:
 // ─────────────────────────────────────────────────────────────────────────────
 //export const BASE_URL: string = "http://127.0.0.1:8000"; // Local
-export const BASE_URL: string = "https://car-features-9hep.onrender.com"; // Render Live
+export const BASE_URL: string = "https://scaling-space-giggle-q74rv5j75vxj2xgq-8000.app.github.dev"; // Local
+//export const BASE_URL: string = "https://car-features-9hep.onrender.com"; // Render Live
 // export const BASE_URL: string =
 //   typeof window !== "undefined" && (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1")
 //     ? "http://127.0.0.1:8000"
@@ -31,7 +32,7 @@ export async function cachedPost<T = any>(url: string, data?: any): Promise<{ da
   return response;
 }
 
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import {
   Fuel,
   BatteryCharging,
@@ -39,6 +40,7 @@ import {
   Search,
   Car,
   LineChart,
+  TrendingUp,
   Badge,
   FlaskConical,
   AlertTriangle
@@ -49,6 +51,8 @@ import FeaturePriceBucket from "./FeaturePriceBucket";
 import ModelComparison from "./ModelComparison";
 import VariantSimulator from "./VariantSimulator";
 import CompetitiveGapAlerts from "./CompetitiveGapAlerts";
+
+const FeatureTrendAnalysis = lazy(() => import("./feature-trends/FeatureTrendAnalysis"));
 
 function BrandIntelligence() {
   const [mode, setMode] = useState<string>("pricepoint");
@@ -175,6 +179,21 @@ function BrandIntelligence() {
               <span className="ml-1">Digital Laboratory</span>
             </span>
           </button>
+          <button
+            onClick={() => setMode("featuretrends")}
+            className={`group relative flex-1 px-2 py-1 rounded-lg font-semibold text-[12px] transition-all duration-300 overflow-hidden flex items-center justify-center ${mode === "featuretrends"
+                ? "bg-gradient-to-r from-blue-600 to-blue-700 text-white shadow-md shadow-blue-500/30"
+                : "bg-white border border-gray-300 text-gray-700"
+              }`}
+          >
+            <span className="flex items-center justify-center gap-1 w-full">
+              <TrendingUp
+                className={`text-[15px] transition-transform duration-300 ${mode === "featuretrends" ? "text-white" : "text-blue-600"
+                  }`}
+              />
+              <span className="ml-1">Feature Trend Analysis</span>
+            </span>
+          </button>
         </div>
       </div>
 
@@ -199,6 +218,11 @@ function BrandIntelligence() {
         {mode === "modelcomparison" && <ModelComparison vehicleType={vehicleType} />}
         {mode === "variantsimulator" && <VariantSimulator vehicleType={vehicleType} />}
         {mode === "gapalerts" && <CompetitiveGapAlerts vehicleType={vehicleType} />}
+        {mode === "featuretrends" && (
+          <Suspense fallback={<div className="p-4 text-center text-sm text-gray-600">Loading Feature Trend Analysis...</div>}>
+            <FeatureTrendAnalysis vehicleType={vehicleType} />
+          </Suspense>
+        )}
       </div>
     </div>
   );

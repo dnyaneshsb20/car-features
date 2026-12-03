@@ -176,9 +176,12 @@ class APIService {
 
   // Fetch user role from the server
   async fetchUserRole(userId: string): Promise<UserRole> {
+    const authUrl = import.meta.env.DEV
+      ? "/auth-api/authenticate/"
+      : `${API_BASE_URL}/authenticate/`;
     const response = await fetch(
-      `${API_BASE_URL}/authenticate/?user_mail=${encodeURIComponent(userId)}`,
-      { method: "GET", headers: { "Content-Type": "application/json" } }
+      `${authUrl}?user_mail=${encodeURIComponent(userId)}`,
+      { method: "GET" }
     );
     if (!response.ok) throw new Error(`Authentication failed: ${response.status}`);
     const data: { role: UserRole; access_token: string } = await response.json();

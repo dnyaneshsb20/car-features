@@ -76,9 +76,11 @@ except (ImportError, ValueError):
         SaveSimulationPayload
     )
 from urllib.parse import unquote
+from .feature_trends.router import router as feature_trends_router
 
 print("BRAND INTELLIGENCE ROUTER INITIALIZING...")
 router = APIRouter()
+router.include_router(feature_trends_router)
 
 # Initialize comparator engine
 comparator_ice = CarComparatorBackend("ICE")
